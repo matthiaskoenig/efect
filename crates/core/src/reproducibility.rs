@@ -112,7 +112,7 @@ fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec
         for (row, x) in block.chunks_exact_mut(width).zip(chunk) {
             let (sin, cos) = (x * step).sin_cos();
             let (mut re, mut im) = (1.0, 0.0);
-            for pair in row.chunks_exact_mut(2) {
+            for pair in row.as_chunks_mut::<2>().0 {
                 pair[0] = re;
                 pair[1] = im;
                 (re, im) = (re * cos - im * sin, re * sin + im * cos);
@@ -143,7 +143,12 @@ fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec
             let n1 = half.len() as f64;
             let n2 = (values.len() - half.len()) as f64;
             let mut largest = 0.0f64;
-            for (sum, total) in sum.chunks_exact(2).zip(total.chunks_exact(2)) {
+            for (sum, total) in sum
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .zip(total.as_chunks::<2>().0.iter())
+            {
                 let re = sum[0] / n1 - (total[0] - sum[0]) / n2;
                 let im = sum[1] / n1 - (total[1] - sum[1]) / n2;
                 largest = largest.max(re * re + im * im);
@@ -365,7 +370,7 @@ mod tests {
         let small = sample_error(&normal(100, 2, 0.0), &options).unwrap();
         let large = sample_error(&normal(4000, 2, 0.0), &options).unwrap();
         assert!(small.converged && large.converged);
-        assert!(small.errors.len() >= 200 && small.errors.len() % 100 == 0);
+        assert!(small.errors.len() >= 200 && small.errors.len().is_multiple_of(100));
         assert!(
             large.mean < small.mean / 3.0,
             "{} {}",

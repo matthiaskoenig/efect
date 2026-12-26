@@ -1,0 +1,46 @@
+{
+  "name": "efect",
+  "version": "0.1.0",
+  "description": "EFECT in a browser: the reproducibility of stochastic simulations from empirical characteristic functions, with no server behind it",
+  "keywords": [
+    "efect",
+    "reproducibility",
+    "stochastic-simulation",
+    "sbml",
+    "systems-biology",
+    "webassembly",
+    "wasm"
+  ],
+  "homepage": "https://github.com/matthiaskoenig/efect",
+  "bugs": {
+    "url": "https://github.com/matthiaskoenig/efect/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matthiaskoenig/efect.git",
+    "directory": "js"
+  },
+  "author": "Matthias K\u00f6nig",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./efect.mjs",
+    "./efect.wasm": "./efect.wasm",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "efect.mjs",
+    "efect.wasm"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

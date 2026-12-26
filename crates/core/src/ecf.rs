@@ -75,7 +75,7 @@ pub(crate) fn accumulate(
     for x in values {
         let (sin, cos) = (x * step).sin_cos();
         let (mut re, mut im) = (1.0, 0.0);
-        for pair in sums.chunks_exact_mut(2) {
+        for pair in sums.as_chunks_mut::<2>().0 {
             pair[0] += re;
             pair[1] += im;
             (re, im) = (re * cos - im * sin, re * sin + im * cos);
@@ -100,8 +100,10 @@ pub(crate) fn step(final_value: f64, count: usize) -> f64 {
 #[must_use]
 pub fn compare(a: &[f64], b: &[f64]) -> f64 {
     assert_eq!(a.len(), b.len(), "ECFs of different evaluations");
-    a.chunks_exact(2)
-        .zip(b.chunks_exact(2))
+    a.as_chunks::<2>()
+        .0
+        .iter()
+        .zip(b.as_chunks::<2>().0.iter())
         .map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]))
         .fold(0.0, f64::max)
 }
