@@ -102,7 +102,10 @@ than the tolerance relative to the mean. The evaluation rows `exp(i x_j t_k)` of
 not depend on the split, so they are computed once per increment and each split only sums
 them: the sum of one half, the other half as the total minus that sum. Cells run in
 parallel, and their streams of random numbers are derived from the seed and the index of
-the cell and of the increment, so the result does not depend on the threads.
+the increment, so the result does not depend on the threads. For the same reason a sample
+is tested in parts: the evaluations of an increment are the largest ones of samples of the
+same replicates with a part of the times each (`increment_errors`, `Sampler`). A page holds
+such parts in its workers, which have no shared memory.
 
 The domain of the ECFs of a split is the one of its first half, as in libSSR.
 
@@ -178,8 +181,9 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 3. Done - `efect-cli` with end to end tests.
 4. Done - `efect-wasm` and `js/` with tests in Node.
 5. Done - `examples/`: 13 models from the paper with reports written by the command line.
-6. `efect-python` with the validation against libSSR (`python/tests`).
-7. `web/`: modeler and curator in the browser.
+6. Done - `efect-python` with the validation against libSSR (`python/tests`).
+7. Done - `web/`: modeler and curator in the browser, the analysis in parts of the times on
+   all cores.
 8. Open - switch the dependency to the release of sbmlsim-core, CI (the workflow in
    `.github/workflows/ci.yml` is written for that state), documentation site, releases to
    PyPI and npm, deployment of the web application.
