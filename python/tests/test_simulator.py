@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import efect
+
+TIMES = [0.0, 5.0, 10.0, 20.0, 40.0]
+
+
+@pytest.fixture(scope="module")
+def simulator(sbml: str) -> efect.Simulator:
+    return efect.Simulator(sbml, times=TIMES)
+
+
+def test_a_simulator_has_the_species_of_the_model(simulator: efect.Simulator) -> None:
+    assert simulator.variables == ["X"]
+    assert simulator.times.dtype == np.float64
+    np.testing.assert_array_equal(simulator.times, TIMES)
+    assert repr(simulator) == "Simulator(times=5, variables=['X'])"
+
+
+def test_replicates_are_reproducible(simulator: efect.Simulator, sbml: str) -> None:
+    values = simulator.replicates(0, 50)
+    assert values.shape == (50, 5, 1)
+    assert values.dtype == np.float64
+    assert simulator.replicates(7, 7).shape == (0, 5, 1)
+    # the replicate of an index has the same values in every call
+    np.testing.assert_array_equal(simulator.replicates(0, 50), values)
+    np.testing.assert_array_equal(simulator.replicates(20, 30), values[20:30])
+    # whatever the number of threads, and from another simulator of the same seed
+    single = efect.Simulator(sbml, times=TIMES, threads=1)
+    np.testing.assert_array_equal(single.replicates(10, 40), values[10:40])
+    # the replicates differ from each other and with the seed
+    trajectories = {tuple(replicate[:, 0]) for replicate in values}
+    assert len(trajectories) == 50
+    other = efect.Simulator(sbml, times=TIMES, seed=1)
+    assert not np.array_equal(other.replicates(0, 50), values)
+    # the model starts without particles, and their number is a whole one
+    np.testing.assert_array_equal(values[:, 0, 0], 0.0)
+    np.testing.assert_array_equal(values, np.round(values))
+
+
+def test_the_mean_follows_the_solution(simulator: efect.Simulator) -> None:
+    size = 4000
+    values = simulator.replicates(0, size)[:, :, 0]
+    expected = 100.0 * (1.0 - np.exp(-0.1 * np.array(TIMES)))
+    # the number of particles is Poisson: its variance is its mean
+    deviation = (values.mean(axis=0) - expected) / np.sqrt(
+        np.maximum(expected, 1) / size
+    )
+    assert np.all(np.abs(deviation) < 4.0), deviation
+    np.testing.assert_allclose(values.var(axis=0)[1:], expected[1:], rtol=0.15)
+
+
+def test_a_sample_of_a_simulator(simulator: efect.Simulator) -> None:
+    sample = simulator.sample(30)
+    assert sample.size == 30
+    assert sample.variables == ["X"]
+    np.testing.assert_array_equal(sample.times, TIMES)
+    np.testing.assert_array_equal(sample.values(), simulator.replicates(0, 30))
+    assert simulator.sample(0).size == 0
+
+
+def test_the_setup_of_a_simulator(sbml: str, tmp_path: Path) -> None:
+    path = tmp_path / "model.xml"
+    path.write_text(sbml)
+    reference = efect.Simulator(sbml, times=TIMES).replicates(0, 5)
+    for model in (path, str(path)):
+        values = efect.Simulator(model, times=TIMES).replicates(0, 5)
+        np.testing.assert_array_equal(values, reference)
+
+    # a concentration, and a value set before the initialization
+    named = efect.Simulator(sbml, times=TIMES, variables=["X", "[X]"])
+    assert named.variables == ["X", "[X]"]
+    values = named.replicates(0, 5)
+    np.testing.assert_array_equal(values[:, :, 0], reference[:, :, 0])
+    np.testing.assert_array_equal(values[:, :, 1], reference[:, :, 0])
+    slow = efect.Simulator(sbml, times=TIMES, values={"k1": 0.0})
+    np.testing.assert_array_equal(slow.replicates(0, 5), 0.0)
+
+    # the deterministic integration has no replicates which differ
+    ode = efect.Simulator(sbml, times=TIMES, method="deterministic").replicates(0, 3)
+    expected = 100.0 * (1.0 - np.exp(-0.1 * np.array(TIMES)))
+    for replicate in ode:
+        np.testing.assert_allclose(replicate[:, 0], expected, rtol=1e-4, atol=1e-6)
+
+
+def test_a_setup_which_is_not_usable_is_refused(sbml: str, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="neither"):
+        efect.Simulator(sbml, times=TIMES, method="tau")  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="no simulation times"):
+        efect.Simulator(sbml, times=[])
+    with pytest.raises(ValueError, match="ascend"):
+        efect.Simulator(sbml, times=[0.0, 2.0, 1.0])
+    with pytest.raises(ValueError):
+        efect.Simulator("<sbml/>", times=TIMES)
+    with pytest.raises(ValueError):
+        efect.Simulator(sbml, times=TIMES, variables=["Y"])
+    with pytest.raises(OSError, match=r"missing\.xml"):
+        efect.Simulator(tmp_path / "missing.xml", times=TIMES)
+    with pytest.raises(TypeError):
+        efect.Simulator(sbml)  # type: ignore[call-arg]
+    simulator = efect.Simulator(sbml, times=TIMES)
+    with pytest.raises(ValueError, match="replicates 3 to 2"):
+        simulator.replicates(3, 2)
+
+
+def test_the_modeler_accepts_and_a_curator_reproduces(
+    simulator: efect.Simulator, sbml: str
+) -> None:
+    seen: list[efect.SizeTest] = []
+    outcome = efect.modeler(simulator, progress=seen.append)
+    assert outcome.accepted
+    assert outcome.tests == seen
+    size = outcome.sample.size
+    assert outcome.tests[-1].size == size
+    assert outcome.tests[-1].statistic < 0.075
+    np.testing.assert_array_equal(
+        outcome.sample.values(), simulator.replicates(0, size)
+    )
+    report = outcome.report
+    assert report.variable_names == ["X"]
+    np.testing.assert_array_equal(report.simulation_times, TIMES)
+    assert report.sample_size == size // 2
+
+    with pytest.raises(TypeError, match="its own variables and times"):
+        efect.modeler(simulator, variables=["X"], times=TIMES)
+
+    # a curator with another seed reproduces the report
+    curator = efect.Simulator(sbml, times=TIMES, seed=2026)
+    result = efect.compare(report, curator.sample(2 * report.sample_size))
+    assert result.reproduced, result
+    assert result.p_value >= 0.05
+
+    # one with another rate of the immigration does not
+    changed = efect.Simulator(sbml, times=TIMES, seed=2026, values={"k1": 10.5})
+    result = efect.compare(report, changed.sample(2 * report.sample_size))
+    assert not result.reproduced, result
+    assert result.p_value < 0.05
+    assert result.variable == "X"
