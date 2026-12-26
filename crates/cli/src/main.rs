@@ -305,13 +305,13 @@ fn setup(simulation: &SimulationArgs, output: &OutputArgs) -> Result<Setup> {
 
 fn test_row(test: &SizeTest) -> String {
     format!(
-        "{:>9}  {:>10.6}  {:>10.6}  {:>10.6}  {:>6}  {}",
+        "{:>9}  {:>10.6}  {:>10.6}  {:>10.6}  {:>6}{}",
         test.size,
         test.mean,
         test.stdev,
         test.statistic,
         test.evaluations,
-        if test.accepted { "accepted" } else { "" }
+        if test.accepted { "  accepted" } else { "" }
     )
 }
 
