@@ -28,11 +28,11 @@ examples/immigration_death/model.xml: 1 variables at 51 times
       400    0.291209    0.026235    0.369914     800
      3200    0.102945    0.008526    0.128522     200
     10320    0.056901    0.004742    0.071127     200  accepted
-reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.2 s)
+reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.1 s)
 report: efect_report.json
-simulated: 10,320 replicates, 271,774 per second on 20 threads, 526,320 values
-firings:   9,290,599, 244,664,672 per second
-time:      compile 0.00 s, simulation 0.04 s, analysis 0.13 s
+simulated: 10,320 replicates, 375,346 per second on 20 threads, 526,320 values
+firings:   9,290,599, 337,906,378 per second
+time:      compile 0.00 s, simulation 0.03 s, analysis 0.12 s
 ```
 
 Every row is the [test for reproducibility](efect.md#the-test-for-reproducibility) of one
@@ -94,9 +94,9 @@ examples/immigration_death/model.xml: 1 variables at 51 times
       200    0.408787    0.035481    0.515229     400
       400    0.291209    0.026235    0.369914     800
      1000    0.183521    0.016280    0.232361     500
-simulated: 1,000 replicates, 163,451 per second on 20 threads, 51,000 values
-firings:   900,471, 147,182,753 per second
-time:      compile 0.00 s, simulation 0.01 s, analysis 0.09 s
+simulated: 1,000 replicates, 269,580 per second on 20 threads, 51,000 values
+firings:   900,471, 242,749,365 per second
+time:      compile 0.00 s, simulation 0.00 s, analysis 0.06 s
 not reproducible at the largest sample size 1000: the statistic 0.232361 is not below the threshold 0.075 (the report efect_report.json holds the sample of this size)
 ```
 
@@ -125,7 +125,7 @@ With `--json` the result is one object, with the throughput in numbers:
     "b": -0.5036811522921951
   },
   "report": "efect_report.json",
-  "seconds": 0.186530063,
+  "seconds": 0.145691453,
   "statistic": 0.07112666973603975,
   "tests": [
     { "accepted": false, "evaluations": 500, "mean": 0.577421, "size": 100, "statistic": 0.736192, "stdev": 0.052923 },
@@ -133,13 +133,13 @@ With `--json` the result is one object, with the throughput in numbers:
   ],
   "threshold": 0.075,
   "throughput": {
-    "analysis_seconds": 0.147379897,
-    "compile_seconds": 0.002018647,
+    "analysis_seconds": 0.11543589800000001,
+    "compile_seconds": 0.00169879,
     "firings": 9290599,
-    "firings_per_second": 255461744.4168022,
+    "firings_per_second": 331464432.1101324,
     "replicates": 10320,
-    "replicates_per_second": 283766.9780367658,
-    "simulation_seconds": 0.036367868000000005,
+    "replicates_per_second": 368190.78504804336,
+    "simulation_seconds": 0.028028947000000002,
     "threads": 20,
     "values": 526320
   }
@@ -159,8 +159,8 @@ curator:   sample size 10320, EFECT error 0.056785 +- 0.004777 (400 evaluations)
 compared:  EFECT error 0.056574 (largest for X at the time 32)
 p-value:   1.000000 at the significance level 0.05
 reproduced
-simulated: 10,320 replicates, 310,908 per second on 20 threads, 526,320 values
-firings:   9,295,400, 280,039,758 per second
+simulated: 10,320 replicates, 308,385 per second on 20 threads, 526,320 values
+firings:   9,295,400, 277,767,460 per second
 time:      compile 0.00 s, simulation 0.03 s, analysis 0.12 s
 ```
 
@@ -186,8 +186,8 @@ curator:   sample size 10320, EFECT error 0.057249 +- 0.004763 (300 evaluations)
 compared:  EFECT error 0.583954 (largest for X at the time 47)
 p-value:   0.003322 at the significance level 0.05
 not reproduced
-simulated: 10,320 replicates, 352,896 per second on 20 threads, 526,320 values
-firings:   10,224,992, 349,647,422 per second
+simulated: 10,320 replicates, 364,074 per second on 20 threads, 526,320 values
+firings:   10,224,992, 360,722,360 per second
 time:      compile 0.00 s, simulation 0.03 s, analysis 0.09 s
 ```
 
@@ -243,9 +243,9 @@ error: the sample source failed: the replicate 0 failed: integration failed at t
 direction, with the absolute value of the law as its propensity:
 
 ```console
-$ efect simulate crates/sim/tests/models/net_rate.xml --end 200 --steps 2 -n 3 --negative-propensity reverse
-3 replicates: sample.csv
-$ head -4 sample.csv
+$ efect simulate crates/sim/tests/models/net_rate.xml --end 200 --steps 2 -n 3 --negative-propensity reverse -s net_rate.csv
+3 replicates: net_rate.csv
+$ head -4 net_rate.csv
 replicate,time,A,B
 0,0,0,50
 0,100,25,25

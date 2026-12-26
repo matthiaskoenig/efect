@@ -48,7 +48,7 @@ examples/immigration_death/model.xml: 1 variables at 51 times
       400    0.291209    0.026235    0.369914     800
      3200    0.102945    0.008526    0.128522     200
     10320    0.056901    0.004742    0.071127     200  accepted
-reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.2 s)
+reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.1 s)
 report: efect_report.json
 ```
 

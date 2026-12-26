@@ -20,8 +20,8 @@ their distributions are. `efect` covers both sides of that:
 
 The analysis is written in Rust. The replicates come from
 [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core): the stochastic simulation
-algorithm of Gillespie, or deterministic simulations of models which draw from
-distributions (SBML distrib). The reports are the JSON of
+algorithm of Gillespie, with the events of a model, or deterministic simulations of models
+which draw from distributions (SBML distrib). The reports are the JSON of
 [libSSR](https://github.com/tjsego/libSSR), the reference implementation.
 
 > First version. It builds against an unreleased branch of sbmlsim-core, see
@@ -38,11 +38,11 @@ examples/seir/model.xml: 5 variables at 51 times
       400    0.313479    0.021842    0.379006     700
      3200    0.111365    0.008022    0.135430     300
     11294    0.059038    0.004227    0.071718     200  accepted
-reproducible: EFECT sample size 11294, EFECT error 0.059038 +- 0.004227 (5.3 s)
+reproducible: EFECT sample size 11294, EFECT error 0.059038 +- 0.004227 (4.2 s)
 report: efect_report.json
-simulated: 11,294 replicates, 2,397 per second on 20 threads, 2,879,970 values
-firings:   1,161,334,310, 246,477,520 per second
-time:      compile 0.00 s, simulation 4.71 s, analysis 0.61 s
+simulated: 11,294 replicates, 3,054 per second on 20 threads, 2,879,970 values
+firings:   1,161,334,310, 314,055,016 per second
+time:      compile 0.00 s, simulation 3.70 s, analysis 0.54 s
 
 $ efect curator efect_report.json examples/seir/model.xml
 reported:  sample size 5647, EFECT error 0.059038 +- 0.004227
@@ -50,14 +50,20 @@ curator:   sample size 11294, EFECT error 0.059202 +- 0.004304 (500 evaluations)
 compared:  EFECT error 0.056666 (largest for E at the time 6)
 p-value:   1.000000 at the significance level 0.05
 reproduced
-simulated: 11,294 replicates, 2,358 per second on 20 threads, 2,879,970 values
-firings:   1,161,736,468, 242,548,488 per second
-time:      compile 0.00 s, simulation 4.79 s, analysis 0.80 s
+simulated: 11,294 replicates, 2,861 per second on 20 threads, 2,879,970 values
+firings:   1,161,736,468, 294,320,105 per second
+time:      compile 0.00 s, simulation 3.95 s, analysis 0.75 s
 ```
 
 `efect curator report.json --sample sample.csv` tests the results of another simulator,
 `efect simulate`, `efect test`, `efect compare` and `efect validate` do the single steps.
 The exit code is 0 for yes, 1 for a test which answers no and 2 for an error.
+
+A kinetic law which becomes negative ends a simulation of Gillespie with an error.
+`--negative-propensity reverse` fires such a reaction in its reverse direction instead, for a
+model which writes a reversible reaction as one net rate; this is exact only when the net law
+is forward minus backward mass action and one of the two directions vanishes
+([Net rates](docs/cli.md#net-rates)). A curator uses the setting of the modeler.
 
 ## Python
 
@@ -90,7 +96,7 @@ curator in a page with no server
 | `crates/python`, `python/` | the Python package |
 | `crates/wasm`, `js/` | the WebAssembly module and its wrapper |
 | `web/` | the web application |
-| `examples/` | the models of the paper with their reports |
+| `examples/` | the models of the paper, and two of our own, with their reports |
 | `docs/`, `zensical.toml` | the documentation site |
 | `scripts/` | the build of the site, the page of the examples |
 
