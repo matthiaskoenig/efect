@@ -1,0 +1,42 @@
+[
+  {
+    "size": 100,
+    "mean": 0.5384947431400773,
+    "stdev": 0.059731890501646484,
+    "evaluations": 300,
+    "statistic": 0.7176904146450167,
+    "accepted": false
+  },
+  {
+    "size": 200,
+    "mean": 0.37954299810550723,
+    "stdev": 0.041659734453466934,
+    "evaluations": 400,
+    "statistic": 0.5045222014659081,
+    "accepted": false
+  },
+  {
+    "size": 400,
+    "mean": 0.27159183282408533,
+    "stdev": 0.029344201102507184,
+    "evaluations": 700,
+    "statistic": 0.3596244361316069,
+    "accepted": false
+  },
+  {
+    "size": 3200,
+    "mean": 0.09596394175637717,
+    "stdev": 0.011230772082618017,
+    "evaluations": 200,
+    "statistic": 0.12965625800423122,
+    "accepted": false
+  },
+  {
+    "size": 10650,
+    "mean": 0.05213443218837696,
+    "stdev": 0.00545268815946029,
+    "evaluations": 700,
+    "statistic": 0.06849249666675783,
+    "accepted": true
+  }
+]

@@ -1,0 +1,211 @@
+{
+  "examples": [
+    {
+      "id": "immigration_death",
+      "title": "Immigration and death",
+      "description": "A species with a constant production and a first order loss: its amount at every time has a Poisson distribution.",
+      "model": "immigration_death/model.xml",
+      "method": "gillespie",
+      "variables": [
+        "X"
+      ],
+      "end": 50.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "efect"
+    },
+    {
+      "id": "seir",
+      "title": "SEIR with virus",
+      "description": "A susceptible, exposed, infectious and recovered population with a virus which the infectious produce.",
+      "model": "seir/model.xml",
+      "method": "gillespie",
+      "variables": [
+        "S",
+        "E",
+        "I",
+        "R",
+        "V"
+      ],
+      "end": 100.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "chain",
+      "title": "Reaction chain",
+      "description": "A chain of four species with a reversible step, the example model of tellurium, in particle numbers.",
+      "model": "chain/model.xml",
+      "method": "gillespie",
+      "variables": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "end": 50.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "chain_parameter",
+      "title": "Reaction chain with a random rate constant",
+      "description": "The reaction chain as differential equations, its first rate constant from a normal distribution.",
+      "model": "chain_parameter/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "end": 50.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "sir",
+      "title": "SIR with virus",
+      "description": "A viral infection of susceptible cells, the infection rate from a normal distribution.",
+      "model": "sir/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "S",
+        "I",
+        "R",
+        "V"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "bistable",
+      "title": "Bistable system",
+      "description": "A system with two stable states, its initial value from a uniform distribution over both basins.",
+      "model": "bistable/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "y",
+        "z"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "bistable_threshold",
+      "title": "Bistable system with a random threshold",
+      "description": "The bistable system, its unstable state from a normal distribution.",
+      "model": "bistable_threshold/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "y",
+        "z"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "oscillator",
+      "title": "Oscillator with a random frequency",
+      "description": "A harmonic oscillator, its frequency from a normal distribution.",
+      "model": "oscillator/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "Y",
+        "Z"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "pendulum_speed",
+      "title": "Nonlinear pendulum with a random initial speed",
+      "description": "A nonlinear pendulum, its initial angular speed from a normal distribution.",
+      "model": "pendulum_speed/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "t",
+        "v"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "pendulum_angle",
+      "title": "Nonlinear pendulum with a random initial angle",
+      "description": "A nonlinear pendulum, its initial angle from a normal distribution.",
+      "model": "pendulum_angle/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "t",
+        "v"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "pendulum_parameter",
+      "title": "Nonlinear pendulum with a random parameter",
+      "description": "A nonlinear pendulum, its parameter from a normal distribution.",
+      "model": "pendulum_parameter/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "t",
+        "v"
+      ],
+      "end": 10.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    },
+    {
+      "id": "lorenz",
+      "title": "Lorenz system with random initial values",
+      "description": "The chaotic system of Lorenz, its three initial values from normal distributions.",
+      "model": "lorenz/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "x",
+        "y",
+        "z"
+      ],
+      "end": 5.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024 (the system of the paper, with random initial values instead of a stochastic simulation, which has no meaning for its negative rates)"
+    },
+    {
+      "id": "coinfection",
+      "title": "Coinfection of influenza and pneumococcus",
+      "description": "A viral infection with a bacterial coinfection which an event starts at day 7, the infection rate from a normal distribution.",
+      "model": "coinfection/model.xml",
+      "method": "deterministic",
+      "variables": [
+        "T",
+        "I1",
+        "I2",
+        "V",
+        "P"
+      ],
+      "end": 18.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+//! The command line, end to end on a model of `examples/`.
+
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+fn efect(arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_efect"))
+        .args(arguments)
+        .output()
+        .expect("the command line runs")
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    std::fs::create_dir_all(&directory).unwrap();
+    directory
+}
+
+const MODEL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../examples/immigration_death/model.xml"
+);
+
+#[test]
+fn a_modeler_writes_a_report_which_a_curator_tests() {
+    let directory = scratch("workflow");
+    let report = directory.join("report.json");
+    let report = report.to_str().unwrap();
+    let history = directory.join("tests.json");
+    let run = efect(&[
+        "modeler",
+        MODEL,
+        "--end",
+        "50",
+        "--steps",
+        "10",
+        "--report",
+        report,
+        "--history",
+        history.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(run.status.success(), "{}", text(&run.stderr));
+    let result: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(result["accepted"], true);
+    let size = result["efect_sample_size"].as_u64().unwrap();
+    let written: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(report).unwrap()).unwrap();
+    assert_eq!(written["sampleSize"].as_u64().unwrap() * 2, size);
+    assert_eq!(written["variableNames"], serde_json::json!(["X"]));
+    let tests: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(history).unwrap()).unwrap();
+    assert_eq!(tests.as_array().unwrap().last().unwrap()["accepted"], true);
+
+    let valid = efect(&["validate", report]);
+    assert!(valid.status.success());
+    assert!(text(&valid.stdout).starts_with("valid: 1 variables at 11 times"));
+
+    let same = efect(&["curator", report, MODEL]);
+    assert_eq!(same.status.code(), Some(0), "{}", text(&same.stdout));
+    assert!(text(&same.stdout).ends_with("\nreproduced\n"));
+
+    // another model is not the reported one: the answer no is the exit code 1
+    let other = efect(&["curator", report, MODEL, "--set", "k1=11", "--json"]);
+    assert_eq!(other.status.code(), Some(1), "{}", text(&other.stderr));
+    let result: serde_json::Value = serde_json::from_slice(&other.stdout).unwrap();
+    assert_eq!(result["reproduced"], false);
+    assert!(result["p_value"].as_f64().unwrap() < 0.05);
+
+    // the sample of another simulator, as a file
+    let sample = directory.join("sample.csv");
+    let sample = sample.to_str().unwrap();
+    let size = size.to_string();
+    let simulated = efect(&[
+        "simulate", MODEL, "--end", "50", "--steps", "10", "--seed", "7", "-n", &size, "--sample",
+        sample,
+    ]);
+    assert!(simulated.status.success(), "{}", text(&simulated.stderr));
+    let from_file = efect(&["curator", report, "--sample", sample]);
+    assert_eq!(
+        from_file.status.code(),
+        Some(0),
+        "{}",
+        text(&from_file.stderr)
+    );
+    let tested = efect(&["test", sample, "--json"]);
+    assert_eq!(tested.status.code(), Some(0), "{}", text(&tested.stderr));
+    let result: serde_json::Value = serde_json::from_slice(&tested.stdout).unwrap();
+    assert_eq!(result["accepted"], true);
+    let compared = efect(&["compare", sample, sample]);
+    assert_eq!(text(&compared.stdout).trim(), "0");
+}
+
+#[test]
+fn a_failure_is_the_exit_code_2_with_its_reason() {
+    let missing = efect(&["modeler", "no_such_model.xml", "--end", "1"]);
+    assert_eq!(missing.status.code(), Some(2));
+    assert!(text(&missing.stderr).contains("no_such_model.xml"));
+    let no_times = efect(&["modeler", MODEL]);
+    assert_eq!(no_times.status.code(), Some(2));
+    assert!(text(&no_times.stderr).contains("simulation times"));
+    // a sample too small to be reproducible: the answer no
+    let directory = scratch("small");
+    let sample = directory.join("sample.csv");
+    let sample = sample.to_str().unwrap();
+    let simulated = efect(&[
+        "simulate", MODEL, "--end", "50", "--steps", "5", "-n", "100", "--sample", sample,
+    ]);
+    assert!(simulated.status.success());
+    let tested = efect(&["test", sample]);
+    assert_eq!(tested.status.code(), Some(1));
+    assert!(text(&tested.stdout).contains("not reproducible"));
+}
