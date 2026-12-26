@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-50: oklch(0.97 0.02 255);
+  --color-brand-100: oklch(0.93 0.04 255);
+  --color-brand-200: oklch(0.87 0.07 255);
+  --color-brand-300: oklch(0.79 0.11 255);
+  --color-brand-500: oklch(0.6 0.17 255);
+  --color-brand-600: oklch(0.52 0.17 255);
+  --color-brand-700: oklch(0.44 0.15 255);
+  --color-brand-800: oklch(0.37 0.12 255);
+  --color-brand-950: oklch(0.2 0.06 255);
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The inks of the charts: a categorical pair which a colour blind reader tells apart, and
+   recessive axes. The dark steps are chosen for the dark surface, not flipped. */
+:root {
+  color-scheme: light;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-ink: #191919;
+  --chart-ink-2: #666666;
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --chart-surface: #ffffff;
+}
+
+html.dark {
+  color-scheme: dark;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-ink: #efefef;
+  --chart-ink-2: #9c9c9c;
+  --chart-grid: #26303f;
+  --chart-axis: #475569;
+  --chart-surface: #020617;
+}
+
+/* A test of a sample reports nothing between its start and its end, so the mark travels
+   rather than fills. */
+@keyframes working {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@utility animate-working {
+  animation: working 1.1s ease-in-out infinite;
+}

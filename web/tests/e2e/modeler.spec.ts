@@ -1,0 +1,114 @@
+import { readFile } from "node:fs/promises";
+
+import { type Page, expect, test } from "@playwright/test";
+
+/** Everything the page writes to the console as an error, which a test expects none of. */
+function consoleErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      errors.push(message.text());
+    }
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+test("an example runs to a reproducible verdict and its report downloads", async ({ page }) => {
+  const errors = consoleErrors(page);
+  await page.goto("/?example=immigration_death");
+
+  // the link opens the example with its setup
+  await expect(page.locator("[data-opened]")).toContainText("immigration_death");
+  await expect(page.locator("[data-method='gillespie'] input")).toBeChecked();
+  await expect(page.locator("[data-variable='X'] input")).toBeChecked();
+  await expect(page.getByLabel("Steps")).toHaveValue("50");
+
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-progress]")).toBeVisible();
+
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toBeVisible({ timeout: 240_000 });
+  await expect(verdict).toHaveAttribute("data-good", "true");
+  await expect(verdict).toContainText("Reproducible with");
+
+  // the sizes of the tests grow up to the accepted one, which the plot and the table show
+  const rows = page.locator("[data-tests] tbody tr");
+  expect(await rows.count()).toBeGreaterThanOrEqual(3);
+  await expect(rows.last()).toContainText("accepted");
+  await expect(page.locator("[data-chart='error'] svg[role='img']")).toBeVisible();
+  await expect(page.locator("[data-trajectory='X'] svg[role='img']")).toBeVisible();
+  await expect(page.locator("[data-chart='ecf'] svg path").first()).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.locator("[data-download='report']").click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("immigration_death.efect_report.json");
+  const report = JSON.parse(await readFile(await file.path(), "utf8")) as {
+    variableNames: string[];
+    simulationTimes: number[];
+    sampleSize: number;
+    errorMetricMean: number;
+  };
+  expect(report.variableNames).toEqual(["X"]);
+  expect(report.simulationTimes).toHaveLength(51);
+  expect(report.errorMetricMean).toBeLessThan(0.075);
+  const size = (await page.locator("[data-fact='size']").innerText()).replace(/\D/gu, "");
+  expect(report.sampleSize).toBe(Number(size));
+
+  const tests = page.waitForEvent("download");
+  await page.locator("[data-download='tests']").click();
+  expect((await tests).suggestedFilename()).toBe("immigration_death.efect_tests.json");
+
+  const sample = page.waitForEvent("download");
+  await page.locator("[data-download='sample']").click();
+  const csv = await readFile(await (await sample).path(), "utf8");
+  expect(csv.startsWith("replicate,time,X\n")).toBe(true);
+
+  expect(errors).toEqual([]);
+});
+
+test("a run is cancelled and the setup can be changed", async ({ page }) => {
+  const errors = consoleErrors(page);
+  await page.goto("/?example=seir");
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-progress]")).toBeVisible();
+  await page.locator("[data-cancel]").click();
+  await expect(page.locator("[data-progress]")).toBeHidden();
+  await expect(page.locator("[data-verdict]")).toBeHidden();
+  await expect(page.locator("[data-run]")).toBeEnabled();
+
+  // a setup with a problem says so and does not run
+  await page.getByRole("button", { name: "None" }).click();
+  await expect(page.locator("[data-problem]")).toContainText("variable");
+  await expect(page.locator("[data-run]")).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("a model the engine refuses is refused with its reason", async ({ page }) => {
+  await page.goto("/");
+  // the method of Gillespie does not simulate a model with events
+  const sbml = `<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="with_event">
+<listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
+<listOfSpecies><species id="X" compartment="c" initialAmount="0" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
+<listOfParameters><parameter id="k1" value="10" constant="true"/></listOfParameters>
+<listOfReactions><reaction id="immigration" reversible="false"><listOfProducts><speciesReference species="X" stoichiometry="1" constant="true"/></listOfProducts><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>k1</ci></math></kineticLaw></reaction></listOfReactions>
+<listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci>X</ci><cn>5</cn></apply></math></trigger><listOfEventAssignments><eventAssignment variable="X"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>0</cn></math></eventAssignment></listOfEventAssignments></event></listOfEvents>
+</model></sbml>`;
+  await page.locator("[data-step='model'] input[type='file']").setInputFiles({
+    name: "with_event.xml",
+    mimeType: "application/xml",
+    buffer: Buffer.from(sbml),
+  });
+  await expect(page.locator("[data-opened]")).toContainText("with_event.xml");
+  await page.locator("[data-method='gillespie']").click();
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-run-error]")).toContainText("event");
+
+  // what is no SBML is refused before the compiler sees it
+  await page
+    .locator("[data-step='model'] input[type='file']")
+    .setInputFiles({ name: "notes.xml", mimeType: "application/xml", buffer: Buffer.from("<a/>") });
+  await expect(page.locator("[data-open-error]")).toContainText("no SBML document");
+});

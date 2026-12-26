@@ -1,0 +1,255 @@
+import { defineStore } from "pinia";
+import { computed, ref, shallowRef } from "vue";
+
+import type { EfectReport, ReportSummary } from "../engine/efect";
+import type { Method } from "../engine/request";
+import { Cancelled } from "../engine/rpc";
+import {
+  type CuratorResult,
+  CuratorRun,
+  type CuratorSource,
+  type Progress,
+  reportedEcf,
+} from "../engine/session";
+import { download, downloadName, jsonText } from "../model/download";
+import { type Example, loadExampleModel, loadExampleReport } from "../model/examples";
+import { defaultMethod } from "../model/model";
+import { type Model, openModel, readFile, workers } from "../model/source";
+import type { Status } from "./modeler";
+
+/** A report the curator holds, with what the module says of it. */
+export interface LoadedReport {
+  name: string;
+  report: EfectReport;
+  summary: ReportSummary;
+}
+
+/**
+ * The seed of a curator unless they say otherwise. It is not the default seed of a modeler:
+ * a curator with the same tool and the same seed repeats the replicates of the report, which
+ * tests nothing.
+ */
+export const CURATOR_SEED = 1;
+
+export const useCuratorStore = defineStore("curator", () => {
+  const loaded = shallowRef<LoadedReport | null>(null);
+  const reportError = ref<string | null>(null);
+
+  /** What the own sample is: replicates of a model, or the sample of another simulator. */
+  const kind = ref<"model" | "csv">("model");
+  const model = shallowRef<Model | null>(null);
+  const csv = shallowRef<{ name: string; text: string } | null>(null);
+  const opening = ref(false);
+  const sourceError = ref<string | null>(null);
+  const method = ref<Method>("gillespie");
+  const seed = ref(CURATOR_SEED);
+
+  const status = ref<Status>("idle");
+  const progress = shallowRef<Progress | null>(null);
+  const result = shallowRef<CuratorResult | null>(null);
+  const error = ref<string | null>(null);
+  let run: CuratorRun | undefined;
+
+  const problem = computed<string | null>(() => {
+    if (loaded.value === null) {
+      return "Load an EFECT report first.";
+    }
+    if (kind.value === "csv") {
+      return csv.value === null ? "Load the sample of your simulator." : null;
+    }
+    if (model.value === null) {
+      return "Load the model of the report.";
+    }
+    if (!Number.isSafeInteger(seed.value) || seed.value < 0) {
+      return "The seed is a whole number, 0 or larger.";
+    }
+    return null;
+  });
+
+  function reset(): void {
+    run?.cancel();
+    run = undefined;
+    status.value = "idle";
+    progress.value = null;
+    result.value = null;
+    error.value = null;
+  }
+
+  /** Takes a report after the module checked it. */
+  async function setReport(name: string, value: unknown): Promise<void> {
+    reset();
+    loaded.value = null;
+    reportError.value = null;
+    const checker = new CuratorRun(workers());
+    try {
+      const summary = await checker.validate(value);
+      loaded.value = { name, report: value as EfectReport, summary };
+    } catch (cause) {
+      reportError.value = `${name} is no EFECT report: ${cause instanceof Error ? cause.message : String(cause)}`;
+    } finally {
+      checker.cancel();
+    }
+  }
+
+  async function openReportText(name: string, text: string): Promise<void> {
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      reset();
+      loaded.value = null;
+      reportError.value = `${name} is no JSON.`;
+      return;
+    }
+    await setReport(name, value);
+  }
+
+  async function openReportFile(file: File): Promise<void> {
+    await openReportText(file.name, await readFile(file));
+  }
+
+  async function open(load: () => Promise<Model>, with_?: Method): Promise<void> {
+    reset();
+    opening.value = true;
+    sourceError.value = null;
+    model.value = null;
+    try {
+      const opened = await load();
+      model.value = opened;
+      method.value = with_ ?? defaultMethod(opened.info);
+      kind.value = "model";
+    } catch (cause) {
+      sourceError.value = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      opening.value = false;
+    }
+  }
+
+  function openModelFile(file: File): Promise<void> {
+    return open(async () => openModel(file.name, "your file", await readFile(file)));
+  }
+
+  async function openCsvFile(file: File): Promise<void> {
+    reset();
+    sourceError.value = null;
+    try {
+      csv.value = { name: file.name, text: await readFile(file) };
+      kind.value = "csv";
+    } catch (cause) {
+      csv.value = null;
+      sourceError.value = cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
+  /** The report and the model of an example of the repository. */
+  async function openExample(example: Example): Promise<void> {
+    try {
+      await openReportText(`${example.id}/efect_report.json`, await loadExampleReport(example));
+    } catch (cause) {
+      reportError.value = cause instanceof Error ? cause.message : String(cause);
+    }
+    await open(
+      async () => openModel(example.id, "example", await loadExampleModel(example)),
+      example.method,
+    );
+    seed.value = example.seed + 1;
+  }
+
+  /** The report a modeler of this page just produced, with its model. */
+  async function adopt(
+    name: string,
+    report: EfectReport,
+    from: Model,
+    with_: Method,
+    modelerSeed: number,
+  ): Promise<void> {
+    await setReport(downloadName(name, "report"), report);
+    reset();
+    model.value = from;
+    method.value = with_;
+    kind.value = "model";
+    seed.value = modelerSeed + 1;
+    sourceError.value = null;
+  }
+
+  async function start(): Promise<void> {
+    const report = loaded.value?.report;
+    if (report === undefined || problem.value !== null || status.value === "running") {
+      return;
+    }
+    const source: CuratorSource =
+      kind.value === "csv"
+        ? { kind: "csv", csv: csv.value!.text }
+        : { kind: "model", model: model.value!.compiled, method: method.value, seed: seed.value };
+    reset();
+    const mine = new CuratorRun(workers());
+    run = mine;
+    status.value = "running";
+    try {
+      const found = await mine.run(report, source, (now) => {
+        if (run === mine) {
+          progress.value = now;
+        }
+      });
+      if (run === mine) {
+        result.value = found;
+        status.value = "done";
+      }
+    } catch (cause) {
+      if (run !== mine || cause instanceof Cancelled) {
+        return;
+      }
+      mine.cancel();
+      error.value = cause instanceof Error ? cause.message : String(cause);
+      status.value = "failed";
+    }
+  }
+
+  function cancel(): void {
+    reset();
+  }
+
+  /** The ECF of the report at the worst cell, to draw under the own one. */
+  const reported = computed(() => {
+    const report = loaded.value?.report;
+    const found = result.value;
+    return report === undefined || found === null
+      ? null
+      : reportedEcf(report, found.worst.time, found.worst.variable);
+  });
+
+  function save(): void {
+    const found = result.value;
+    if (found === null || loaded.value === null) {
+      return;
+    }
+    const name = model.value?.name ?? csv.value?.name ?? loaded.value.name;
+    download(downloadName(name, "comparison"), jsonText(found.comparison), "application/json");
+  }
+
+  return {
+    loaded,
+    reportError,
+    kind,
+    model,
+    csv,
+    opening,
+    sourceError,
+    method,
+    seed,
+    status,
+    progress,
+    result,
+    error,
+    problem,
+    reported,
+    openReportFile,
+    openModelFile,
+    openCsvFile,
+    openExample,
+    adopt,
+    start,
+    cancel,
+    save,
+  };
+});

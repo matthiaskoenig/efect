@@ -1,0 +1,77 @@
+// The request of the replicates: one prepared request of sbmlsim-core, whose point `i` is the
+// replicate `i`. It is the request of the simulator of the efect crate (`crates/sim`), so a
+// page, the command line and the python package simulate the same replicates of a seed.
+
+/** How the replicates differ: by the firings of the reactions, or by the draws of distrib. */
+export type Method = "gillespie" | "deterministic";
+
+/** What a modeler or a curator simulates. */
+export interface Setup {
+  method: Method;
+  /** The selections of sbmlsim-core: the id of a species, a parameter or a compartment. */
+  variables: string[];
+  /** The simulation times, ascending from 0. */
+  times: number[];
+  seed: number;
+}
+
+/** `steps + 1` evenly spaced times from 0 to `end`, as `uniform_times` of `crates/sim`. */
+export function uniformTimes(end: number, steps: number): number[] {
+  if (!Number.isFinite(end) || end <= 0) {
+    throw new Error("The simulation end is a positive number.");
+  }
+  if (!Number.isInteger(steps) || steps < 1) {
+    throw new Error("The number of steps is a positive whole number.");
+  }
+  return Array.from({ length: steps + 1 }, (_, i) => (end * i) / steps);
+}
+
+/** The reason a setup cannot be simulated, or `null`. */
+export function setupProblem(setup: Setup): string | null {
+  if (setup.variables.length === 0) {
+    return "Choose at least one variable.";
+  }
+  if (new Set(setup.variables).size !== setup.variables.length) {
+    return "A variable is chosen twice.";
+  }
+  const { times } = setup;
+  if (times.length < 2 || times[0] !== 0 || times.some((t, i) => i > 0 && !(t > times[i - 1]!))) {
+    return "The simulation times ascend from 0.";
+  }
+  if (!Number.isSafeInteger(setup.seed) || setup.seed < 0) {
+    return "The seed is a whole number, 0 or larger.";
+  }
+  return null;
+}
+
+/** The settings of the integrator, the defaults of sbmlsim-core. */
+const SETTINGS = {
+  relative_tolerance: 1e-6,
+  absolute_tolerance: { scalar: 1e-12 },
+  maximum_num_steps: 20000,
+  maximum_time_step: 0,
+  initial_time_step: 0,
+  stiff: true,
+  linear_solver: "auto",
+  jacobian: "auto",
+};
+
+/** The simulation request of a setup (`SimulationRequest` of sbmlsim-core). */
+export function buildRequest(setup: Setup): Record<string, unknown> {
+  const problem = setupProblem(setup);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+  return {
+    contract: "simulation/1",
+    start: 0,
+    end: setup.times[setup.times.length - 1],
+    output: { times: setup.times },
+    preinit: [],
+    changes: [],
+    steady_state: null,
+    selections: ["time", ...setup.variables],
+    settings: setup.method === "gillespie" ? { ...SETTINGS, method: "gillespie" } : SETTINGS,
+    seed: setup.seed,
+  };
+}
