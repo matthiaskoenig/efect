@@ -12,7 +12,7 @@ defineEmits<{ choose: [example: Example] }>();
         :data-example="example.id"
         type="button"
         :title="example.description"
-        class="flex h-full w-full flex-col rounded-md border px-3 py-2 text-left hover:border-brand-500 focus:outline-2 focus:outline-offset-2 focus:outline-brand-500"
+        class="flex h-full w-full flex-col rounded-md border px-3 py-2 text-left hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
         :class="
           chosen === example.id
             ? 'border-brand-500 bg-brand-50 dark:bg-brand-700/15'

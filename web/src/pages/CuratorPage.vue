@@ -84,7 +84,7 @@ const variableErrors = computed(() => {
             id="curator-example"
             v-model="example"
             data-curator-example
-            class="max-w-full rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-sm focus:border-brand-500 focus:outline-2 focus:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900"
+            class="max-w-full rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 text-sm focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900"
             @change="chooseExample()"
           >
             <option value="" disabled>Choose an example</option>
@@ -155,7 +155,7 @@ const variableErrors = computed(() => {
               role="tab"
               :data-kind="choice.value"
               :aria-selected="curator.kind === choice.value"
-              class="rounded px-3 py-1.5 font-medium focus:outline-2 focus:outline-offset-1 focus:outline-brand-500"
+              class="rounded px-3 py-1.5 font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
               :class="
                 curator.kind === choice.value
                   ? 'bg-brand-100 text-brand-800 dark:bg-brand-700/30 dark:text-brand-100'

@@ -63,7 +63,7 @@ function toggle(id: string): void {
       type="search"
       placeholder="Filter the variables"
       aria-label="Filter the variables"
-      class="mt-1.5 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-2 focus:outline-brand-500/40 sm:w-64 dark:border-slate-700 dark:bg-slate-900"
+      class="mt-1.5 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/40 sm:w-64 dark:border-slate-700 dark:bg-slate-900"
     />
     <div class="mt-1.5 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto py-0.5">
       <label

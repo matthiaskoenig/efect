@@ -29,7 +29,7 @@ const CHOICES: { value: Theme; label: string; icon: Component }[] = [
       :aria-label="choice.label"
       :title="choice.label"
       :aria-pressed="settings.theme === choice.value"
-      class="rounded p-1.5 focus:outline-2 focus:outline-offset-1 focus:outline-brand-500"
+      class="rounded p-1.5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500"
       :class="
         settings.theme === choice.value
           ? 'bg-brand-100 text-brand-800 dark:bg-brand-700/30 dark:text-brand-200'

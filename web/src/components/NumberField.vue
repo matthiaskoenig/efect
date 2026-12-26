@@ -26,7 +26,7 @@ function onInput(event: Event): void {
       :min="min"
       :max="max"
       :step="step ?? 'any'"
-      class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 tabular-nums focus:border-brand-500 focus:outline-2 focus:outline-offset-0 focus:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 tabular-nums focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       @input="onInput"
     />
     <p v-if="hint" class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ hint }}</p>

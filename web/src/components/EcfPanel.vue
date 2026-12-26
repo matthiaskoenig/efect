@@ -54,7 +54,7 @@ watch(
           :id="`${id}-variable`"
           v-model.number="variable"
           data-ecf-variable
-          class="mt-1 block max-w-full rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 font-mono text-sm focus:border-brand-500 focus:outline-2 focus:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900"
+          class="mt-1 block max-w-full rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 font-mono text-sm focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900"
         >
           <option v-for="(name, index) in variables" :key="name" :value="index">{{ name }}</option>
         </select>

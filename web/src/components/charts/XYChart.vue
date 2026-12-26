@@ -56,10 +56,14 @@ const inner = computed(() => ({
 }));
 
 const x = computed<Scale>(() =>
-  (props.xLog ? logScale : linearScale)(props.xDomain, [inner.value.left, inner.value.right]),
+  props.xLog
+    ? logScale(props.xDomain, [inner.value.left, inner.value.right])
+    : linearScale(props.xDomain, [inner.value.left, inner.value.right], 80),
 );
 const y = computed<Scale>(() =>
-  (props.yLog ? logScale : linearScale)(props.yDomain, [inner.value.bottom, inner.value.top]),
+  props.yLog
+    ? logScale(props.yDomain, [inner.value.bottom, inner.value.top])
+    : linearScale(props.yDomain, [inner.value.bottom, inner.value.top], 44),
 );
 
 /** The index of the snapped value under the pointer. */

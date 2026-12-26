@@ -51,7 +51,7 @@ function onDrop(event: DragEvent): void {
       Drop {{ what }} here, or
       <button
         type="button"
-        class="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-600 focus:outline-2 focus:outline-offset-2 focus:outline-brand-500 dark:text-brand-300"
+        class="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-brand-300"
         @click="input?.click()"
       >
         choose a file

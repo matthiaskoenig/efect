@@ -151,7 +151,7 @@ async function curate(): Promise<void> {
             <details class="group rounded-md border border-slate-200 dark:border-slate-800">
               <summary
                 data-advanced
-                class="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2.5 text-sm font-medium text-slate-700 focus:outline-2 focus:outline-offset-2 focus:outline-brand-500 dark:text-slate-200 [&::-webkit-details-marker]:hidden"
+                class="flex cursor-pointer list-none items-center gap-1.5 px-3 py-2.5 text-sm font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-slate-200 [&::-webkit-details-marker]:hidden"
               >
                 <ChevronRightIcon class="size-4 transition-transform group-open:rotate-90" />
                 Advanced: the test

@@ -76,13 +76,18 @@ export function padded(min: number, max: number, fraction = 0.06): [number, numb
   return [min - pad, max + pad];
 }
 
-export function linearScale(domain: [number, number], range: [number, number]): Scale {
+/** A linear scale with a tick about every `spacing` pixels. */
+export function linearScale(
+  domain: [number, number],
+  range: [number, number],
+  spacing = 70,
+): Scale {
   const [d0, d1] = domain;
   const [r0, r1] = range;
   const slope = (r1 - r0) / (d1 - d0 || 1);
   const scale = ((value: number) => r0 + (value - d0) * slope) as Scale;
   scale.invert = (position) => d0 + (position - r0) / slope;
-  scale.ticks = linearTicks(d0, d1, Math.max(2, Math.round(Math.abs(r1 - r0) / 70)));
+  scale.ticks = linearTicks(d0, d1, Math.max(2, Math.round(Math.abs(r1 - r0) / spacing)));
   scale.format = tickText;
   return scale;
 }

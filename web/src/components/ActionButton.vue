@@ -6,7 +6,7 @@ defineProps<{ primary?: boolean; disabled?: boolean }>();
   <button
     type="button"
     :disabled="disabled"
-    class="inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium focus:outline-2 focus:outline-offset-2 focus:outline-brand-500 disabled:cursor-not-allowed"
+    class="inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed"
     :class="
       primary
         ? 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 dark:disabled:text-slate-400'

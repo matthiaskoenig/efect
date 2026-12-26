@@ -57,7 +57,7 @@ const travelling = computed(() => props.progress?.phase !== "simulating");
       <button
         data-cancel
         type="button"
-        class="flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-700 hover:border-slate-400 focus:outline-2 focus:outline-offset-2 focus:outline-brand-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+        class="flex shrink-0 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-700 hover:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
         @click="$emit('cancel')"
       >
         <XIcon class="size-4" />
