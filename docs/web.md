@@ -49,9 +49,13 @@ security policy of `index.html` allows the page's own origin and `wasm-unsafe-ev
 ## Deployment
 
 The application is served from the branch `gh-pages` at
-<https://matthiaskoenig.github.io/efect/>. The branch holds the content of `web/dist` of a
-local build and an empty `.nojekyll`. It is pushed by hand until the build can run in the CI,
-which needs the released npm package of sbmlsim-core (see above).
+<https://matthiaskoenig.github.io/efect/>, with the documentation under `docs/`
+(<https://matthiaskoenig.github.io/efect/docs/>). `scripts/site.sh` builds both into one
+directory (`pages/` by default): the content of `web/dist`, the documentation site of
+zensical under `docs/` and an empty `.nojekyll`. The content of that directory is the branch.
+It is pushed by hand until the build can run in the CI, which needs the released npm package
+of sbmlsim-core (see above). The header, the footer and the About page link the documentation
+relative to the page (`DOCS_URL`), so the links hold under any prefix.
 
 ## Structure
 
@@ -122,6 +126,14 @@ reproducibility of the prepared sample is sampled over the parts as above, and
 by its times in the page (`splitCsv`); one whose times are not the ones of the report goes to
 one worker whole, where the module says what is wrong with it.
 
+A run measures itself (`engine/metrics.ts`): a `Meter` holds the stage the run is in (load,
+simulation, analysis) and adds the time between two changes to that stage, read from
+`performance.now()`, so the stages sum to the time of the run. The compile worker measures
+the compilation of the model. The simulation workers answer every piece with the firings the
+engine counted for it (`instance.stats().steps`, the method of Gillespie only), which the pool
+adds. The progress of a run carries these numbers, so the rate is shown while it runs, and
+the results show them as "Throughput" (`RunMetrics.vue`). Nothing is estimated.
+
 A run owns its workers. Cancelling terminates them, which is the one way to stop a simulation
 or a test under way; the next run starts new ones. The compile worker is kept, so the compiler
 loads once.
@@ -129,18 +141,19 @@ loads once.
 ## Performance
 
 Timings of the built page in Chromium on a machine of 20 logical cores, modeler runs of the
-examples with their setup (51 times), against the command line on all cores:
+examples with their setup (51 times), as the page measures them (`scripts/page-timings.mjs`),
+against the command line on all cores:
 
-| Example | Page, analysis in one worker | Page, analysis in parts | Command line |
-| --- | --- | --- | --- |
-| immigration_death (1 variable) | 12 s | 1.4 s | 0.5 s |
-| bistable (2 variables) | 34 s | 5.9 s | 2.6 s |
-| seir (5 variables) | 46 s | 8.9 s | 6.2 s |
+| Example | Page | of it simulation | of it analysis | Command line |
+| --- | --- | --- | --- | --- |
+| immigration_death (1 variable) | 0.55 s | 0.08 s | 0.30 s | 0.12 s |
+| bistable (2 variables) | 1.9 s | 0.29 s | 1.4 s | 1.2 s |
+| seir (5 variables) | 6.5 s | 5.3 s | 1.1 s | 4.4 s |
 
-The curator of immigration_death takes 1.4 s (15 s before). About 0.25 s of a run load the
-engine and the model. The tests are the larger part for models which simulate fast (4.9 s of
-bistable); their sines and cosines are about twice as slow in WebAssembly as natively. For
-seir the stochastic simulation is the larger part (5.5 s).
+About 0.2 s of a run compile the model and load the engines. A run of the three examples
+took 12, 34 and 46 s with the analysis in one worker, and 1.4, 5.9 and 8.9 s with the analysis
+in parts of the times before the sums of the halves were optimized. [Performance](performance.md) has the stages, the
+measurements and what was done.
 
 The ECF plot opens on the part of the domain in which the function has not decayed
 (`signalFraction`), with a switch to the whole domain.

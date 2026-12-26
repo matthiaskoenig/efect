@@ -1,0 +1,297 @@
+# Performance
+
+Where the time of a run goes, how it is measured, and what was done about it. All numbers are
+measured; none is estimated.
+
+## The stages of a run
+
+A modeler run (`efect modeler`, the Modeler page) repeats two steps for every sample size it
+tests: it simulates the missing replicates, and it tests the sample for reproducibility.
+At the end it writes the report.
+
+| stage | what it does |
+|---|---|
+| compile the model | SBML to the compiled model of sbmlsim-core |
+| simulate the replicates | the simulations of sbmlsim-core, on all threads |
+| append and round the sample | the values of the new replicates are added to the sample and rounded to the significant figures |
+| draw the halves | the random halves of every increment of 100 evaluations |
+| evaluate the ECF rows | for every cell (variable and time) and replicate the powers of \(e^{i x \Delta\tau}\): the 100 evaluations of its term of the ECF |
+| sum the halves, distances | for every half the sum of the rows of its replicates, and the distance of the ECFs of the two halves |
+| fit, next size | the power law and the size to test next (below 0.05 ms, not listed further) |
+| ECFs of the report | the ECF of every cell of the first half of the accepted sample |
+| write the report | the JSON text and the file |
+
+The test for reproducibility is the three stages from the halves to the distances. Its cost
+grows with the replicates, the cells, and the evaluations the mean of the EFECT error needs to
+converge (1800 to 3000 for the three examples below).
+
+## How it is measured
+
+Three benchmarks are part of the repository. Each runs the code of the product, with a clock
+around its stages.
+
+```bash
+# native: the stages of the workflow of the modeler, the fastest of r runs
+cargo run --release -p efect-sim --example stages -- --repeat 4 examples immigration_death seir bistable
+cargo run --release -p efect-sim --example stages -- --threads 1 --repeat 2 examples immigration_death bistable
+
+# WebAssembly in Node, one thread, for a sample of the command line
+efect simulate examples/seir/model.xml --end 100 --steps 50 -n 11294 -s seir.csv
+node js/bench/stages.mjs seir.csv examples/seir/efect_report.json
+
+# the built page in Chromium: the times the page measures of its own run
+(cd web && npm run build && npm run preview -- --port 4173 &)
+node web/scripts/page-timings.mjs http://localhost:4173 immigration_death seir bistable
+```
+
+The native benchmark fails if the report it computes is not the committed one of the example,
+bit for bit (`--unchecked` measures a change which is meant to change bits). The benchmark of
+the module compares its report to the committed one to \(10^{-12}\).
+
+The numbers below are from a desktop with an Intel Core i7-12700 (8 performance and 4
+efficiency cores, 20 threads), Linux, Rust 1.100, Node 24 and the Chromium of Playwright. The
+machine was shared with other work, so every number is the smallest one of several rounds
+(three rounds of the fastest of four runs on all threads, of two runs on one thread; two rounds
+in Node; 8 to 10 rounds of three runs in the page). `perf` could not be used on the machine, so
+the profile is the clock around the stages and, for the inner loops, temporary clocks around
+their parts.
+
+The three examples: `immigration_death` (Gillespie, 1 variable, 51 cells, 10320 replicates,
+2100 evaluations), `seir` (Gillespie, 5 variables, 255 cells, 11294 replicates, 1800
+evaluations) and `bistable` (differential equations with a random initial value, 2 variables,
+102 cells, 10110 replicates, 3000 evaluations).
+
+## Results
+
+Each table has three columns:
+
+- **baseline**: the first version (commit `9a25f16`),
+- **bit preserving**: with the optimizations which change no bit of a result,
+- **with bucket sums**: the current code, which sums the halves through buckets and changes
+  the last bits of the EFECT errors.
+
+### Native
+
+`immigration_death`, all 20 threads:
+
+| stage [ms] | baseline | bit preserving | with bucket sums |
+|---|---:|---:|---:|
+| compile the model | 1.0 | 1.0 | 1.0 |
+| simulate the replicates | 25.3 | 24.9 | 25.6 |
+| append and round the sample | 69.2 | 1.5 | 1.4 |
+| draw the halves | 15.3 | 4.7 | 4.8 |
+| evaluate the ECF rows | 28.2 | 13.7 | 12.8 |
+| sum the halves, distances | 237 | 132 | 71.7 |
+| ECFs of the report | 56.0 | 2.1 | 2.0 |
+| write the report | 0.5 | 0.5 | 0.5 |
+| **analysis** (all but the first two) | **406** | **155** | **93** |
+| speedup of the analysis | 1 | 2.6 | 4.4 |
+| fastest whole run | 435 | 181 | 121 |
+
+`seir`, all 20 threads:
+
+| stage [ms] | baseline | bit preserving | with bucket sums |
+|---|---:|---:|---:|
+| compile the model | 1.3 | 1.4 | 1.2 |
+| simulate the replicates | 3942 | 3862 | 3860 |
+| append and round the sample | 313 | 12.8 | 13.8 |
+| draw the halves | 18.7 | 5.9 | 6.1 |
+| evaluate the ECF rows | 146 | 64.0 | 61.5 |
+| sum the halves, distances | 1337 | 755 | 403 |
+| ECFs of the report | 320 | 12.3 | 13.2 |
+| write the report | 2.2 | 2.0 | 3.7 |
+| **analysis** (all but the first two) | **2138** | **852** | **501** |
+| speedup of the analysis | 1 | 2.5 | 4.3 |
+| fastest whole run | 6082 | 4718 | 4373 |
+
+`bistable`, all 20 threads:
+
+| stage [ms] | baseline | bit preserving | with bucket sums |
+|---|---:|---:|---:|
+| compile the model | 1.4 | 2.0 | 2.0 |
+| simulate the replicates | 138 | 177 | 176 |
+| append and round the sample | 97.4 | 17.0 | 18.2 |
+| draw the halves | 75.0 | 32.0 | 31.4 |
+| evaluate the ECF rows | 235 | 133 | 138 |
+| sum the halves, distances | 2202 | 1513 | 793 |
+| ECFs of the report | 111 | 5.3 | 5.8 |
+| write the report | 0.9 | 1.3 | 1.5 |
+| **analysis** (all but the first two) | **2722** | **1701** | **987** |
+| speedup of the analysis | 1 | 1.6 | 2.8 |
+| fastest whole run | 2861 | 1884 | 1166 |
+
+`immigration_death`, one thread:
+
+| stage [ms] | baseline | bit preserving | with bucket sums |
+|---|---:|---:|---:|
+| compile the model | 0.7 | 0.7 | 0.7 |
+| simulate the replicates | 264 | 270 | 279 |
+| append and round the sample | 67.4 | 3.3 | 3.5 |
+| draw the halves | 14.9 | 4.4 | 4.6 |
+| evaluate the ECF rows | 345 | 123 | 134 |
+| sum the halves, distances | 2159 | 1014 | 592 |
+| ECFs of the report | 55.5 | 21.0 | 21.3 |
+| write the report | 0.5 | 0.5 | 0.5 |
+| **analysis** (all but the first two) | **2643** | **1167** | **756** |
+| speedup of the analysis | 1 | 2.3 | 3.5 |
+| fastest whole run | 2910 | 1438 | 1035 |
+
+`bistable`, one thread:
+
+| stage [ms] | baseline | bit preserving | with bucket sums |
+|---|---:|---:|---:|
+| compile the model | 1.1 | 1.1 | 1.2 |
+| simulate the replicates | 1154 | 1158 | 1164 |
+| append and round the sample | 89.9 | 92.1 | 95.3 |
+| draw the halves | 62.3 | 17.6 | 18.3 |
+| evaluate the ECF rows | 2777 | 931 | 940 |
+| sum the halves, distances | 17785 | 6880 | 3847 |
+| ECFs of the report | 106 | 37.5 | 38.8 |
+| write the report | 0.9 | 0.8 | 0.8 |
+| **analysis** (all but the first two) | **20821** | **7959** | **4940** |
+| speedup of the analysis | 1 | 2.6 | 4.2 |
+| fastest whole run | 21984 | 9122 | 6136 |
+
+The analysis of a run is 2.8 to 4.4 times faster on all threads and 3.5 to 4.2 times on one.
+What is left of a run of `seir` is its stochastic simulation (3.9 of 4.4 s), which is the
+work of sbmlsim-core. The simulations are not changed by this work. The 40 ms more of the
+simulation of `bistable` in the last two columns are not a slower simulation:
+`efect simulate` of 40000 replicates of it takes the same 1.26 to 1.29 s with the baseline and
+the current build.
+
+"Evaluate the ECF rows" is measured by evaluating the rows once more on their own, and the sums
+are the rest of the test. With the bucket sums the rows are evaluated tile by tile inside the
+sums, so the split of the two is less exact there than their sum.
+
+### WebAssembly in Node
+
+One thread; baseline / bit preserving / with bucket sums:
+
+| stage [ms] | `immigration_death` | `seir` | `bistable` |
+|---|---:|---:|---:|
+| append and round the sample | 112 / 5 / 4 | 455 / 24 / 24 | 126 / 129 / 134 |
+| test for reproducibility | 4767 / 1855 / 1037 | 26960 / 10706 / 5654 | 40579 / 15168 / 7380 |
+| ECFs of the report | 52 / 35 / 34 | 270 / 166 / 170 | 100 / 62 / 59 |
+| total | 4930 / 1895 / 1075 | 27688 / 10897 / 5855 | 40805 / 15361 / 7572 |
+| speedup | 1 / 2.6 / 4.6 | 1 / 2.5 / 4.7 | 1 / 2.7 / 5.4 |
+
+### The page
+
+Modeler runs of the built page in Chromium (19 simulation workers, 20 analysis workers), the
+fastest run of each; baseline / bit preserving / with bucket sums. The page is the current
+one in all three columns, with the analysis module of the column, so the columns differ in
+the analysis only:
+
+| stage [ms] | `immigration_death` | `seir` | `bistable` |
+|---|---:|---:|---:|
+| compile | 60 / 61 / 61 | 67 / 55 / 66 | 62 / 69 / 64 |
+| load | 98 / 92 / 113 | 131 / 144 / 130 | 151 / 132 / 127 |
+| simulation | 76 / 73 / 79 | 4918 / 5084 / 5261 | 356 / 310 / 291 |
+| analysis | 755 / 406 / 301 | 3605 / 1569 / 1068 | 5353 / 2450 / 1440 |
+| total | 989 / 632 / 553 | 8720 / 6852 / 6524 | 5922 / 2961 / 1922 |
+
+"Compile" is the compilation of the model in the page, "load" the start of the workers with
+their engines. The analysis of the page runs in one worker per part of the times, each on one
+thread, and merges their evaluations. It is 2.5 to 3.7 times faster than with the baseline
+module, and takes 1.4 to 3.2 times as long as the native analysis on all threads.
+
+## What was done
+
+### Without a change of a bit
+
+1. **Rows of four replicates at once, wide vectors.** The powers of one replicate are a chain
+   in which every product waits for the one before. The chains of four replicates advance
+   together, in the lanes of a vector: AVX2 on x86-64, chosen at run time, and simd128 in
+   WebAssembly. The sums of the rows of a half took four rows in one pass over the sum (item 5
+   replaced this pass). Every
+   number is computed by the same operations in the same order as before. Rows: 1.8 to 2.3
+   times faster on all threads, 2.8 to 3 times on one. Sums: 1.5 to 1.8 times on all threads,
+   2.1 to 2.6 times on one. The test in WebAssembly: 2.5 to 2.7 times.
+2. **All cores for the rounding, the ECFs of a report and the distance of a curator.** They
+   ran on one thread, cell after cell. The ECFs of the report: 56, 320 and 111 ms to 2, 12 and
+   5 ms.
+3. **Rounding of whole numbers.** A stochastic simulation gives counts. A whole number below
+   \(10^{6}\) has no more than six significant figures and is its own rounding, which is
+   decided without a logarithm. Rounding of `immigration_death` on one thread: 67 to 3.3 ms;
+   no gain for values which are not whole (`bistable`: 90 and 92 ms on one thread, 97 to 17 ms
+   on all threads by item 2).
+4. **A half without a sort.** The replicates of a half are marked and read in ascending order
+   in one pass, in place of a sort of their indices. Drawing the halves: 2.3 to 3.5 times
+   faster.
+
+### With a change of the last bits
+
+**5. Bucket sums.** A replicate is in about half of the halves of an increment, so the sums
+of 100 halves add its row 50 times. The halves are now summed in groups of eight. Which
+halves of a group hold a replicate is one byte, one of 256 cases, and the row is added once
+to the sum of its case, a bucket: 13 additions per replicate instead of 50. The sum of a
+half is the sum of the 128 buckets with its bit, the sum of the other half the total minus
+that; bucket by bucket the group is folded to seven halves, six and so on, which takes 510
+additions of a row per group. The 100 evaluations of a row are summed in tiles of 4
+evaluations (8 numbers, one cache line), so that the buckets of the 13 groups of an
+increment (13 x 256 x 64 bytes, 208 KiB) stay in the second cache of a core; the rows of a
+tile continue the powers of the tile before. The last group of an increment of 100 halves
+has 4 halves and 16 buckets.
+
+The test for reproducibility (halves, rows and sums) against items 1 to 4: 1.7 to 1.8
+times faster on all threads, 1.6 times on one, and 1.8 to 2.1 times in WebAssembly.
+
+The order of the additions is another one, so the EFECT errors differ from the ones before
+in their last bits. The reports of the examples were written again: their ECFs, sample
+sizes, tested sizes and numbers of evaluations are the same, and the mean and the standard
+deviation of the EFECT error changed by a relative \(2 \cdot 10^{-15}\) to \(1.3 \cdot 10^{-13}\).
+The results stay deterministic: they do not depend on the number of threads, on the vectors
+of the CPU or on the parts of the times a page evaluates in its workers, which tests of
+`efect-core` hold.
+
+### Measured and not kept
+
+- **AVX2 alone** for the first loop: 12 to 15 %. The gain came with the four lanes and the pass
+  of four rows.
+- **A pass of eight rows** in place of four: no gain.
+- **Blocks of replicates** of 8, 16, 24, 64 and 128 in place of 32 for item 1: 32 was fastest.
+- **Groups of four halves** (16 buckets, 25 additions per replicate): the test of
+  `immigration_death` and `bistable` on all threads took 166 and 1263 ms with tiles of 16
+  numbers and 244 and 1927 ms with whole rows, against 98 and 681 ms for groups of eight with
+  tiles of 8 numbers (and 148 and 1745 ms without buckets).
+- **Other tiles** for groups of eight, same measurement: 16 numbers 112 and 723 ms, 32 numbers
+  236 and 1664 ms, 64 numbers 459 and 2938 ms, whole rows of 200 numbers 1889 and 12608 ms. With
+  32 numbers and more the buckets leave the second cache of a core. Tiles of 4 numbers were 1.5
+  times slower than tiles of 8.
+- **Larger chunks of replicates** between the evaluation of the rows of a tile and their
+  addition, with the buckets of one group at a time in the first cache: chunks of 256 and 2048
+  replicates were within 10 % of chunks of 32 on one thread and slower on all threads (test of
+  the three examples: 94, 510, 754 ms and 112, 519, 734 ms against 88, 452, 673 ms).
+- **The replicate as the outer loop** of the additions to the buckets (in place of the group):
+  6 % on the additions on one thread, not measured on all threads and not kept.
+- **Not measured, because it would change the method**: to end the tests of the sizes before
+  the accepted one early, or another schedule of the sizes. No replicate is simulated beyond
+  the accepted size.
+
+Two things the measurements showed and the code now states: the numbers of a tile are added in
+the lanes of a vector only if both tiles are read as a whole before the sum is written, and
+the rows are advanced by a function of its own. Without either the compiler cannot know that
+the rows and the sums are apart in the memory and adds number by number, which made the
+additions to the buckets 2.6 times slower (10.2 s against 4.0 s on one thread for the two
+examples).
+
+## Where the time goes now
+
+Parts of the test on one thread (`immigration_death` and `bistable` together, with temporary
+clocks): the additions to the buckets 65 %, the rows 20 %, the folding of the buckets to the
+sums of the halves 13 %, the sines and cosines 2 %. The additions move about 90 GB per
+second through the buckets of one core.
+
+Open, in the order of what they promise:
+
+- **The stochastic simulation** is the larger part of a run of a model like `seir` (88 % of
+  the native run, 5.3 of 6.5 s in the page). It is the work of sbmlsim-core, whose method of
+  Gillespie is being optimized on its own (a dependency graph of the reactions); `efect` takes
+  it over with the next version of its dependency.
+- **Cells of counts.** In a stochastic simulation many replicates have the same value in a
+  cell (the 10320 values of a cell of `immigration_death` are about 30 different counts). Their
+  rows are equal, so the sum of a half is the sum of the different rows with the number of its
+  replicates of each value. This is not implemented and not measured.
+- **The rows** could be advanced a tile at a time by the fourth power of the rotation, without
+  the chain of products. It would change the rows of the test against the ones of the report
+  by their rounding, and the rows are a fifth of the test. Not implemented and not measured.

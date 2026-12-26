@@ -100,14 +100,28 @@ A sample of the size `2N` is split at random into halves; the EFECT error of the
 one evaluation. Evaluations are added in increments of 100 until the mean changes by less
 than the tolerance relative to the mean. The evaluation rows `exp(i x_j t_k)` of a cell do
 not depend on the split, so they are computed once per increment and each split only sums
-them: the sum of one half, the other half as the total minus that sum. Cells run in
-parallel, and their streams of random numbers are derived from the seed and the index of
-the increment, so the result does not depend on the threads. For the same reason a sample
+them. The halves of an increment are summed in groups of eight: which halves of a group hold
+a replicate is one byte, one of 256 cases, and the row of the replicate is added once to the
+sum of its case (a bucket) instead of once to each of the four halves which hold it on
+average. The sum of a half is the sum of the buckets with its bit, and the other half is the
+total minus that sum. The evaluations are summed in tiles of four, so that the buckets stay
+in the cache of a core, and the rows of a tile continue the powers of the tile before. The
+rows are evaluated for four replicates at once, with the vectors of AVX2 where the CPU has
+them (chosen at run time) and of simd128 in WebAssembly; every number is computed by the
+same operations in the same order with and without them, so no bit of a result depends on
+the CPU.
+
+Cells run in parallel, and the halves of an increment are derived from the seed and the
+index of the increment, so the result does not depend on the threads. For the same reason a sample
 is tested in parts: the evaluations of an increment are the largest ones of samples of the
 same replicates with a part of the times each (`increment_errors`, `Sampler`). A page holds
 such parts in its workers, which have no shared memory.
 
-The domain of the ECFs of a split is the one of its first half, as in libSSR.
+The domain of the ECFs of a cell is the one of the standard deviation of all its values,
+the same for every split, as in libSSR.
+
+`docs/performance.md` has the time of the stages of a run, before and after these
+optimizations.
 
 ### Modeler
 
@@ -157,6 +171,10 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 - WebAssembly: `allocate`, `call(request, data)`, `deallocate`; samples and workflows live
   in the module behind handles. See `js/efect.mjs`.
 - Web: `docs/web.md`.
+- Throughput: `Simulator::throughput` counts the replicates, the values, the firings of the
+  method of Gillespie (the steps the engine reports) and the seconds of the compilation and
+  of the simulations. The command line prints it after a run and in `--json`, Python has
+  `Simulator.throughput`, the page shows it with the times of its own stages.
 
 ## First version: limits
 
@@ -185,10 +203,14 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 6. Done - `efect-python` with the validation against libSSR (`python/tests`).
 7. Done - `web/`: modeler and curator in the browser, the analysis in parts of the times on
    all cores.
-8. Open - switch the dependency to the release of sbmlsim-core, CI (the workflow in
-   `.github/workflows/ci.yml` is written for that state), documentation site, releases to
-   PyPI and npm, deployment of the web application.
-9. Open - a benchmark against libSSR, the examples at the 1001 times of the paper, events
+8. Done - the documentation site (`zensical.toml`, `docs/`), built with the web application
+   into one directory by `scripts/site.sh`; the measurements of the stages
+   (`docs/performance.md`) and the throughput of a run in the page, the command line and
+   Python.
+9. Open - switch the dependency to the release of sbmlsim-core, CI of the web application
+   (the workflow in `.github/workflows/ci.yml` is written for that state), releases to PyPI
+   and npm, deployment of the site in the CI.
+10. Open - a benchmark against libSSR, the examples at the 1001 times of the paper, events
    in the method of Gillespie (sbmlsim-core), tau leaping.
 
 ## Acceptance
