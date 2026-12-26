@@ -203,19 +203,25 @@ pub fn distance(report: &EfectReport, own: &Sample, seed: u64) -> Result<Distanc
     // a random half, from a stream of its own so the halves of the test do not repeat
     let mut stream = Stream::new(seed ^ 0x4375_7261_746f_7221);
     let half = stream.subset(size, report.sample_size, &mut Vec::new());
-    let half = own.select(&half);
+    // the values of the half of every cell, and the distance of their ECF to the reported one
+    let n = report.variable_names.len();
+    let cells: Vec<usize> = (0..own.n_cells()).collect();
+    let distances = crate::map_cells(&cells, |&cell| {
+        let (t, v) = (cell / n, cell % n);
+        let values = own.cell(t, v);
+        let values: Vec<f64> = half.iter().map(|i| values[*i as usize]).collect();
+        let own = ecf::ecf(&values, report.final_value(t, v), report.ecf_nval);
+        ecf::compare(&own, report.ecf(t, v))
+    });
     let mut error = 0.0f64;
     let mut worst = (0, 0);
-    let mut variable_errors = vec![0.0f64; report.variable_names.len()];
-    for t in 0..report.simulation_times.len() {
-        for (v, variable_error) in variable_errors.iter_mut().enumerate() {
-            let own = ecf::ecf(half.cell(t, v), report.final_value(t, v), report.ecf_nval);
-            let distance = ecf::compare(&own, report.ecf(t, v));
-            *variable_error = variable_error.max(distance);
-            if distance > error {
-                error = distance;
-                worst = (t, v);
-            }
+    let mut variable_errors = vec![0.0f64; n];
+    for (cell, distance) in distances.into_iter().enumerate() {
+        let (t, v) = (cell / n, cell % n);
+        variable_errors[v] = variable_errors[v].max(distance);
+        if distance > error {
+            error = distance;
+            worst = (t, v);
         }
     }
     Ok(Distance {

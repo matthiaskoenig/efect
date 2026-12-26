@@ -76,13 +76,16 @@ impl EfectReport {
         if sample.size() == 0 {
             return Err(Error::invalid("an empty sample has no report"));
         }
-        let mut ecf_evals = Vec::with_capacity(sample.n_cells() * options.count * 2);
-        let mut ecf_tval = Vec::with_capacity(sample.n_cells());
-        for cell in sample.cells() {
+        let cells = crate::map_cells(sample.cells(), |cell| {
             let (_, stdev) = ecf::mean_stdev(cell);
             let last = ecf::final_value(stdev, options.periods);
+            (last, ecf::ecf(cell, last, options.count))
+        });
+        let mut ecf_evals = Vec::with_capacity(sample.n_cells() * options.count * 2);
+        let mut ecf_tval = Vec::with_capacity(sample.n_cells());
+        for (last, evals) in cells {
             ecf_tval.push(last);
-            ecf_evals.extend(ecf::ecf(cell, last, options.count));
+            ecf_evals.extend(evals);
         }
         let report = Self {
             level: EFECT_LEVEL,

@@ -181,11 +181,18 @@ impl Sample {
 
     /// [`Sample::round`] for the replicates from `first` on.
     pub fn round_from(&mut self, first: usize, sig_figs: u32) {
-        for cell in &mut self.cells {
+        let round = |cell: &mut Vec<f64>| {
             for value in cell.iter_mut().skip(first) {
                 *value = round_sig(*value, sig_figs);
             }
+        };
+        #[cfg(feature = "parallel")]
+        {
+            use rayon::prelude::*;
+            self.cells.par_iter_mut().for_each(round);
         }
+        #[cfg(not(feature = "parallel"))]
+        self.cells.iter_mut().for_each(round);
     }
 }
 
@@ -194,6 +201,11 @@ impl Sample {
 #[must_use]
 pub fn round_sig(x: f64, sig_figs: u32) -> f64 {
     if x == 0.0 || !x.is_finite() || sig_figs == 0 || sig_figs >= 17 {
+        return x;
+    }
+    // a whole number of no more digits than the figures is its own rounding: the counts of
+    // a stochastic simulation, without the print of a decimal number and its reading
+    if x.fract() == 0.0 && x.abs() < 10f64.powi(sig_figs as i32) {
         return x;
     }
     format!("{:.*e}", sig_figs as usize - 1, x)
@@ -249,5 +261,34 @@ mod tests {
         assert_eq!(round_sig(1e300, 3), 1e300);
         assert_eq!(round_sig(0.0, 3), 0.0);
         assert_eq!(round_sig(999.96, 4), 1000.0);
+        // whole numbers: unchanged up to the figures, rounded above them
+        assert_eq!(round_sig(999_999.0, 6), 999_999.0);
+        assert_eq!(round_sig(-1_000_001.0, 6), -1_000_000.0);
+        assert_eq!(round_sig(1_234_567.0, 6), 1_234_570.0);
+        let print =
+            |x: f64, figures: usize| -> f64 { format!("{:.*e}", figures - 1, x).parse().unwrap() };
+        for figures in 1..=16u32 {
+            for x in [
+                1.0,
+                7.0,
+                10.0,
+                99.0,
+                100.0,
+                123_456.0,
+                999_999.0,
+                1e6,
+                1e15,
+                9_007_199_254_740_991.0,
+            ] {
+                assert_eq!(
+                    round_sig(x, figures).to_bits(),
+                    print(x, figures as usize).to_bits()
+                );
+                assert_eq!(
+                    round_sig(-x, figures).to_bits(),
+                    print(-x, figures as usize).to_bits()
+                );
+            }
+        }
     }
 }
