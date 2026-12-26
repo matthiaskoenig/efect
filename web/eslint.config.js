@@ -24,9 +24,9 @@ const ENGINES_IN_WORKERS = {
       {
         paths: [
           { name: "sbmlsim-core", message: MESSAGE },
-          { name: "efect", message: MESSAGE },
+          { name: "efect-core", message: MESSAGE },
         ],
-        patterns: [{ group: ["sbmlsim-core/*", "efect/*"], message: MESSAGE }],
+        patterns: [{ group: ["sbmlsim-core/*", "efect-core/*"], message: MESSAGE }],
       },
     ],
   },

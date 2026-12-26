@@ -54,7 +54,7 @@ node js/build.mjs        # builds js/efect.wasm
 cd js && npm test
 ```
 
-`js/` is then the npm package `efect`: `efect.mjs` and `efect.wasm`. See
+`js/` is then the npm package `efect-core`: `efect.mjs` and `efect.wasm`. See
 [JavaScript](javascript.md).
 
 ### The web application

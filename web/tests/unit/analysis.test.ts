@@ -4,14 +4,14 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-import { type Efect, load } from "efect";
+import { type Efect, load } from "efect-core";
 import { describe, expect, it } from "vitest";
 
 import { Analysis } from "../../src/engine/analysis";
 import type { EfectRequest } from "../../src/engine/messages";
 import type { WorkerLike } from "../../src/engine/rpc";
 
-const wasm = readFileSync(createRequire(import.meta.url).resolve("efect/efect.wasm"));
+const wasm = readFileSync(createRequire(import.meta.url).resolve("efect-core/efect.wasm"));
 
 /** A worker of the analysis without a thread: its own module, answered in a later task. */
 class InlineWorker implements WorkerLike {

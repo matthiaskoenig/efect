@@ -1,7 +1,7 @@
 # JavaScript
 
 `js/` is the EFECT analysis as a WebAssembly module with a JavaScript wrapper: the npm package
-`efect` with the two files `efect.mjs` and `efect.wasm`. It runs in a page and in Node, and it
+`efect-core` with the two files `efect.mjs` and `efect.wasm`. It runs in a page and in Node, and it
 is what the [web application](in-the-browser.md) computes with.
 
 The module holds the analysis only: samples, the test for reproducibility, the workflow of a
@@ -26,10 +26,10 @@ The module uses the fixed width vectors of WebAssembly, which every current brow
 ## Load
 
 ```js
-import { load } from "efect";
+import { load } from "efect-core";
 
 // in a page: the URL of the module
-const efect = await load(new URL("efect/efect.wasm", import.meta.url));
+const efect = await load(new URL("efect-core/efect.wasm", import.meta.url));
 
 // in Node: its bytes
 import { readFileSync } from "node:fs";

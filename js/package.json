@@ -1,5 +1,5 @@
 {
-  "name": "efect",
+  "name": "efect-core",
   "version": "0.1.0",
   "description": "EFECT in a browser: the reproducibility of stochastic simulations from empirical characteristic functions, with no server behind it",
   "keywords": [

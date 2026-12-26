@@ -47,7 +47,7 @@ function commit(): string {
 export default defineConfig({
   base: process.env.VITE_BASE ?? "./",
   define: {
-    __APP_VERSION__: JSON.stringify(packageVersion("efect")),
+    __APP_VERSION__: JSON.stringify(packageVersion("efect-core")),
     __APP_COMMIT__: JSON.stringify(commit()),
     __SBMLSIM_CORE_VERSION__: JSON.stringify(packageVersion("sbmlsim-core")),
   },
@@ -57,12 +57,16 @@ export default defineConfig({
   worker: { format: "es" },
   // The engines are plain ES modules beside their WebAssembly modules. A prebundle would
   // move the one away from the other.
-  optimizeDeps: { exclude: ["sbmlsim-core", "efect"] },
+  optimizeDeps: { exclude: ["sbmlsim-core", "efect-core"] },
   server: {
     // Local packages are links out of this directory, which the dev server has to be
     // allowed to read.
     fs: {
-      allow: [import.meta.dirname, packageDirectory("efect"), packageDirectory("sbmlsim-core")],
+      allow: [
+        import.meta.dirname,
+        packageDirectory("efect-core"),
+        packageDirectory("sbmlsim-core"),
+      ],
     },
   },
   build: {

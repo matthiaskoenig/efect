@@ -1,6 +1,6 @@
 // efect: the reproducibility of stochastic simulations, in a page or in Node.
 //
-//   import { load } from "efect";
+//   import { load } from "efect-core";
 //   const efect = await load(new URL("./efect.wasm", import.meta.url));
 //   const sample = efect.createSample(["X"], [0, 1, 2]);
 //   sample.push(values);                       // Float64Array: replicate, time, variable

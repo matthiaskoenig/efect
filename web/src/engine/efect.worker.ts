@@ -1,8 +1,8 @@
 // The worker of the analysis: the efect module with its samples and workflows. A test of a
 // large sample takes seconds, which the thread of the page must not spend.
 
-import { type Efect, load } from "efect";
-import efectUrl from "efect/efect.wasm?url";
+import { type Efect, load } from "efect-core";
+import efectUrl from "efect-core/efect.wasm?url";
 
 import { type EfectAnswer, type EfectRequest, reason } from "./messages";
 

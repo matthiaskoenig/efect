@@ -79,7 +79,7 @@ sbmlsim-core had no stochastic simulation. It was added there first
 | `efect-python` | the extension module of the Python package `efect` (PyO3, maturin) |
 | `efect-wasm` | `efect.wasm` for `wasm32-unknown-unknown`: the analysis behind a C ABI of JSON requests with numbers |
 
-`js/` is the npm package `efect` (wrapper and module), `web/` the application.
+`js/` is the npm package `efect-core` (wrapper and module), `web/` the application.
 
 ### Sample
 

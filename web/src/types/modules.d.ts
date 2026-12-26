@@ -35,7 +35,7 @@ declare module "sbmlsim-core/compile" {
   }): Promise<Compiler>;
 }
 
-declare module "efect" {
+declare module "efect-core" {
   export interface Efect {
     /** One request to the module: an operation of `crates/wasm/src/lib.rs` with its numbers. */
     request(request: object, data?: Float64Array): unknown;

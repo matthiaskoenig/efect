@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.91.0",
-    "efect": "file:../js",
+    "efect-core": "file:../js",
     "pinia": "^4.1.0",
     "sbmlsim-core": "^0.107.0",
     "vue": "^3.5.47",
