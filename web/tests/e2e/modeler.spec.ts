@@ -118,30 +118,123 @@ test("a run is cancelled and the setup can be changed", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("a model the engine refuses is refused with its reason", async ({ page }) => {
-  await page.goto("/");
-  // the method of Gillespie does not simulate a model with events
-  const sbml = `<?xml version="1.0" encoding="UTF-8"?>
-<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="with_event">
+/** A model of one species `X` with an immigration of the kinetic law `law` (MathML). */
+function immigration(id: string, law: string, more = ""): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2"><model id="${id}">
 <listOfCompartments><compartment id="c" size="1" constant="true"/></listOfCompartments>
 <listOfSpecies><species id="X" compartment="c" initialAmount="0" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/></listOfSpecies>
 <listOfParameters><parameter id="k1" value="10" constant="true"/></listOfParameters>
-<listOfReactions><reaction id="immigration" reversible="false"><listOfProducts><speciesReference species="X" stoichiometry="1" constant="true"/></listOfProducts><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML"><ci>k1</ci></math></kineticLaw></reaction></listOfReactions>
-<listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci>X</ci><cn>5</cn></apply></math></trigger><listOfEventAssignments><eventAssignment variable="X"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>0</cn></math></eventAssignment></listOfEventAssignments></event></listOfEvents>
+<listOfReactions><reaction id="immigration" reversible="false"><listOfProducts><speciesReference species="X" stoichiometry="1" constant="true"/></listOfProducts><kineticLaw><math xmlns="http://www.w3.org/1998/Math/MathML">${law}</math></kineticLaw></reaction></listOfReactions>
+${more}
 </model></sbml>`;
+}
+
+async function openFile(page: Page, name: string, sbml: string): Promise<void> {
   await page.locator("[data-step='model'] input[type='file']").setInputFiles({
-    name: "with_event.xml",
+    name,
     mimeType: "application/xml",
     buffer: Buffer.from(sbml),
   });
-  await expect(page.locator("[data-opened]")).toContainText("with_event.xml");
+  await expect(page.locator("[data-opened]")).toContainText(name);
+}
+
+test("a model the engine refuses is refused with its reason", async ({ page }) => {
+  await page.goto("/");
+  // the method of Gillespie does not simulate a kinetic law which depends on the time
+  const time = `<csymbol encoding="text" definitionURL="http://www.sbml.org/sbml/symbols/time">t</csymbol>`;
+  await openFile(
+    page,
+    "with_time.xml",
+    immigration("with_time", `<apply><times/><ci>k1</ci>${time}</apply>`),
+  );
+  // the compiler said so: the deterministic method is chosen, and Gillespie names the reason
+  await expect(page.locator("[data-method='deterministic'] input")).toBeChecked();
+  await expect(page.locator("[data-negative-propensity]")).toBeHidden();
   await page.locator("[data-method='gillespie']").click();
+  await expect(page.locator("[data-step='setup']")).toContainText("does not simulate this model");
   await page.locator("[data-run]").click();
-  await expect(page.locator("[data-run-error]")).toContainText("event");
+  await expect(page.locator("[data-run-error]")).toContainText("time");
 
   // what is no SBML is refused before the compiler sees it
   await page
     .locator("[data-step='model'] input[type='file']")
     .setInputFiles({ name: "notes.xml", mimeType: "application/xml", buffer: Buffer.from("<a/>") });
   await expect(page.locator("[data-open-error]")).toContainText("no SBML document");
+});
+
+test("the events of a model execute in a run of Gillespie", async ({ page }) => {
+  const errors = consoleErrors(page);
+  await page.goto("/");
+  // an event resets the species whenever a firing takes it above 5: no replicate ends higher
+  const event = `<listOfEvents><event useValuesFromTriggerTime="true"><trigger initialValue="true" persistent="true"><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><gt/><ci>X</ci><cn>5</cn></apply></math></trigger><listOfEventAssignments><eventAssignment variable="X"><math xmlns="http://www.w3.org/1998/Math/MathML"><cn>0</cn></math></eventAssignment></listOfEventAssignments></event></listOfEvents>`;
+  await openFile(page, "with_event.xml", immigration("with_event", "<ci>k1</ci>", event));
+  await expect(page.locator("[data-method='gillespie'] input")).toBeChecked();
+  await page.getByLabel("Steps").fill("5");
+  await page.locator("[data-run]").click();
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toBeVisible({ timeout: 240_000 });
+  await expect(verdict).toHaveAttribute("data-good", "true");
+  const sample = page.waitForEvent("download");
+  await page.locator("[data-download='sample']").click();
+  const csv = await readFile(await (await sample).path(), "utf8");
+  const amounts = csv
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map((row) => Number(row.split(",")[2]));
+  expect(amounts.length).toBeGreaterThan(100);
+  expect(Math.max(...amounts)).toBe(5);
+  expect(errors).toEqual([]);
+});
+
+test("a negative kinetic law is an error unless it fires in reverse", async ({ page }) => {
+  await page.goto("/");
+  // a reversible reaction as one reaction with the net rate k1 A - k2 B, from 50 B
+  const sbml = await readFile(
+    join(import.meta.dirname, "../../../crates/sim/tests/models/net_rate.xml"),
+    "utf8",
+  );
+  await openFile(page, "net_rate.xml", sbml);
+  const option = page.locator("[data-negative-propensity]");
+  await expect(option).toBeVisible();
+  await expect(option).toContainText(
+    "exact only when the net law is forward minus backward mass action",
+  );
+  const reverse = page.getByLabel("Fire a negative kinetic law in reverse");
+  await expect(reverse).not.toBeChecked();
+  // the option belongs to the method of Gillespie
+  await page.locator("[data-method='deterministic']").click();
+  await expect(option).toBeHidden();
+  await page.locator("[data-method='gillespie']").click();
+  await page.getByLabel("Steps").fill("5");
+
+  // the default: the run fails with the reaction and its propensity
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-run-error]")).toContainText(
+    "the propensity of the reaction J is -5",
+  );
+
+  await reverse.check();
+  await page.locator("[data-run]").click();
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toBeVisible({ timeout: 240_000 });
+  await expect(verdict).toHaveAttribute("data-good", "true");
+
+  // the curator of the page gets the setting of the modeler and reproduces the report
+  await page.locator("[data-curate]").click();
+  await expect(page.locator("[data-opened]")).toContainText("net_rate.xml");
+  const same = page.getByLabel("Fire a negative kinetic law in reverse");
+  await expect(same).toBeChecked();
+  await expect(page.locator("[data-negative-propensity]")).toContainText(
+    "Use the setting of the modeler",
+  );
+  await page.locator("[data-run]").click();
+  const curated = page.locator("[data-verdict]");
+  await expect(curated).toBeVisible({ timeout: 240_000 });
+  await expect(curated).toHaveAttribute("data-good", "true");
+  // without the setting the curator fails as the modeler did
+  await same.uncheck();
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-run-error]")).toContainText("the propensity of the reaction J");
 });

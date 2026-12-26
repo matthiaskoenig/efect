@@ -20,7 +20,7 @@ use efect_core::{
     CuratorOptions, EcfOptions, EfectReport, ErrorSample, Modeler, ModelerOptions, Sample,
     SamplingOptions, SizeTest, ecf, reproducibility,
 };
-use efect_sim::{Method, Setup, Simulator};
+use efect_sim::{Method, NegativePropensity, Setup, Simulator};
 use numpy::ndarray::{Array2, Array3, Array4};
 use numpy::{
     AllowTypeChange, IntoPyArray, PyArray1, PyArray2, PyArray3, PyArray4, PyArrayLike1,
@@ -974,10 +974,20 @@ impl PyModelerOutcome {
 ///     seed: The seed of the replicates.
 ///     threads: The number of threads. Without, every CPU.
 ///     values: Values set before the initialization of the model, by id.
+///     negative_propensity: What a negative kinetic law does with the method of
+///         Gillespie: `"error"` fails the replicate, `"reverse"` fires the reaction in
+///         its reverse direction with the absolute value of the law as its propensity.
+///         `"reverse"` runs a model which writes a reversible reaction as one net rate.
+///         It simulates the process of that net rate, which is the one of the two
+///         directions only where one of them vanishes: where the law is forward minus
+///         backward mass action the firings which cancel are left out, so the noise is
+///         smaller. A curator uses the setting of the modeler. The deterministic method
+///         ignores it.
 ///
 /// Raises:
 ///     ValueError: If the setup is not usable, the model does not compile or the engine
-///         refuses the simulation, e.g. the method of Gillespie for a model with events.
+///         refuses the simulation, e.g. the method of Gillespie for a model with a rate
+///         rule.
 ///     OSError: If the file of the model cannot be read.
 #[pyclass(name = "Simulator", module = "efect", frozen)]
 struct PySimulator {
@@ -1020,6 +1030,7 @@ impl PySimulator {
         seed=0,
         threads=None,
         values=None,
+        negative_propensity="error",
     ))]
     fn new(
         sbml: &Bound<'_, PyAny>,
@@ -1029,6 +1040,7 @@ impl PySimulator {
         seed: u64,
         threads: Option<usize>,
         values: Option<&Bound<'_, PyDict>>,
+        negative_propensity: &str,
     ) -> PyResult<Self> {
         let text = match sbml.cast::<PyString>() {
             Ok(text) if text.to_str()?.trim_start().starts_with('<') => text.to_str()?.to_string(),
@@ -1040,6 +1052,15 @@ impl PySimulator {
             other => {
                 return Err(PyValueError::new_err(format!(
                     "the method {other:?} is neither \"gillespie\" nor \"deterministic\""
+                )));
+            }
+        };
+        let negative_propensity = match negative_propensity {
+            "error" => NegativePropensity::Error,
+            "reverse" => NegativePropensity::Reverse,
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "the negative propensity {other:?} is neither \"error\" nor \"reverse\""
                 )));
             }
         };
@@ -1057,6 +1078,7 @@ impl PySimulator {
             seed,
             threads,
             values,
+            negative_propensity,
         };
         sbml.py()
             .detach(|| Simulator::new(&text, &setup))

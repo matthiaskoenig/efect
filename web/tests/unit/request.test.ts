@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { type Setup, buildRequest, setupProblem, uniformTimes } from "../../src/engine/request";
 
-const setup: Setup = { method: "gillespie", variables: ["X", "Y"], times: [0, 1, 2], seed: 7 };
+const setup: Setup = {
+  method: "gillespie",
+  negativePropensity: "error",
+  variables: ["X", "Y"],
+  times: [0, 1, 2],
+  seed: 7,
+};
 
 describe("uniformTimes", () => {
   it("gives steps + 1 times from 0 to the end", () => {
@@ -37,6 +43,20 @@ describe("buildRequest", () => {
     expect((buildRequest(setup).settings as { method?: string }).method).toBe("gillespie");
     const deterministic = buildRequest({ ...setup, method: "deterministic" });
     expect("method" in (deterministic.settings as object)).toBe(false);
+  });
+
+  it("names the negative propensity only where it fires in reverse with Gillespie", () => {
+    // the default is not written, so the request of a setup is the one it was before
+    expect("negative_propensity" in (buildRequest(setup).settings as object)).toBe(false);
+    const reverse = buildRequest({ ...setup, negativePropensity: "reverse" });
+    expect(reverse.settings).toMatchObject({ method: "gillespie", negative_propensity: "reverse" });
+    // the deterministic method integrates a net rate as it is
+    const deterministic = buildRequest({
+      ...setup,
+      method: "deterministic",
+      negativePropensity: "reverse",
+    });
+    expect("negative_propensity" in (deterministic.settings as object)).toBe(false);
   });
 
   it("refuses a setup with a problem", () => {

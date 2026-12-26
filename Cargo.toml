@@ -31,9 +31,9 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py312"] }
 numpy = "0.30"
 # The stochastic simulation of Gillespie is on the branch develop of sbmlsim-core and not
 # released yet: until sbmlsim-core 0.107.0 the crates are read from the commit which added it.
-sbmlsim-abi = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "1efb895b5f392f3df126cd6c01c5dcd73e6264d5" }
-sbmlsim-host = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "1efb895b5f392f3df126cd6c01c5dcd73e6264d5", default-features = false, features = ["native"] }
-sbmlsim-batch = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "1efb895b5f392f3df126cd6c01c5dcd73e6264d5" }
+sbmlsim-abi = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "1dfb30a9e8c232a4cb69694015a85262ff5838a3" }
+sbmlsim-host = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "1dfb30a9e8c232a4cb69694015a85262ff5838a3", default-features = false, features = ["native"] }
+sbmlsim-batch = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "1dfb30a9e8c232a4cb69694015a85262ff5838a3" }
 
 # the analysis is numeric: its tests run optimized
 [profile.dev.package.efect-core]

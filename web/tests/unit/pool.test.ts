@@ -7,7 +7,13 @@ import { buildRequest, isStochastic } from "../../src/engine/request";
 import { Cancelled, EngineFailure, type WorkerLike } from "../../src/engine/rpc";
 import { reportedEcf } from "../../src/engine/session";
 
-const request = buildRequest({ method: "gillespie", variables: ["X"], times: [0, 1], seed: 0 });
+const request = buildRequest({
+  method: "gillespie",
+  negativePropensity: "error",
+  variables: ["X"],
+  times: [0, 1],
+  seed: 0,
+});
 const model = { wasm: new Uint8Array(), description: "{}", seconds: 0 };
 
 /**
@@ -132,7 +138,13 @@ describe("SimPool", () => {
     const deterministic = pool(2);
     await deterministic.pool.load(
       model,
-      buildRequest({ method: "deterministic", variables: ["X"], times: [0, 1], seed: 0 }),
+      buildRequest({
+        method: "deterministic",
+        negativePropensity: "error",
+        variables: ["X"],
+        times: [0, 1],
+        seed: 0,
+      }),
     );
     await deterministic.pool.simulate(0, 100);
     expect(deterministic.pool.firings).toBeNull();

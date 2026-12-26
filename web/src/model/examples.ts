@@ -1,7 +1,7 @@
 // The examples of the repository (`examples/index.json`), which the build copies into the
 // page (`scripts/copy-examples.mjs`).
 
-import type { Method } from "../engine/request";
+import type { Method, NegativePropensity } from "../engine/request";
 
 /** An example: a model with the setup its reproducibility was tested with. */
 export interface Example {
@@ -11,6 +11,8 @@ export interface Example {
   /** The path of the SBML document below the directory of the examples. */
   model: string;
   method: Method;
+  /** `negative_propensity` of the index, the error where the index does not name it. */
+  negativePropensity: NegativePropensity;
   variables: string[];
   end: number;
   steps: number;
@@ -53,6 +55,10 @@ function parseExample(value: unknown, at: number): Example {
   if (method !== "gillespie" && method !== "deterministic") {
     return fail("method");
   }
+  const negativePropensity = entry.negative_propensity ?? "error";
+  if (negativePropensity !== "error" && negativePropensity !== "reverse") {
+    return fail("negative_propensity");
+  }
   const variables = entry.variables;
   if (!Array.isArray(variables) || variables.length === 0 || !variables.every(isText)) {
     return fail("variables");
@@ -67,6 +73,7 @@ function parseExample(value: unknown, at: number): Example {
     description: typeof entry.description === "string" ? entry.description : "",
     model,
     method,
+    negativePropensity,
     variables,
     end,
     steps: number("steps", true, 1),

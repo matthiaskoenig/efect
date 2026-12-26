@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 
 import type { EfectReport, ReportSummary } from "../engine/efect";
-import type { Method } from "../engine/request";
+import type { Method, NegativePropensity } from "../engine/request";
 import { Cancelled } from "../engine/rpc";
 import {
   type CuratorResult,
@@ -43,6 +43,8 @@ export const useCuratorStore = defineStore("curator", () => {
   const opening = ref(false);
   const sourceError = ref<string | null>(null);
   const method = ref<Method>("gillespie");
+  /** The setting of the modeler: a report does not hold it. */
+  const negativePropensity = ref<NegativePropensity>("error");
   const seed = ref(CURATOR_SEED);
 
   const status = ref<Status>("idle");
@@ -106,7 +108,11 @@ export const useCuratorStore = defineStore("curator", () => {
     await openReportText(file.name, await readFile(file));
   }
 
-  async function open(load: () => Promise<Model>, with_?: Method): Promise<void> {
+  async function open(
+    load: () => Promise<Model>,
+    with_?: Method,
+    negative: NegativePropensity = "error",
+  ): Promise<void> {
     reset();
     opening.value = true;
     sourceError.value = null;
@@ -115,6 +121,7 @@ export const useCuratorStore = defineStore("curator", () => {
       const opened = await load();
       model.value = opened;
       method.value = with_ ?? defaultMethod(opened.info);
+      negativePropensity.value = negative;
       kind.value = "model";
     } catch (cause) {
       sourceError.value = cause instanceof Error ? cause.message : String(cause);
@@ -149,6 +156,7 @@ export const useCuratorStore = defineStore("curator", () => {
     await open(
       async () => openModel(example.id, "example", await loadExampleModel(example)),
       example.method,
+      example.negativePropensity,
     );
     seed.value = example.seed + 1;
   }
@@ -159,12 +167,14 @@ export const useCuratorStore = defineStore("curator", () => {
     report: EfectReport,
     from: Model,
     with_: Method,
+    negative: NegativePropensity,
     modelerSeed: number,
   ): Promise<void> {
     await setReport(downloadName(name, "report"), report);
     reset();
     model.value = from;
     method.value = with_;
+    negativePropensity.value = negative;
     kind.value = "model";
     seed.value = modelerSeed + 1;
     sourceError.value = null;
@@ -178,7 +188,13 @@ export const useCuratorStore = defineStore("curator", () => {
     const source: CuratorSource =
       kind.value === "csv"
         ? { kind: "csv", csv: csv.value!.text }
-        : { kind: "model", model: model.value!.compiled, method: method.value, seed: seed.value };
+        : {
+            kind: "model",
+            model: model.value!.compiled,
+            method: method.value,
+            negativePropensity: negativePropensity.value,
+            seed: seed.value,
+          };
     reset();
     const mine = new CuratorRun(workers());
     run = mine;
@@ -234,6 +250,7 @@ export const useCuratorStore = defineStore("curator", () => {
     opening,
     sourceError,
     method,
+    negativePropensity,
     seed,
     status,
     progress,

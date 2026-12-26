@@ -5,9 +5,18 @@
 /** How the replicates differ: by the firings of the reactions, or by the draws of distrib. */
 export type Method = "gillespie" | "deterministic";
 
+/**
+ * What a negative kinetic law does with the method of Gillespie: it ends the run with an
+ * error, or the reaction fires in its reverse direction with the absolute value of the law as
+ * its propensity (`negative_propensity` of sbmlsim-core).
+ */
+export type NegativePropensity = "error" | "reverse";
+
 /** What a modeler or a curator simulates. */
 export interface Setup {
   method: Method;
+  /** With the method of Gillespie; the deterministic method ignores it. */
+  negativePropensity: NegativePropensity;
   /** The selections of sbmlsim-core: the id of a species, a parameter or a compartment. */
   variables: string[];
   /** The simulation times, ascending from 0. */
@@ -61,6 +70,16 @@ export function isStochastic(request: Record<string, unknown>): boolean {
   return (request.settings as { method?: string } | undefined)?.method === "gillespie";
 }
 
+/** The settings of a setup: the method and the negative propensity only where they are set. */
+function settings(setup: Setup): Record<string, unknown> {
+  if (setup.method !== "gillespie") {
+    return SETTINGS;
+  }
+  return setup.negativePropensity === "reverse"
+    ? { ...SETTINGS, method: "gillespie", negative_propensity: "reverse" }
+    : { ...SETTINGS, method: "gillespie" };
+}
+
 /** The simulation request of a setup (`SimulationRequest` of sbmlsim-core). */
 export function buildRequest(setup: Setup): Record<string, unknown> {
   const problem = setupProblem(setup);
@@ -76,7 +95,7 @@ export function buildRequest(setup: Setup): Record<string, unknown> {
     changes: [],
     steady_state: null,
     selections: ["time", ...setup.variables],
-    settings: setup.method === "gillespie" ? { ...SETTINGS, method: "gillespie" } : SETTINGS,
+    settings: settings(setup),
     seed: setup.seed,
   };
 }

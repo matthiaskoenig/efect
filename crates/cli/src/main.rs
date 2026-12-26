@@ -59,6 +59,25 @@ enum Method {
     Deterministic,
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum NegativePropensity {
+    /// The run fails, naming the reaction.
+    Error,
+    /// The reaction fires in its reverse direction with the absolute value of the law as
+    /// its propensity: the process of the net rate, which is the one of the reversible
+    /// reaction only where one of its directions vanishes.
+    Reverse,
+}
+
+/// The help of `--negative-propensity`, the same for every command which simulates.
+const NEGATIVE_PROPENSITY_HELP: &str = "What a negative kinetic law does with the method of \
+Gillespie: `error` fails the run, `reverse` fires the reaction in its reverse direction with \
+the absolute value of the law as its propensity. `reverse` runs a model which writes a \
+reversible reaction as one net rate. It simulates the process of that net rate, which is not \
+the one of the two directions: where the law is forward minus backward mass action the \
+firings which cancel are left out, so the noise is smaller, and the two agree only where one \
+direction vanishes. A curator uses the setting of the modeler";
+
 #[derive(Args)]
 struct SimulationArgs {
     /// The method of the simulation.
@@ -73,6 +92,9 @@ struct SimulationArgs {
     /// A value set before the initialization of the model, `id=value`; repeatable.
     #[arg(long = "set", value_name = "ID=VALUE")]
     values: Vec<String>,
+    /// What a negative kinetic law does with the method of Gillespie.
+    #[arg(long, value_enum, default_value = "error", long_help = NEGATIVE_PROPENSITY_HELP)]
+    negative_propensity: NegativePropensity,
 }
 
 #[derive(Args)]
@@ -186,6 +208,9 @@ struct CuratorArgs {
     /// A value set before the initialization of the model, `id=value`; repeatable.
     #[arg(long = "set", value_name = "ID=VALUE")]
     values: Vec<String>,
+    /// What a negative kinetic law does with the method of Gillespie.
+    #[arg(long, value_enum, default_value = "error", long_help = NEGATIVE_PROPENSITY_HELP)]
+    negative_propensity: NegativePropensity,
     /// The significance level.
     #[arg(long, default_value_t = 0.05)]
     alpha: f64,
@@ -287,6 +312,13 @@ fn method(method: Method) -> efect_sim::Method {
     }
 }
 
+fn negative_propensity(setting: NegativePropensity) -> efect_sim::NegativePropensity {
+    match setting {
+        NegativePropensity::Error => efect_sim::NegativePropensity::Error,
+        NegativePropensity::Reverse => efect_sim::NegativePropensity::Reverse,
+    }
+}
+
 fn setup(simulation: &SimulationArgs, output: &OutputArgs) -> Result<Setup> {
     let times = match (&output.times[..], output.end) {
         ([], Some(end)) => efect_sim::uniform_times(end, output.steps),
@@ -300,6 +332,7 @@ fn setup(simulation: &SimulationArgs, output: &OutputArgs) -> Result<Setup> {
         seed: simulation.seed,
         threads: simulation.threads,
         values: values(&simulation.values)?,
+        negative_propensity: negative_propensity(simulation.negative_propensity),
     })
 }
 
@@ -469,6 +502,7 @@ fn run_curator(args: &CuratorArgs) -> Result<bool> {
                 seed: args.seed,
                 threads: args.threads,
                 values: values(&args.values)?,
+                negative_propensity: negative_propensity(args.negative_propensity),
             };
             let mut simulator = Simulator::new(&read(model)?, &setup)?;
             let mut sample = simulator.sample();

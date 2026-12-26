@@ -185,6 +185,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             seed: example["seed"].as_u64().ok_or("seed")?,
             threads,
             values: Vec::new(),
+            ..Setup::default()
         };
         let sbml = std::fs::read_to_string(examples.join(id).join("model.xml"))?;
         let mut best: Option<Run> = None;

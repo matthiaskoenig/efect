@@ -165,3 +165,31 @@ def test_a_simulator_measures_its_throughput(sbml: str) -> None:
     deterministic.replicates(0, 2)
     assert deterministic.throughput["firings"] is None
     assert deterministic.throughput["firings_per_second"] is None
+
+
+#: A reversible reaction as one reaction with the net rate `k1 A - k2 B`, from 50 `B`.
+NET_RATE = Path(__file__).parents[2] / "crates/sim/tests/models/net_rate.xml"
+
+
+def test_a_negative_propensity_fails_unless_it_fires_in_reverse() -> None:
+    times = [0.0, 100.0, 200.0]
+    for strict in (
+        efect.Simulator(NET_RATE, times=times),
+        efect.Simulator(NET_RATE, times=times, negative_propensity="error"),
+    ):
+        with pytest.raises(RuntimeError, match="the propensity of the reaction J is -5"):
+            strict.replicates(0, 4)
+    # in reverse the net rate carries B to A until the law vanishes, where nothing fires
+    reverse = efect.Simulator(NET_RATE, times=times, negative_propensity="reverse")
+    values = reverse.replicates(0, 16)
+    np.testing.assert_array_equal(values[:, 0], [[0.0, 50.0]] * 16)
+    np.testing.assert_array_equal(values[:, 1:], 25.0)
+    assert reverse.throughput["firings"] == 16 * 25
+    # the deterministic method integrates the net rate and ignores the setting
+    for setting in ("error", "reverse"):
+        ode = efect.Simulator(
+            NET_RATE, times=times, method="deterministic", negative_propensity=setting
+        ).replicates(0, 1)
+        np.testing.assert_allclose(ode[0, -1], [25.0, 25.0], rtol=1e-6)
+    with pytest.raises(ValueError, match='neither "error" nor "reverse"'):
+        efect.Simulator(NET_RATE, times=times, negative_propensity="clamp")  # type: ignore[arg-type]

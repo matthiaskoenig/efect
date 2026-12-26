@@ -9,6 +9,7 @@ import DropZone from "../components/DropZone.vue";
 import EcfPanel from "../components/EcfPanel.vue";
 import ExampleList from "../components/ExampleList.vue";
 import MethodChoice from "../components/MethodChoice.vue";
+import NegativePropensityChoice from "../components/NegativePropensityChoice.vue";
 import ModelCard from "../components/ModelCard.vue";
 import NumberField from "../components/NumberField.vue";
 import ResultSection from "../components/ResultSection.vue";
@@ -67,7 +68,14 @@ async function curate(): Promise<void> {
   if (model === null || result === null || result.report === null) {
     return;
   }
-  await curator.adopt(model.name, result.report, model, form.method, form.seed);
+  await curator.adopt(
+    model.name,
+    result.report,
+    model,
+    form.method,
+    form.negativePropensity,
+    form.seed,
+  );
   await router.push({ name: "curator" });
 }
 </script>
@@ -134,6 +142,10 @@ async function curate(): Promise<void> {
             <AlertNote v-if="refused.length > 0">
               The method of Gillespie does not simulate this model: {{ refused.join("; ") }}
             </AlertNote>
+            <NegativePropensityChoice
+              v-if="modeler.form.method === 'gillespie'"
+              v-model="modeler.form.negativePropensity"
+            />
             <VariablePicker v-model="modeler.form.variables" :variables="choices" />
             <div class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               <NumberField

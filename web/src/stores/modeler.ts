@@ -2,7 +2,13 @@ import { defineStore } from "pinia";
 import { computed, reactive, ref, shallowRef } from "vue";
 
 import type { Ecf, ModelerOptions } from "../engine/efect";
-import { type Method, type Setup, setupProblem, uniformTimes } from "../engine/request";
+import {
+  type Method,
+  type NegativePropensity,
+  type Setup,
+  setupProblem,
+  uniformTimes,
+} from "../engine/request";
 import { Cancelled } from "../engine/rpc";
 import { ModelerRun, type ModelerResult, type Progress, reportedEcf } from "../engine/session";
 import { type DownloadKind, download, downloadName, jsonText } from "../model/download";
@@ -13,6 +19,7 @@ import { type Model, openModel, readFile, workers } from "../model/source";
 /** What a modeler sets: the simulation and, further down, the test. */
 export interface ModelerForm {
   method: Method;
+  negativePropensity: NegativePropensity;
   variables: string[];
   end: number;
   steps: number;
@@ -29,6 +36,7 @@ export interface ModelerForm {
 /** The defaults of the test, the ones of the publication. */
 export const DEFAULT_FORM: ModelerForm = {
   method: "gillespie",
+  negativePropensity: "error",
   variables: [],
   end: 10,
   steps: 50,
@@ -79,6 +87,7 @@ export function formProblem(form: ModelerForm): string | null {
 export function formSetup(form: ModelerForm): Setup {
   return {
     method: form.method,
+    negativePropensity: form.negativePropensity,
     variables: [...form.variables],
     times:
       Number.isInteger(form.steps) && form.steps >= 1 && form.end > 0
@@ -149,6 +158,7 @@ export const useModelerStore = defineStore("modeler", () => {
       model.value = opened;
       Object.assign(form, DEFAULT_FORM, {
         method: example?.method ?? defaultMethod(opened.info),
+        negativePropensity: example?.negativePropensity ?? DEFAULT_FORM.negativePropensity,
         variables: example?.variables ?? defaultVariables(opened.info),
         end: example?.end ?? DEFAULT_FORM.end,
         steps: example?.steps ?? DEFAULT_FORM.steps,

@@ -14,7 +14,11 @@ code at https://github.com/tjsego/ssr_project_2024, `code/stochastic_models.py` 
   distribution of the SBML package distrib, and is simulated deterministically,
 - a model in particle numbers is simulated with the stochastic simulation algorithm of
   Gillespie. A reaction of the paper with a net rate of two directions is split into its two
-  directions here, because the propensity of a reaction is not negative.
+  directions here: the propensity of a reaction is not negative, and a net rate which fires
+  in reverse (`negative_propensity`) is another process, with less noise.
+
+An example may name `negative_propensity` ("reverse"), which the index then carries for the
+reports, the web application and a curator; none does so far.
 
 The reports of the examples are written by `examples/reports.sh` with the command line.
 """
@@ -280,20 +284,22 @@ def main() -> None:
         directory = HERE / example["id"]
         directory.mkdir(exist_ok=True)
         (directory / "model.xml").write_text(sbml(example))
-        index.append(
-            {
-                "id": example["id"],
-                "title": example["title"],
-                "description": example["description"],
-                "model": f"{example['id']}/model.xml",
-                "method": example["method"],
-                "variables": example["variables"],
-                "end": example["end"],
-                "steps": STEPS,
-                "seed": 0,
-                "source": example["source"],
-            }
-        )
+        entry = {
+            "id": example["id"],
+            "title": example["title"],
+            "description": example["description"],
+            "model": f"{example['id']}/model.xml",
+            "method": example["method"],
+            "variables": example["variables"],
+            "end": example["end"],
+            "steps": STEPS,
+            "seed": 0,
+            "source": example["source"],
+        }
+        # the setting of the run, which a curator needs: named only where it is not the error
+        if example.get("negative_propensity", "error") != "error":
+            entry["negative_propensity"] = example["negative_propensity"]
+        index.append(entry)
     (HERE / "index.json").write_text(json.dumps({"examples": index}, indent=2) + "\n")
     print(f"{len(index)} examples")
 

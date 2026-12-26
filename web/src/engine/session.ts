@@ -99,7 +99,13 @@ export interface CuratorResult {
 
 /** What a curator tests: replicates of a model, or the sample of another simulator. */
 export type CuratorSource =
-  | { kind: "model"; model: CompiledModel; method: Setup["method"]; seed: number }
+  | {
+      kind: "model";
+      model: CompiledModel;
+      method: Setup["method"];
+      negativePropensity: Setup["negativePropensity"];
+      seed: number;
+    }
   | { kind: "csv"; csv: string };
 
 /** Checks a report in a worker of its own; fails with the reason of the module. */
@@ -320,6 +326,7 @@ export class CuratorRun extends Run {
     } else {
       const setup: Setup = {
         method: source.method,
+        negativePropensity: source.negativePropensity,
         variables: report.variableNames,
         times: report.simulationTimes,
         seed: source.seed,

@@ -59,6 +59,7 @@ The setup of the simulation:
 | `--times T1,T2,...` | the simulation times, instead of `--end` and `--steps` |
 | `--seed SEED` | the seed of the replicates (default 0) |
 | `--set ID=VALUE` | a value set before the initialization of the model, repeatable |
+| `--negative-propensity error` (default), `reverse` | what a negative kinetic law does with the method of Gillespie, see [Net rates](#net-rates) |
 | `--threads N` | the number of threads, every CPU by default |
 
 The test:
@@ -201,8 +202,10 @@ p-value:   1.000000 at the significance level 0.05
 reproduced
 ```
 
-Options: `--method`, `--seed`, `--set`, `--threads` as for the modeler, `--alpha` (the
-significance level, 0.05), `--ecf-periods`, `--tolerance`, `--sampling-seed` and `--json`.
+Options: `--method`, `--seed`, `--set`, `--negative-propensity`, `--threads` as for the
+modeler, `--alpha` (the significance level, 0.05), `--ecf-periods`, `--tolerance`,
+`--sampling-seed` and `--json`. A report does not hold the setup of its simulations: a curator
+gives the method and the negative propensity of the modeler.
 
 ## simulate
 
@@ -218,6 +221,44 @@ replicate,time,X
 The sample has one row per replicate and time, the rows of a replicate together and in the
 order of the times. The setup options are the ones of the modeler; `-n` is the number of
 replicates (1000 by default).
+
+## Net rates
+
+A model of rate equations often writes a reversible reaction as one reaction with the net
+rate of its two directions as its kinetic law. The model `net_rate.xml` of the tests is one:
+`A -> B` with the law `k1 * A - k2 * B`, from 50 `B` and no `A`. The law is negative, which is
+no propensity, so by default the first replicate ends the run:
+
+```console
+$ efect simulate crates/sim/tests/models/net_rate.xml --end 200 --steps 2 -n 3
+error: the sample source failed: the replicate 0 failed: integration failed at t = 0 (flag -1006): the propensity of the reaction J is -5: the kinetic law of a stochastic simulation is not negative (split a reversible reaction into its two directions, or fire a net rate in reverse with the setting negative_propensity)
+```
+
+`--negative-propensity reverse` fires a reaction whose law is negative in its reverse
+direction, with the absolute value of the law as its propensity:
+
+```console
+$ efect simulate crates/sim/tests/models/net_rate.xml --end 200 --steps 2 -n 3 --negative-propensity reverse
+3 replicates: sample.csv
+$ head -4 sample.csv
+replicate,time,A,B
+0,0,0,50
+0,100,25,25
+0,200,25,25
+```
+
+What this simulates is the process of the net rate, exactly. It is the process of the
+reversible reaction only where the law is forward minus backward mass action and one of the
+two directions vanishes. Where both directions are active their firings which cancel are left
+out, so the noise is smaller than the one of the two reactions, and at the equilibrium of the
+rate equation nothing fires at all: every replicate above ends at 25 and 25, where the two
+reactions would fluctuate around it. The setting therefore runs a model of net rates at all;
+for the statistics of the noise the reaction is split into its two directions, as in the
+examples `seir` and `chain`. A firing in reverse which takes an amount below zero ends the run
+as a forward one does, and the deterministic method ignores the setting.
+
+The setting is part of the setup like the method: `efect modeler`, `efect curator` and
+`efect simulate` take it, and a curator uses the one of the modeler.
 
 ## test
 

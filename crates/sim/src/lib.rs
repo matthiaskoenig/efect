@@ -30,6 +30,30 @@ pub enum Method {
     Deterministic,
 }
 
+/// What the method of Gillespie does with a kinetic law which is negative: the net rate of
+/// a reaction whose reverse direction dominates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NegativePropensity {
+    /// The replicate fails, naming the reaction.
+    #[default]
+    Error,
+    /// The reaction fires in its reverse direction with the absolute value of its kinetic
+    /// law as its propensity. This is the process with the net rate as its one channel. It
+    /// is the process of the reversible reaction only where one of its directions vanishes:
+    /// for a law which is forward minus backward mass action it leaves out the firings of
+    /// the two directions which cancel, so it has less noise, and none at an equilibrium.
+    Reverse,
+}
+
+impl NegativePropensity {
+    /// Whether it is the error, the default which is not serialized.
+    #[must_use]
+    pub fn is_error(&self) -> bool {
+        *self == Self::Error
+    }
+}
+
 /// What a simulator simulates.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -48,6 +72,10 @@ pub struct Setup {
     pub threads: Option<usize>,
     /// Values set before the initialization of the model, by id.
     pub values: Vec<(String, f64)>,
+    /// What a negative kinetic law does with the method of Gillespie; the deterministic
+    /// method ignores it.
+    #[serde(skip_serializing_if = "NegativePropensity::is_error")]
+    pub negative_propensity: NegativePropensity,
 }
 
 impl Default for Setup {
@@ -59,6 +87,7 @@ impl Default for Setup {
             seed: 0,
             threads: None,
             values: Vec::new(),
+            negative_propensity: NegativePropensity::Error,
         }
     }
 }
@@ -142,7 +171,7 @@ impl Simulator {
     /// # Errors
     ///
     /// If the setup is not usable, the model does not compile or the engine refuses the
-    /// simulation, e.g. the method of Gillespie for a model with events.
+    /// simulation, e.g. the method of Gillespie for a model with a rate rule.
     pub fn new(sbml: &str, setup: &Setup) -> Result<Self, Error> {
         let started = Instant::now();
         if setup.times.is_empty() {
@@ -197,6 +226,10 @@ impl Simulator {
                 method: match setup.method {
                     Method::Gillespie => sbmlsim_abi::Method::Gillespie,
                     Method::Deterministic => sbmlsim_abi::Method::Deterministic,
+                },
+                negative_propensity: match setup.negative_propensity {
+                    NegativePropensity::Error => sbmlsim_abi::NegativePropensity::Error,
+                    NegativePropensity::Reverse => sbmlsim_abi::NegativePropensity::Reverse,
                 },
                 ..IntegratorSettings::default()
             },

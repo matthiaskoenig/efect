@@ -2,7 +2,7 @@
 
 use efect_core::modeler::{self, ModelerOptions};
 use efect_core::{CuratorOptions, Source, compare};
-use efect_sim::{Method, Setup, Simulator, uniform_times};
+use efect_sim::{Method, NegativePropensity, Setup, Simulator, uniform_times};
 
 fn model(id: &str) -> String {
     let path = format!(
@@ -131,12 +131,13 @@ fn a_model_of_distributions_is_reproducible_and_a_changed_model_is_not() {
 
 #[test]
 fn what_the_engine_refuses_is_an_error_of_the_setup() {
-    // the coinfection model has an event, which the method of Gillespie does not simulate
-    let error = Simulator::new(&model("coinfection"), &setup(Method::Gillespie, 18.0, 0))
+    // a kinetic law of the bistable model reads the time, which the method of Gillespie
+    // does not simulate
+    let error = Simulator::new(&model("bistable"), &setup(Method::Gillespie, 10.0, 0))
         .err()
         .expect("a refusal")
         .to_string();
-    assert!(error.contains("event"), "{error}");
+    assert!(error.contains("time"), "{error}");
     let error = Simulator::new("<sbml/>", &setup(Method::Gillespie, 1.0, 0))
         .err()
         .expect("a refusal");
@@ -149,4 +150,67 @@ fn what_the_engine_refuses_is_an_error_of_the_setup() {
         let error = Simulator::new(&model("immigration_death"), &setup).err();
         assert!(matches!(error, Some(efect_sim::Error::Setup(_))));
     }
+}
+
+/// A reversible reaction as one reaction with the net rate `k1 A - k2 B`, from 50 `B`.
+const NET_RATE: &str = include_str!("models/net_rate.xml");
+
+#[test]
+fn a_negative_propensity_fails_a_replicate_unless_it_fires_in_reverse() {
+    let setup = |negative_propensity| Setup {
+        times: uniform_times(200.0, 4),
+        negative_propensity,
+        ..Setup::default()
+    };
+    assert_eq!(
+        Setup::default().negative_propensity,
+        NegativePropensity::Error
+    );
+    // the default: the first replicate fails with the reaction and the setting which runs it
+    let strict = Simulator::new(NET_RATE, &setup(NegativePropensity::Error)).unwrap();
+    let error = strict.replicates(0..4).unwrap_err();
+    assert!(matches!(
+        error,
+        efect_sim::Error::Replicate { replicate: 0, .. }
+    ));
+    let error = error.to_string();
+    assert!(
+        error.contains("the propensity of the reaction J is -5"),
+        "{error}"
+    );
+    assert!(error.contains("negative_propensity"), "{error}");
+    // in reverse the net rate carries B to A until the law vanishes: every replicate ends
+    // at the equilibrium of the rate equation and stays there, since nothing fires at it
+    let reverse = Simulator::new(NET_RATE, &setup(NegativePropensity::Reverse)).unwrap();
+    assert_eq!(reverse.variables(), ["A", "B"]);
+    let n = 32;
+    let values = reverse.replicates(0..n).unwrap();
+    for replicate in values.chunks(5 * 2) {
+        assert_eq!(replicate[..2], [0.0, 50.0]);
+        assert_eq!(replicate[8..], [25.0, 25.0]);
+        assert!(replicate.chunks(2).all(|row| row[0] + row[1] == 50.0));
+    }
+    // 25 firings in reverse per replicate, and no forward one
+    assert_eq!(reverse.throughput().firings, Some(25 * n));
+}
+
+#[test]
+fn a_setup_is_written_without_the_default_of_the_negative_propensity() {
+    let setup = Setup {
+        times: vec![0.0, 1.0],
+        ..Setup::default()
+    };
+    let text = serde_json::to_string(&setup).unwrap();
+    assert!(!text.contains("negative_propensity"), "{text}");
+    assert_eq!(serde_json::from_str::<Setup>(&text).unwrap(), setup);
+    let reverse = Setup {
+        negative_propensity: NegativePropensity::Reverse,
+        ..setup
+    };
+    let text = serde_json::to_string(&reverse).unwrap();
+    assert!(
+        text.contains(r#""negative_propensity":"reverse""#),
+        "{text}"
+    );
+    assert_eq!(serde_json::from_str::<Setup>(&text).unwrap(), reverse);
 }

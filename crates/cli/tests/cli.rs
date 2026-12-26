@@ -134,3 +134,75 @@ fn a_failure_is_the_exit_code_2_with_its_reason() {
     assert_eq!(tested.status.code(), Some(1));
     assert!(text(&tested.stdout).contains("not reproducible"));
 }
+
+/// A reversible reaction as one reaction with the net rate `k1 A - k2 B`, from 50 `B`.
+const NET_RATE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../sim/tests/models/net_rate.xml"
+);
+
+#[test]
+fn a_negative_propensity_is_an_error_unless_it_is_asked_to_fire_in_reverse() {
+    let directory = scratch("net_rate");
+    let sample = directory.join("sample.csv");
+    let sample = sample.to_str().unwrap();
+    let simulate = |arguments: &[&str]| {
+        let mut all = vec![
+            "simulate", NET_RATE, "--end", "200", "--steps", "2", "-n", "8", "--sample", sample,
+        ];
+        all.extend_from_slice(arguments);
+        efect(&all)
+    };
+    for arguments in [&[][..], &["--negative-propensity", "error"]] {
+        let failed = simulate(arguments);
+        assert_eq!(failed.status.code(), Some(2));
+        let reason = text(&failed.stderr);
+        assert!(
+            reason.contains("the propensity of the reaction J is -5"),
+            "{reason}"
+        );
+    }
+    let reverse = simulate(&["--negative-propensity", "reverse"]);
+    assert!(reverse.status.success(), "{}", text(&reverse.stderr));
+    let written = std::fs::read_to_string(sample).unwrap();
+    assert!(written.starts_with("replicate,time,A,B\n0,0,0,50\n0,100,25,25\n0,200,25,25\n"));
+    // the deterministic method integrates a net rate as it is and ignores the setting
+    let deterministic = simulate(&["--method", "deterministic"]);
+    assert!(
+        deterministic.status.success(),
+        "{}",
+        text(&deterministic.stderr)
+    );
+    let unknown = simulate(&["--negative-propensity", "clamp"]);
+    assert_eq!(unknown.status.code(), Some(2));
+    assert!(text(&unknown.stderr).contains("possible values: error, reverse"));
+
+    // the modeler and the curator take the setting too: without it a curator of a report of
+    // net rates fails as the modeler would have
+    let report = directory.join("report.json");
+    let report = report.to_str().unwrap();
+    let modeler = efect(&[
+        "modeler",
+        NET_RATE,
+        "--end",
+        "20",
+        "--steps",
+        "4",
+        "--negative-propensity",
+        "reverse",
+        "--report",
+        report,
+    ]);
+    assert_eq!(modeler.status.code(), Some(0), "{}", text(&modeler.stderr));
+    let curator = efect(&["curator", report, NET_RATE]);
+    assert_eq!(curator.status.code(), Some(2));
+    assert!(text(&curator.stderr).contains("the propensity of the reaction J"));
+    let curator = efect(&[
+        "curator",
+        report,
+        NET_RATE,
+        "--negative-propensity",
+        "reverse",
+    ]);
+    assert_eq!(curator.status.code(), Some(0), "{}", text(&curator.stderr));
+}
