@@ -177,7 +177,9 @@ def test_a_negative_propensity_fails_unless_it_fires_in_reverse() -> None:
         efect.Simulator(NET_RATE, times=times),
         efect.Simulator(NET_RATE, times=times, negative_propensity="error"),
     ):
-        with pytest.raises(RuntimeError, match="the propensity of the reaction J is -5"):
+        with pytest.raises(
+            RuntimeError, match="the propensity of the reaction J is -5"
+        ):
             strict.replicates(0, 4)
     # in reverse the net rate carries B to A until the law vanishes, where nothing fires
     reverse = efect.Simulator(NET_RATE, times=times, negative_propensity="reverse")

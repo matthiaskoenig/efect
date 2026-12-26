@@ -268,8 +268,15 @@ random in a replicate:
 - with the method `gillespie`, the firings of the stochastic simulation algorithm of Gillespie
   (the direct method): the waiting time to the next firing and the reaction which fires, drawn
   from a stream of xoshiro256++;
-- with either method, the draws of the distributions in the initial assignments of the model
-  (the SBML package distrib), for example a parameter drawn from a normal distribution.
+- with either method, the draws of the distributions in the initial assignments and in the
+  event assignments of the model (the SBML package distrib), for example a parameter drawn
+  from a normal distribution, and the order of simultaneous events of equal priority.
+
+The events of a model execute with either method. With the method `gillespie` a kinetic law
+is a propensity and must not be negative: a negative one ends the replicate with an error,
+unless the setup asks to fire it in reverse ([Net rates](cli.md#net-rates)), which simulates
+the net rate of a reversible reaction and not its two directions. A report holds no setup, so
+the method and this setting belong to what a modeler publishes with the model.
 
 A replicate is a function of the seed and its index alone. It does not depend on the number of
 threads or workers, on the replicates simulated before it, or on whether it runs natively or

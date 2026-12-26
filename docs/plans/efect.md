@@ -199,7 +199,7 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 ## First version: limits
 
 - The method of Gillespie of sbmlsim-core is not released. The crates depend on the commit
-  `1dfb30a9` of its branch `feat/ssa-events` (`Cargo.toml`), which becomes sbmlsim-core
+  `088da301` of its branch `develop` (`Cargo.toml`), which becomes sbmlsim-core
   0.107.0. The web application depends on a snapshot of the npm package of that commit in a
   local directory (`web/package.json`, `docs/web.md`), so it builds only where that
   directory is and is not part of the CI. Both become the release once sbmlsim-core 0.107.0

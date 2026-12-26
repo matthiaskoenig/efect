@@ -1032,6 +1032,7 @@ impl PySimulator {
         values=None,
         negative_propensity="error",
     ))]
+    #[expect(clippy::too_many_arguments, reason = "the setup as keywords")]
     fn new(
         sbml: &Bound<'_, PyAny>,
         times: Values1<'_>,
