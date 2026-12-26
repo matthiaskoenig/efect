@@ -18,7 +18,7 @@ use efect_core::{
     CuratorOptions, EcfOptions, EfectReport, ModelerOptions, Sample, SamplingOptions, SizeTest,
     Source, modeler, reproducibility,
 };
-use efect_sim::{Setup, Simulator};
+use efect_sim::{Setup, Simulator, Throughput};
 use serde_json::json;
 
 #[derive(Parser)]
@@ -315,6 +315,62 @@ fn test_row(test: &SizeTest) -> String {
     )
 }
 
+/// A count with its digits in groups of three.
+fn grouped(count: u64) -> String {
+    let digits = count.to_string();
+    let mut text = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            text.push(',');
+        }
+        text.push(digit);
+    }
+    text
+}
+
+/// The work and the time of a run: what was simulated at which rate, and where the time
+/// went. `analysis` is the seconds of the analysis of the sample.
+fn throughput_lines(throughput: &Throughput, analysis: f64) -> String {
+    let rate = |rate: Option<f64>| {
+        rate.map_or(String::new(), |rate| {
+            format!(", {} per second", grouped(rate.round() as u64))
+        })
+    };
+    let mut simulated = format!(
+        "simulated: {} replicates{} on {} threads, {} values",
+        grouped(throughput.replicates),
+        rate(throughput.replicates_per_second()),
+        throughput.threads,
+        grouped(throughput.values),
+    );
+    if let Some(firings) = throughput.firings {
+        simulated.push_str(&format!(
+            "\nfirings:   {}{}",
+            grouped(firings),
+            rate(throughput.firings_per_second())
+        ));
+    }
+    format!(
+        "{simulated}\ntime:      compile {:.2} s, simulation {:.2} s, analysis {:.2} s",
+        throughput.compile_seconds, throughput.simulation_seconds, analysis
+    )
+}
+
+/// The work and the time of a run as JSON.
+fn throughput_json(throughput: &Throughput, analysis: f64) -> serde_json::Value {
+    json!({
+        "threads": throughput.threads,
+        "replicates": throughput.replicates,
+        "values": throughput.values,
+        "firings": throughput.firings,
+        "replicates_per_second": throughput.replicates_per_second(),
+        "firings_per_second": throughput.firings_per_second(),
+        "compile_seconds": throughput.compile_seconds,
+        "simulation_seconds": throughput.simulation_seconds,
+        "analysis_seconds": analysis,
+    })
+}
+
 const TEST_HEADER: &str = "     size        mean       stdev   statistic   evals";
 
 fn run_modeler(args: &ModelerArgs) -> Result<bool> {
@@ -340,11 +396,15 @@ fn run_modeler(args: &ModelerArgs) -> Result<bool> {
         );
         eprintln!("{TEST_HEADER}");
     }
+    let run = Instant::now();
     let outcome = modeler::run(&mut simulator, &mut sample, &options, &mut |test| {
         if !args.json {
             eprintln!("{}", test_row(test));
         }
     })?;
+    let throughput = simulator.throughput();
+    // what of the workflow is no simulation: the tests of the sizes and the ECFs of the report
+    let analysis = (run.elapsed().as_secs_f64() - throughput.simulation_seconds).max(0.0);
     write(&args.report, &outcome.report.to_json())?;
     if let Some(path) = &args.history {
         write(path, &serde_json::to_string_pretty(&outcome.tests)?)?;
@@ -367,6 +427,7 @@ fn run_modeler(args: &ModelerArgs) -> Result<bool> {
                 "power_law": outcome.power_law,
                 "report": args.report,
                 "seconds": started.elapsed().as_secs_f64(),
+                "throughput": throughput_json(&throughput, analysis),
             })
         );
     } else if outcome.accepted {
@@ -378,6 +439,9 @@ fn run_modeler(args: &ModelerArgs) -> Result<bool> {
             started.elapsed().as_secs_f64()
         );
         println!("report: {}", args.report.display());
+    }
+    if !args.json {
+        eprintln!("{}", throughput_lines(&throughput, analysis));
     }
     if !outcome.accepted {
         eprintln!(
@@ -394,6 +458,7 @@ fn run_modeler(args: &ModelerArgs) -> Result<bool> {
 fn run_curator(args: &CuratorArgs) -> Result<bool> {
     let report = read_report(&args.report)?;
     let size = 2 * report.sample_size;
+    let mut throughput = None;
     let sample = match (&args.sample, &args.model) {
         (Some(path), _) => read_sample(path)?,
         (None, Some(model)) => {
@@ -408,6 +473,7 @@ fn run_curator(args: &CuratorArgs) -> Result<bool> {
             let mut simulator = Simulator::new(&read(model)?, &setup)?;
             let mut sample = simulator.sample();
             simulator.extend(&mut sample, size)?;
+            throughput = Some(simulator.throughput());
             sample
         }
         (None, None) => unreachable!("clap requires a model or a sample"),
@@ -416,7 +482,9 @@ fn run_curator(args: &CuratorArgs) -> Result<bool> {
         sampling: args.ecf.sampling(),
         alpha: args.alpha,
     };
+    let started = Instant::now();
     let result = efect_core::compare(&report, &sample, &options)?;
+    let analysis = started.elapsed().as_secs_f64();
     if args.json {
         println!(
             "{}",
@@ -439,6 +507,7 @@ fn run_curator(args: &CuratorArgs) -> Result<bool> {
                     "stdev": report.error_metric_stdev,
                     "sample_size": report.sample_size,
                 },
+                "throughput": throughput.map(|throughput| throughput_json(&throughput, analysis)),
             })
         );
     } else {
@@ -468,6 +537,9 @@ fn run_curator(args: &CuratorArgs) -> Result<bool> {
                 "not reproduced"
             }
         );
+        if let Some(throughput) = throughput {
+            eprintln!("{}", throughput_lines(&throughput, analysis));
+        }
     }
     Ok(result.reproduced)
 }

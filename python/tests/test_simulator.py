@@ -141,3 +141,27 @@ def test_the_modeler_accepts_and_a_curator_reproduces(
     assert not result.reproduced, result
     assert result.p_value < 0.05
     assert result.variable == "X"
+
+
+def test_a_simulator_measures_its_throughput(sbml: str) -> None:
+    simulator = efect.Simulator(sbml, times=TIMES, threads=2)
+    before = simulator.throughput
+    assert before["threads"] == 2
+    assert before["compile_seconds"] > 0
+    assert (before["replicates"], before["firings"], before["values"]) == (0, 0, 0)
+    assert before["replicates_per_second"] is None
+    assert before["firings_per_second"] is None
+    simulator.replicates(0, 200)
+    simulator.sample(100)
+    after = simulator.throughput
+    assert after["replicates"] == 300
+    assert after["values"] == 300 * len(TIMES)
+    assert after["firings"] > 300
+    assert after["simulation_seconds"] > 0
+    assert after["replicates_per_second"] == 300 / after["simulation_seconds"]
+    assert after["firings_per_second"] == after["firings"] / after["simulation_seconds"]
+    # the deterministic method has no firings
+    deterministic = efect.Simulator(sbml, times=TIMES, method="deterministic")
+    deterministic.replicates(0, 2)
+    assert deterministic.throughput["firings"] is None
+    assert deterministic.throughput["firings_per_second"] is None

@@ -502,6 +502,16 @@ class Simulator:
     @property
     def times(self) -> npt.NDArray[np.float64]:
         """The simulation times of the replicates, of the shape (times,)."""
+    @property
+    def throughput(self) -> dict[str, float | int | None]:
+        """The work and the time of the simulations so far, measured around them.
+
+        The keys are `threads`, `compile_seconds` (the model: loaded, compiled and
+        prepared), `replicates`, `values` (one per replicate, time and variable),
+        `simulation_seconds`, `replicates_per_second`, and `firings` and
+        `firings_per_second` of the reactions with the method of Gillespie. A rate is
+        `None` before a simulation, the firings are `None` for the deterministic method.
+        """
 
 def final_value(values: npt.ArrayLike, periods: float = 5.0) -> float:
     """The final value of the transform variable of the ECF of values.

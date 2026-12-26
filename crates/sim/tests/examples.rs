@@ -29,10 +29,25 @@ fn the_replicates_of_gillespie_have_the_distribution_of_the_model() {
     )
     .unwrap();
     assert_eq!(simulator.variables(), ["X"]);
+    let before = simulator.throughput();
+    assert_eq!((before.replicates, before.firings), (0, Some(0)));
+    assert_eq!(before.replicates_per_second(), None);
+    assert!(before.compile_seconds > 0.0 && before.threads >= 1);
     let n = 4000;
     let values = simulator.replicates(0..n).unwrap();
     let times = simulator.times();
     assert_eq!(values.len(), n as usize * times.len());
+    // the work of the simulations: a replicate fires about 100 productions and as many
+    // losses less the amount which is left
+    let throughput = simulator.throughput();
+    assert_eq!(throughput.replicates, n);
+    assert_eq!(throughput.values, values.len() as u64);
+    let firings = throughput.firings.unwrap() as f64 / n as f64;
+    assert!((800.0..1100.0).contains(&firings), "{firings}");
+    assert!(throughput.simulation_seconds > 0.0);
+    let rate = throughput.replicates_per_second().unwrap();
+    assert_eq!(rate, n as f64 / throughput.simulation_seconds);
+    assert!(throughput.firings_per_second().unwrap() > rate);
     // the amount at the time t has a Poisson distribution of the mean k1/k2 (1 - exp(-k2 t))
     for (t, time) in times.iter().enumerate() {
         let expected = 100.0 * (1.0 - (-0.1 * time).exp());

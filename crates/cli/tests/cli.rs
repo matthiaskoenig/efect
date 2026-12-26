@@ -48,6 +48,16 @@ fn a_modeler_writes_a_report_which_a_curator_tests() {
     let result: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
     assert_eq!(result["accepted"], true);
     let size = result["efect_sample_size"].as_u64().unwrap();
+    // the work and the time of the run: every replicate of the sample, measured
+    let throughput = &result["throughput"];
+    assert_eq!(throughput["replicates"].as_u64().unwrap(), size);
+    assert_eq!(throughput["values"].as_u64().unwrap(), size * 11);
+    assert!(throughput["firings"].as_u64().unwrap() > size);
+    assert!(throughput["threads"].as_u64().unwrap() >= 1);
+    for seconds in ["compile_seconds", "simulation_seconds", "analysis_seconds"] {
+        let seconds = throughput[seconds].as_f64().unwrap();
+        assert!(seconds > 0.0 && seconds < result["seconds"].as_f64().unwrap());
+    }
     let written: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(report).unwrap()).unwrap();
     assert_eq!(written["sampleSize"].as_u64().unwrap() * 2, size);
@@ -63,6 +73,15 @@ fn a_modeler_writes_a_report_which_a_curator_tests() {
     let same = efect(&["curator", report, MODEL]);
     assert_eq!(same.status.code(), Some(0), "{}", text(&same.stdout));
     assert!(text(&same.stdout).ends_with("\nreproduced\n"));
+    let lines = text(&same.stderr);
+    let lines: Vec<&str> = lines.lines().collect();
+    assert!(lines[0].starts_with("simulated: "), "{lines:?}");
+    assert!(lines[0].contains(" per second on "), "{lines:?}");
+    assert!(lines[1].starts_with("firings:   "), "{lines:?}");
+    assert!(
+        lines[2].starts_with("time:      compile ") && lines[2].contains(", analysis "),
+        "{lines:?}"
+    );
 
     // another model is not the reported one: the answer no is the exit code 1
     let other = efect(&["curator", report, MODEL, "--set", "k1=11", "--json"]);

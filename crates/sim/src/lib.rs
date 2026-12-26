@@ -10,6 +10,8 @@
 //! the model (the package distrib of SBML, with either method), or by both.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 use efect_core::{Error as EfectError, Sample, Source};
 use sbmlsim_abi::{EntityKind, IntegratorSettings, Output, SIMULATION_CONTRACT, SimulationRequest};
@@ -88,12 +90,50 @@ pub enum Error {
     },
 }
 
+/// What a simulator did so far: the work and the time of its simulations, measured around
+/// them.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct Throughput {
+    /// The threads of the simulations.
+    pub threads: usize,
+    /// The seconds the model took to load, compile and prepare.
+    pub compile_seconds: f64,
+    /// The replicates simulated.
+    pub replicates: u64,
+    /// The seconds of the simulations, as a clock on the wall measures them.
+    pub simulation_seconds: f64,
+    /// The firings of reactions in the replicates, with the method of Gillespie.
+    pub firings: Option<u64>,
+    /// The values of the replicates: one per replicate, time and variable.
+    pub values: u64,
+}
+
+impl Throughput {
+    /// The replicates simulated in a second, `None` before a simulation.
+    #[must_use]
+    pub fn replicates_per_second(&self) -> Option<f64> {
+        (self.simulation_seconds > 0.0).then(|| self.replicates as f64 / self.simulation_seconds)
+    }
+
+    /// The firings of reactions in a second, with the method of Gillespie.
+    #[must_use]
+    pub fn firings_per_second(&self) -> Option<f64> {
+        let firings = self.firings?;
+        (self.simulation_seconds > 0.0).then(|| firings as f64 / self.simulation_seconds)
+    }
+}
+
 /// A simulator of the replicates of a model.
 pub struct Simulator {
     workers: Workers,
     prepared: sbmlsim_host::PreparedSimulation,
     variables: Vec<String>,
     times: Vec<f64>,
+    stochastic: bool,
+    compile_seconds: f64,
+    replicates: AtomicU64,
+    firings: AtomicU64,
+    nanoseconds: AtomicU64,
 }
 
 impl Simulator {
@@ -104,6 +144,7 @@ impl Simulator {
     /// If the setup is not usable, the model does not compile or the engine refuses the
     /// simulation, e.g. the method of Gillespie for a model with events.
     pub fn new(sbml: &str, setup: &Setup) -> Result<Self, Error> {
+        let started = Instant::now();
         if setup.times.is_empty() {
             return Err(Error::Setup("no simulation times".into()));
         }
@@ -176,7 +217,28 @@ impl Simulator {
             prepared,
             variables,
             times: setup.times.clone(),
+            stochastic: setup.method == Method::Gillespie,
+            compile_seconds: started.elapsed().as_secs_f64(),
+            replicates: AtomicU64::new(0),
+            firings: AtomicU64::new(0),
+            nanoseconds: AtomicU64::new(0),
         })
+    }
+
+    /// The work and the time of the simulations so far.
+    #[must_use]
+    pub fn throughput(&self) -> Throughput {
+        let replicates = self.replicates.load(Ordering::Relaxed);
+        Throughput {
+            threads: self.workers.threads(),
+            compile_seconds: self.compile_seconds,
+            replicates,
+            simulation_seconds: self.nanoseconds.load(Ordering::Relaxed) as f64 * 1e-9,
+            firings: self
+                .stochastic
+                .then(|| self.firings.load(Ordering::Relaxed)),
+            values: replicates * (self.times.len() * self.variables.len()) as u64,
+        }
     }
 
     /// The variables of the replicates.
@@ -209,6 +271,7 @@ impl Simulator {
     ///
     /// With the first replicate which fails.
     pub fn replicates(&self, replicates: std::ops::Range<u64>) -> Result<Vec<f64>, Error> {
+        let started = Instant::now();
         let points: Vec<u64> = replicates.clone().collect();
         let (n_times, n_variables) = (self.times.len(), self.variables.len());
         let outcomes = self.workers.map(&points, |instance, point| {
@@ -224,15 +287,29 @@ impl Simulator {
             for row in result.values.chunks_exact(columns) {
                 values.extend_from_slice(&row[1..]);
             }
-            Ok(values)
+            // the steps of a stochastic simulation are the firings of its reactions
+            let firings = if self.stochastic {
+                instance.stats().steps
+            } else {
+                0
+            };
+            Ok((values, firings))
         });
         let mut values = Vec::with_capacity(points.len() * n_times * n_variables);
+        let mut firings = 0;
         for (replicate, outcome) in replicates.zip(outcomes) {
-            values.extend(outcome.map_err(|e| Error::Replicate {
+            let (replicate_values, replicate_firings) = outcome.map_err(|e| Error::Replicate {
                 replicate,
                 message: e.to_string(),
-            })?);
+            })?;
+            values.extend(replicate_values);
+            firings += replicate_firings;
         }
+        self.replicates
+            .fetch_add(points.len() as u64, Ordering::Relaxed);
+        self.firings.fetch_add(firings, Ordering::Relaxed);
+        self.nanoseconds
+            .fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);
         Ok(values)
     }
 }

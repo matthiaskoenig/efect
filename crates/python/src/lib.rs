@@ -1127,6 +1127,28 @@ impl PySimulator {
         PyArray1::from_slice(py, self.inner.times())
     }
 
+    /// The work and the time of the simulations so far, measured around them.
+    ///
+    /// The keys are `threads`, `compile_seconds` (the model: loaded, compiled and
+    /// prepared), `replicates`, `values` (one per replicate, time and variable),
+    /// `simulation_seconds`, `replicates_per_second`, and `firings` and
+    /// `firings_per_second` of the reactions with the method of Gillespie. A rate is
+    /// `None` before a simulation, the firings are `None` for the deterministic method.
+    #[getter]
+    fn throughput<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let throughput = self.inner.throughput();
+        let dict = PyDict::new(py);
+        dict.set_item("threads", throughput.threads)?;
+        dict.set_item("compile_seconds", throughput.compile_seconds)?;
+        dict.set_item("replicates", throughput.replicates)?;
+        dict.set_item("values", throughput.values)?;
+        dict.set_item("simulation_seconds", throughput.simulation_seconds)?;
+        dict.set_item("replicates_per_second", throughput.replicates_per_second())?;
+        dict.set_item("firings", throughput.firings)?;
+        dict.set_item("firings_per_second", throughput.firings_per_second())?;
+        Ok(dict)
+    }
+
     fn __repr__(&self) -> String {
         format!(
             "Simulator(times={}, variables={})",

@@ -210,6 +210,9 @@ of the shape `(count, 2)`, the real and the imaginary part), `final_value` (`eva
 
 The simulations and the tests for reproducibility release the global interpreter lock, so
 other threads of Python go on while they run. A `Simulator` uses every CPU, or `threads`.
+`Simulator.throughput` is a dict of what it simulated so far and how fast: the replicates,
+their values and, with the method of Gillespie, the firings of the reactions, the seconds
+of the compilation and of the simulations, and the replicates and firings per second.
 
 Data which do not fit raise a `ValueError`, a file which cannot be read or written an
 `OSError`, and a replicate which a `Simulator` cannot simulate a `RuntimeError`. An
