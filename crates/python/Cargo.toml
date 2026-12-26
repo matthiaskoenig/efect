@@ -1,0 +1,21 @@
+[package]
+name = "efect-python"
+version.workspace = true
+edition.workspace = true
+# built by maturin into the python package `efect`, not published as a crate
+publish = false
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "The python bindings of efect"
+
+[lib]
+name = "efect"
+crate-type = ["cdylib"]
+
+[dependencies]
+efect-core = { workspace = true, features = ["parallel"] }
+efect-sim.workspace = true
+pyo3.workspace = true
+numpy.workspace = true
+serde_json.workspace = true

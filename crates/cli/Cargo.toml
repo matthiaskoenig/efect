@@ -1,0 +1,21 @@
+[package]
+name = "efect-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+description = "The command line of EFECT: the reproducibility of stochastic simulations of SBML models"
+
+[[bin]]
+name = "efect"
+path = "src/main.rs"
+
+[dependencies]
+efect-core = { workspace = true, features = ["parallel"] }
+efect-sim.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true

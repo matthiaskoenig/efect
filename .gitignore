@@ -1,0 +1,10 @@
+/target
+node_modules
+dist
+__pycache__
+*.so
+*.pyd
+.venv
+/js/efect.wasm
+/web/public/efect.wasm
+/site

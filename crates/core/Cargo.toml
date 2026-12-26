@@ -1,0 +1,21 @@
+[package]
+name = "efect-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "EFECT: the empirical characteristic function equality convergence test for the reproducibility of stochastic simulations"
+keywords = ["reproducibility", "stochastic", "simulation", "characteristic-function", "systems-biology"]
+categories = ["science", "mathematics"]
+
+[features]
+default = ["parallel"]
+# the cells of a sample at once; off for a WebAssembly module
+parallel = ["dep:rayon"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+rayon = { workspace = true, optional = true }

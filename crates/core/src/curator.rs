@@ -1,0 +1,255 @@
+//! The test of a curator: whether an independent sample reproduces a report.
+//!
+//! The curator simulates a sample of twice the reported size with an implementation of
+//! their own, tests it for reproducibility and compares the ECFs of a random half of it with
+//! the reported ones. The null hypothesis is that the EFECT error of this comparison is
+//! drawn from the distribution of the EFECT error of the curator's test for
+//! reproducibility. Its probability follows from the inequality of Chebyshev for an unknown
+//! mean and variance (Saw et al. 1984), and results are reproduced when it is not below the
+//! significance level.
+
+use crate::ecf;
+use crate::reproducibility::{self, ErrorSample, SamplingOptions};
+use crate::rng::Stream;
+use crate::{EfectReport, Error, Sample};
+
+/// The options of the test of a curator.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct CuratorOptions {
+    /// The sampling of the test for reproducibility of the curator's sample. Its ECF
+    /// evaluations are the ones of the report.
+    pub sampling: SamplingOptions,
+    /// The significance level.
+    pub alpha: f64,
+}
+
+impl Default for CuratorOptions {
+    fn default() -> Self {
+        Self {
+            sampling: SamplingOptions::default(),
+            alpha: 0.05,
+        }
+    }
+}
+
+/// The result of the test of a curator.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Comparison {
+    /// The EFECT error of the curator's half and the report.
+    pub error: f64,
+    /// The time of the largest distance of the ECFs.
+    pub time: f64,
+    /// The variable of the largest distance of the ECFs.
+    pub variable: String,
+    /// The largest distance of the ECFs of every variable, in the order of the report.
+    pub variable_errors: Vec<f64>,
+    /// The probability that the error is drawn from the distribution of the curator's test
+    /// for reproducibility.
+    pub p_value: f64,
+    /// The significance level.
+    pub alpha: f64,
+    /// Whether the report is reproduced: the probability is not below the level.
+    pub reproduced: bool,
+    /// The curator's test for reproducibility.
+    pub reproducibility: ErrorSample,
+}
+
+/// The probability that the error `error` of a comparison is drawn from a distribution of
+/// which `n` evaluations have the mean `mean` and the standard deviation `stdev` (of the
+/// sample, with the divisor `n - 1`): 1 for an error below the mean, else the bound of
+/// Chebyshev for an unknown mean and variance.
+#[must_use]
+pub fn p_value(mean: f64, stdev: f64, error: f64, n: usize) -> f64 {
+    if error < mean || n == 0 {
+        return 1.0;
+    }
+    let n = n as f64;
+    let q2 = (n + 1.0) / n * stdev * stdev;
+    let lambda2 = (error - mean) * (error - mean) / q2;
+    let probability = ((n + 1.0) / n * ((n - 1.0) / lambda2 + 1.0)).floor() / (n + 1.0);
+    // an error at the mean of a distribution without variance is no number
+    if probability.is_nan() {
+        1.0
+    } else {
+        probability.min(1.0)
+    }
+}
+
+/// Tests whether `sample`, the curator's sample of twice the reported size at least, reproduces
+/// `report`.
+///
+/// The first `2 * sample_size` replicates are rounded to the significant figures of the
+/// report and tested for reproducibility, then a random half of them is compared with the
+/// report.
+///
+/// # Errors
+///
+/// If the sample has other variables or times than the report or is too small.
+pub fn compare(
+    report: &EfectReport,
+    sample: &Sample,
+    options: &CuratorOptions,
+) -> Result<Comparison, Error> {
+    report.validate()?;
+    if !(options.alpha > 0.0 && options.alpha < 1.0) {
+        return Err(Error::invalid("a significance level is between 0 and 1"));
+    }
+    let variables: Vec<usize> = report
+        .variable_names
+        .iter()
+        .map(|name| {
+            sample
+                .variables()
+                .iter()
+                .position(|v| v == name)
+                .ok_or_else(|| Error::invalid(format!("the sample has no variable {name}")))
+        })
+        .collect::<Result<_, _>>()?;
+    let times: Vec<usize> = report
+        .simulation_times
+        .iter()
+        .map(|time| {
+            let scale = time.abs().max(1.0);
+            sample
+                .times()
+                .iter()
+                .position(|t| (t - time).abs() <= 1e-9 * scale)
+                .ok_or_else(|| Error::invalid(format!("the sample has no time {time}")))
+        })
+        .collect::<Result<_, _>>()?;
+    let size = 2 * report.sample_size;
+    if sample.size() < size {
+        return Err(Error::invalid(format!(
+            "the sample has {} replicates, the test needs {size}: twice the reported sample size",
+            sample.size()
+        )));
+    }
+    // the cells of the report, in its order
+    let mut own = Sample::new(
+        report.variable_names.clone(),
+        report.simulation_times.clone(),
+    )?;
+    let mut row = vec![0.0; times.len() * variables.len()];
+    own.reserve(size);
+    for replicate in 0..size {
+        let mut at = 0;
+        for &t in &times {
+            for &v in &variables {
+                row[at] = sample.cell(t, v)[replicate];
+                at += 1;
+            }
+        }
+        own.push(&row)?;
+    }
+    own.round(report.sig_figs);
+    let sampling = SamplingOptions {
+        ecf: crate::EcfOptions {
+            count: report.ecf_nval.max(2),
+            ..options.sampling.ecf
+        },
+        ..options.sampling
+    };
+    let reproducibility = reproducibility::sample_error(&own, &sampling)?;
+    // a random half, from a stream of its own so the halves of the test do not repeat
+    let mut stream = Stream::new(options.sampling.seed ^ 0x4375_7261_746f_7221);
+    let half = stream.subset(size, report.sample_size, &mut Vec::new());
+    let half = own.select(&half);
+    let mut error = 0.0f64;
+    let mut worst = (0, 0);
+    let mut variable_errors = vec![0.0f64; variables.len()];
+    for t in 0..times.len() {
+        for (v, variable_error) in variable_errors.iter_mut().enumerate() {
+            let own = ecf::ecf(half.cell(t, v), report.final_value(t, v), report.ecf_nval);
+            let distance = ecf::compare(&own, report.ecf(t, v));
+            *variable_error = variable_error.max(distance);
+            if distance > error {
+                error = distance;
+                worst = (t, v);
+            }
+        }
+    }
+    let p_value = p_value(
+        reproducibility.mean,
+        reproducibility.sample_stdev(),
+        error,
+        reproducibility.errors.len(),
+    );
+    Ok(Comparison {
+        error,
+        time: report.simulation_times[worst.0],
+        variable: report.variable_names[worst.1].clone(),
+        variable_errors,
+        p_value,
+        alpha: options.alpha,
+        reproduced: p_value >= options.alpha,
+        reproducibility,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::EcfOptions;
+
+    fn normal(n: usize, seed: u64, mean: f64) -> Sample {
+        let mut stream = Stream::new(seed);
+        let mut sample = Sample::new(vec!["x".into(), "y".into()], vec![0.0, 1.0]).unwrap();
+        for _ in 0..n {
+            let x = mean + stream.normal();
+            sample.push(&[x, 2.0 * x, x * x, stream.normal()]).unwrap();
+        }
+        sample
+    }
+
+    fn report(seed: u64) -> EfectReport {
+        let sample = normal(2000, seed, 3.0);
+        let errors = reproducibility::sample_error(&sample, &SamplingOptions::default()).unwrap();
+        EfectReport::new(
+            &sample.subsample(0..1000),
+            &EcfOptions::default(),
+            errors.mean,
+            errors.stdev,
+            8,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn the_same_distribution_reproduces_a_report() {
+        let report = report(1);
+        let result = compare(&report, &normal(2000, 2, 3.0), &CuratorOptions::default()).unwrap();
+        assert!(result.reproduced, "{result:?}");
+        assert!(result.error < 0.15);
+        assert_eq!(result.variable_errors.len(), 2);
+    }
+
+    #[test]
+    fn another_distribution_does_not_reproduce_a_report() {
+        let report = report(1);
+        let result = compare(&report, &normal(2000, 2, 3.3), &CuratorOptions::default()).unwrap();
+        assert!(!result.reproduced, "{result:?}");
+        assert!(result.p_value < 0.05);
+        assert!(result.error > result.reproducibility.mean);
+    }
+
+    #[test]
+    fn a_sample_which_does_not_fit_is_refused() {
+        let report = report(1);
+        let options = CuratorOptions::default();
+        assert!(compare(&report, &normal(1999, 2, 3.0), &options).is_err());
+        let mut other = Sample::new(vec!["x".into()], vec![0.0, 1.0]).unwrap();
+        other.push(&[1.0, 2.0]).unwrap();
+        let error = compare(&report, &other, &options).unwrap_err();
+        assert!(error.to_string().contains("no variable y"), "{error}");
+    }
+
+    #[test]
+    fn the_p_value_follows_the_reference() {
+        // libssr.pvals(0.05, 0.006, e, 300)
+        assert_eq!(p_value(0.05, 0.006, 0.04, 300), 1.0);
+        assert!((p_value(0.05, 0.006, 0.056, 300) - 1.0).abs() < 1e-12);
+        assert!((p_value(0.05, 0.006, 0.08, 300) - 13.0 / 301.0).abs() < 1e-12);
+        assert!((p_value(0.05, 0.006, 0.5, 300) - 1.0 / 301.0).abs() < 1e-12);
+    }
+}

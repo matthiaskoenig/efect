@@ -1,0 +1,46 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/sim",
+    "crates/cli",
+    "crates/python",
+    "crates/wasm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Matthias König"]
+repository = "https://github.com/matthiaskoenig/efect"
+
+[workspace.dependencies]
+efect-core = { path = "crates/core", version = "0.1", default-features = false }
+efect-sim = { path = "crates/sim", version = "0.1" }
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+# the doubles of a report are read back to the bit
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# independent cells of a sample at once, on native builds only
+rayon = "1.12"
+clap = { version = "4", features = ["derive"] }
+anyhow = "1"
+# the python extension: abi3 so that one wheel serves every supported interpreter
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py312"] }
+numpy = "0.30"
+# The stochastic simulation of Gillespie is on the branch feat/ssa of sbmlsim-core and not
+# released yet: until sbmlsim-core 0.107.0 the crates are read from its worktree. With the
+# release these become `git = "https://github.com/matthiaskoenig/sbmlsim-core.git", tag = ...`.
+sbmlsim-abi = { path = "/datam2/worktrees/sbmlsim-core-ssa/crates/abi" }
+sbmlsim-compiler = { path = "/datam2/worktrees/sbmlsim-core-ssa/crates/compiler" }
+sbmlsim-host = { path = "/datam2/worktrees/sbmlsim-core-ssa/crates/host", default-features = false, features = ["native"] }
+sbmlsim-batch = { path = "/datam2/worktrees/sbmlsim-core-ssa/crates/batch" }
+
+# the analysis is numeric: its tests run optimized
+[profile.dev.package.efect-core]
+opt-level = 3
+
+# `strip` removes the name and debug sections only, which changes no generated code
+[profile.release]
+strip = true
