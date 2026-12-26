@@ -1,0 +1,71 @@
+# efect
+
+`efect` tests whether the results of a stochastic simulation of an SBML model are
+reproducible, with EFECT, the Empirical Characteristic Function Equality Convergence Test of
+[Sego et al. 2026](https://doi.org/10.1038/s44260-026-00094-y).
+
+[**Open the web application**](https://matthiaskoenig.github.io/efect/){ .md-button .md-button--primary }
+[The method](efect.md){ .md-button }
+
+A stochastic simulation gives other numbers on every run, so "the same result" has to mean
+"the same distributions". EFECT makes that testable. It compares two samples of results
+through their empirical characteristic functions: the EFECT error is the largest distance of
+these functions over every variable and every time.
+
+## Two roles
+
+- A **modeler** simulates replicates of a model until two random halves of the sample agree
+  (the EFECT error of the halves, mean plus three standard deviations, is below 0.075) and
+  publishes an **EFECT report**: the characteristic functions of one half, with the sample
+  size.
+- A **curator** simulates a sample of their own, of twice the reported size, and tests whether
+  it reproduces the report.
+
+`efect` does both in one step from a model: it simulates the replicates with
+[sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core), with the stochastic simulation
+algorithm of Gillespie or with differential equations of a model which draws parameters or
+initial values from distributions (the SBML package distrib), and analyses them.
+
+## Four ways to use it
+
+| | |
+|---|---|
+| [The web application](in-the-browser.md) | Modeler and curator in a browser, with no server: nothing you open leaves your machine. |
+| [The command line](cli.md) | `efect modeler model.xml` and `efect curator report.json model.xml`. |
+| [The Python package](python.md) | The same workflows, and the analysis of the results of any simulator from numpy arrays. |
+| [The JavaScript module](javascript.md) | The analysis as a WebAssembly module, for a page or Node. |
+
+All four run the same Rust code. The same seed gives the same replicates, the same tests and
+the same report; a native build and the WebAssembly module differ in the last bits of their
+sines and cosines only.
+
+```console
+$ efect modeler examples/immigration_death/model.xml --end 50 --steps 50
+examples/immigration_death/model.xml: 1 variables at 51 times
+     size        mean       stdev   statistic   evals
+      100    0.577421    0.052923    0.736192     500
+      200    0.408787    0.035481    0.515229     400
+      400    0.291209    0.026235    0.369914     800
+     3200    0.102945    0.008526    0.128522     200
+    10320    0.056901    0.004742    0.071127     200  accepted
+reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.2 s)
+report: efect_report.json
+```
+
+## Where it comes from
+
+- The publication: Sego TJ, König M, Fonseca LL, et al. EFECT enables reliable and
+  reproducible stochastic simulations across disciplines. npj Complexity (2026).
+  <https://doi.org/10.1038/s44260-026-00094-y>
+- [tjsego/ssr_project_2024](https://github.com/tjsego/ssr_project_2024): the repository of the
+  publication, with the original code of EFECT and its test cases. The
+  [examples](examples.md) of `efect` are taken from it.
+- [tjsego/libSSR](https://github.com/tjsego/libSSR): the Python library of the publication
+  and the reference implementation. `efect` reads and writes its reports and is validated
+  against its numbers; [The EFECT method](efect.md) lists the differences.
+- [matthiaskoenig/sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core): the
+  simulation engine.
+- [matthiaskoenig/efect](https://github.com/matthiaskoenig/efect): this project (MIT).
+
+`efect` belongs to the family of [fbc-core](https://github.com/matthiaskoenig/fbc-core) with
+[runfrog.de](https://runfrog.de), the FROG reports of constraint based models.

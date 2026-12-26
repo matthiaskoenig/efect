@@ -1,0 +1,257 @@
+# Command line
+
+`efect` is the binary of `crates/cli` ([Install](install.md)). It simulates the replicates of
+an SBML model with sbmlsim-core and analyses them, or analyses the samples of any simulator
+from files.
+
+| command | does |
+|---|---|
+| [`efect modeler`](#modeler) | simulates a model until its results are reproducible and writes the EFECT report |
+| [`efect curator`](#curator) | tests whether a model or a sample reproduces a report |
+| [`efect simulate`](#simulate) | simulates a sample and writes it as comma separated values |
+| [`efect test`](#test) | tests a sample for reproducibility |
+| [`efect compare`](#compare) | the EFECT error of two samples |
+| [`efect validate`](#validate) | checks a report |
+
+The exit code is 0 for yes, 1 for a test which answers no (not reproducible, not reproduced)
+and 2 for an error. The outputs below are the ones of the commands, run in the root of the
+repository; the seconds and the rates are the ones of a desktop with 20 threads.
+
+## modeler
+
+```console
+$ efect modeler examples/immigration_death/model.xml --end 50 --steps 50
+examples/immigration_death/model.xml: 1 variables at 51 times
+     size        mean       stdev   statistic   evals
+      100    0.577421    0.052923    0.736192     500
+      200    0.408787    0.035481    0.515229     400
+      400    0.291209    0.026235    0.369914     800
+     3200    0.102945    0.008526    0.128522     200
+    10320    0.056901    0.004742    0.071127     200  accepted
+reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.2 s)
+report: efect_report.json
+simulated: 10,320 replicates, 271,774 per second on 20 threads, 526,320 values
+firings:   9,290,599, 244,664,672 per second
+time:      compile 0.00 s, simulation 0.04 s, analysis 0.13 s
+```
+
+Every row is the [test for reproducibility](efect.md#the-test-for-reproducibility) of one
+sample size: the mean and the standard deviation of the EFECT error of random halves, the
+statistic (mean plus three standard deviations) and the number of evaluations. The first size
+whose statistic is below the threshold 0.075 is accepted; the sizes on the way to it follow
+from [a fit of the statistic](efect.md#the-search-for-the-sample-size). The report holds the
+first half of the accepted sample.
+
+The verdict and the path of the report go to the standard output. The table and the last
+three lines go to the standard error: what was simulated at which rate, and where the time
+went. `values` are the numbers of the sample (replicates by times by variables), `firings` the
+firings of reactions in all replicates (with the method of Gillespie), `compile` the loading
+and compilation of the model, and `analysis` the tests of all sizes and the ECFs of the report.
+
+The setup of the simulation:
+
+| option | meaning |
+|---|---|
+| `--method gillespie` (default) | the stochastic simulation algorithm of Gillespie |
+| `--method deterministic` | differential equations, for a model whose initial assignments draw from distributions |
+| `-v`, `--variable ID` | a variable, repeatable: the id of a species for its amount, `[id]` for its concentration. By default every species which changes |
+| `--end END --steps STEPS` | `STEPS` equal intervals from 0 to `END` (default 10 steps) |
+| `--times T1,T2,...` | the simulation times, instead of `--end` and `--steps` |
+| `--seed SEED` | the seed of the replicates (default 0) |
+| `--set ID=VALUE` | a value set before the initialization of the model, repeatable |
+| `--threads N` | the number of threads, every CPU by default |
+
+The test:
+
+| option | meaning |
+|---|---|
+| `--threshold` (0.075), `--deviations` (3) | the convergence point: mean plus the deviations below the threshold |
+| `--initial-size` (100), `--max-size` (100000) | the first and the largest sample size |
+| `--tolerance` (0.001) | the relative change of the mean EFECT error at which its sampling ends |
+| `--sampling-seed` (0) | the seed of the halves |
+| `--ecf-count` (100), `--ecf-periods` (5) | the evaluations and the periods of every ECF |
+| `--sig-figs` (6) | the significant figures the results are rounded to |
+
+The output:
+
+| option | meaning |
+|---|---|
+| `-r`, `--report FILE` | the report (default `efect_report.json`) |
+| `--history FILE` | the sizes tested, as JSON |
+| `--sample FILE` | the accepted sample, as comma separated values |
+| `--json` | the result as one JSON object on the standard output |
+
+A model which does not become reproducible up to the largest size ends with the exit code 1.
+The report then holds the sample of that size, whose statistics tell how far it is from
+reproducible:
+
+```console
+$ efect modeler examples/immigration_death/model.xml --end 50 --steps 50 --max-size 1000
+examples/immigration_death/model.xml: 1 variables at 51 times
+     size        mean       stdev   statistic   evals
+      100    0.577421    0.052923    0.736192     500
+      200    0.408787    0.035481    0.515229     400
+      400    0.291209    0.026235    0.369914     800
+     1000    0.183521    0.016280    0.232361     500
+simulated: 1,000 replicates, 163,451 per second on 20 threads, 51,000 values
+firings:   900,471, 147,182,753 per second
+time:      compile 0.00 s, simulation 0.01 s, analysis 0.09 s
+not reproducible at the largest sample size 1000: the statistic 0.232361 is not below the threshold 0.075 (the report efect_report.json holds the sample of this size)
+```
+
+A model the method does not simulate is an error with the reason of the engine:
+
+```console
+$ efect modeler examples/bistable/model.xml --end 10 --method gillespie
+error: unsupported: the method gillespie does not simulate model bistable with the kinetic law of _J1, which depends on the time
+```
+
+With `--json` the result is one object, with the throughput in numbers:
+
+```json
+{
+  "accepted": true,
+  "efect_sample_size": 10320,
+  "error_mean": 0.056900509800143266,
+  "error_stdev": 0.004742053311965493,
+  "power_law": {
+    "a": 7.489106526689155,
+    "b": -0.5036811522921951
+  },
+  "report": "efect_report.json",
+  "seconds": 0.186530063,
+  "statistic": 0.07112666973603975,
+  "tests": [
+    { "accepted": false, "evaluations": 500, "mean": 0.577421, "size": 100, "statistic": 0.736192, "stdev": 0.052923 },
+    "..."
+  ],
+  "threshold": 0.075,
+  "throughput": {
+    "analysis_seconds": 0.147379897,
+    "compile_seconds": 0.002018647,
+    "firings": 9290599,
+    "firings_per_second": 255461744.4168022,
+    "replicates": 10320,
+    "replicates_per_second": 283766.9780367658,
+    "simulation_seconds": 0.036367868000000005,
+    "threads": 20,
+    "values": 526320
+  }
+}
+```
+
+(The numbers of the tests are shortened here.)
+
+## curator
+
+A curator tests a report against replicates of a model:
+
+```console
+$ efect curator efect_report.json examples/immigration_death/model.xml
+reported:  sample size 5160, EFECT error 0.056901 +- 0.004742
+curator:   sample size 10320, EFECT error 0.056785 +- 0.004777 (400 evaluations)
+compared:  EFECT error 0.056574 (largest for X at the time 32)
+p-value:   1.000000 at the significance level 0.05
+reproduced
+simulated: 10,320 replicates, 310,908 per second on 20 threads, 526,320 values
+firings:   9,295,400, 280,039,758 per second
+time:      compile 0.00 s, simulation 0.03 s, analysis 0.12 s
+```
+
+- `reported` is what the report states: the size of its sample and the EFECT error of the test
+  of the modeler.
+- `curator` is the curator's own sample of twice that size and its own test for
+  reproducibility.
+- `compared` is the EFECT error between a random half of the curator's sample and the ECFs of
+  the report, with the variable and the time of the largest distance.
+- The [p-value](efect.md#the-test-of-a-curator) is the probability that this error is a draw
+  of the curator's own test; the report is reproduced when it is not below the level.
+
+The variables and the times are the ones of the report. The seed of the curator is 1 by
+default, not the 0 of the modeler: the same seed would repeat the replicates of the report.
+
+A model which is not the reported one does not reproduce the report. Here the production rate
+is 11 instead of 10:
+
+```console
+$ efect curator efect_report.json examples/immigration_death/model.xml --set k1=11
+reported:  sample size 5160, EFECT error 0.056901 +- 0.004742
+curator:   sample size 10320, EFECT error 0.057249 +- 0.004763 (300 evaluations)
+compared:  EFECT error 0.583954 (largest for X at the time 47)
+p-value:   0.003322 at the significance level 0.05
+not reproduced
+simulated: 10,320 replicates, 352,896 per second on 20 threads, 526,320 values
+firings:   10,224,992, 349,647,422 per second
+time:      compile 0.00 s, simulation 0.03 s, analysis 0.09 s
+```
+
+The exit code is 1. The curator's own sample is as reproducible as the one of the modeler
+(0.057), but it is ten times further from the report than its halves are from each other.
+
+`--sample FILE` tests the sample of another simulator instead of a model: comma separated
+values with the header `replicate,time,<variables>`, the variables and the times of the report
+and twice its sample size of replicates at least.
+
+```console
+$ efect curator efect_report.json --sample sample.csv
+reported:  sample size 5160, EFECT error 0.056901 +- 0.004742
+curator:   sample size 10320, EFECT error 0.057168 +- 0.005144 (300 evaluations)
+compared:  EFECT error 0.054137 (largest for X at the time 35)
+p-value:   1.000000 at the significance level 0.05
+reproduced
+```
+
+Options: `--method`, `--seed`, `--set`, `--threads` as for the modeler, `--alpha` (the
+significance level, 0.05), `--ecf-periods`, `--tolerance`, `--sampling-seed` and `--json`.
+
+## simulate
+
+```console
+$ efect simulate examples/immigration_death/model.xml --end 50 --steps 50 --seed 7 -n 10320 -s sample.csv
+10320 replicates: sample.csv
+$ head -3 sample.csv
+replicate,time,X
+0,0,0
+0,1,11
+```
+
+The sample has one row per replicate and time, the rows of a replicate together and in the
+order of the times. The setup options are the ones of the modeler; `-n` is the number of
+replicates (1000 by default).
+
+## test
+
+The test for reproducibility of a sample of any simulator:
+
+```console
+$ efect test sample.csv
+sample size 10320: EFECT error 0.057168 +- 0.005144 (300 evaluations)
+reproducible: the statistic 0.072600 is below the threshold 0.075
+```
+
+`-r FILE` writes the report of the first half of the sample: this is how a modeler with
+another simulator writes a report, from a file of the shape above. The options
+of the test are the ones of the modeler; the exit code is 1 for a sample which is not
+reproducible.
+
+## compare
+
+The [EFECT error](efect.md#the-efect-error) of two samples of the same variables and times.
+The standard deviations of the first one, the reference, give the grids of the ECFs.
+
+```console
+$ efect simulate examples/immigration_death/model.xml --end 50 --steps 50 --seed 8 -n 10320 -s other.csv
+10320 replicates: other.csv
+$ efect compare sample.csv other.csv
+0.03988039118033916
+```
+
+## validate
+
+```console
+$ efect validate efect_report.json
+valid: 1 variables at 51 times, sample size 5160
+```
+
+A report which is not complete or not consistent is refused with the reason and the exit
+code 2. `efect` reads the reports of libSSR, and libSSR reads the ones of `efect`.
