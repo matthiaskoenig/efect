@@ -43,7 +43,7 @@ describe("workerCount", () => {
   it("leaves a core to the page", () => {
     expect(workerCount(8)).toBe(7);
     expect(workerCount(1)).toBe(1);
-    expect(workerCount(64)).toBe(16);
+    expect(workerCount(64)).toBe(32);
   });
 
   it("is one for a browser which does not say", () => {

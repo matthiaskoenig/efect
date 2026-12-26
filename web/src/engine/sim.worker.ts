@@ -10,12 +10,14 @@ import engineUrl from "sbmlsim-core/runtime/engine.wasm?url";
 import mathlibUrl from "sbmlsim-core/runtime/mathlib.wasm?url";
 
 import { type SimAnswer, type SimRequest, reason } from "./messages";
+import type { TimeRange } from "./parts";
 
 let instance: Instance | undefined;
 let plan: PreparedSimulation | undefined;
 /** The number of selections of the request, the time included. */
 let columns = 0;
 let rows = 0;
+let parts: TimeRange[] = [];
 
 async function bytes(url: string): Promise<ArrayBuffer> {
   const answer = await fetch(new URL(url, self.location.href));
@@ -25,24 +27,30 @@ async function bytes(url: string): Promise<ArrayBuffer> {
   return answer.arrayBuffer();
 }
 
-/** The values of the replicates of a piece: by replicate, time and variable, without the time. */
-function run(first: number, count: number): Float64Array {
+/**
+ * The values of the replicates of a piece, without the time: for every part of the times an
+ * array by replicate, time and variable, which the worker of the analysis of that part gets.
+ */
+function run(first: number, count: number): Float64Array[] {
   if (instance === undefined || plan === undefined) {
     throw new Error("no model is loaded");
   }
   const variables = columns - 1;
-  const values = new Float64Array(count * rows * variables);
-  let at = 0;
+  const values = parts.map((part) => new Float64Array(count * (part.to - part.from) * variables));
   for (let i = 0; i < count; i++) {
     const table = instance.simulatePrepared(plan, [], first + i);
     if (table.nRows !== rows || table.values.length !== rows * columns) {
       throw new Error(`${table.nRows} rows for ${rows} simulation times`);
     }
-    for (let row = 0; row < rows; row++) {
-      for (let column = 1; column < columns; column++) {
-        values[at++] = table.values[row * columns + column]!;
+    parts.forEach((part, index) => {
+      const out = values[index]!;
+      let at = i * (part.to - part.from) * variables;
+      for (let row = part.from; row < part.to; row++) {
+        for (let column = 1; column < columns; column++) {
+          out[at++] = table.values[row * columns + column]!;
+        }
       }
-    }
+    });
   }
   return values;
 }
@@ -58,13 +66,14 @@ self.onmessage = async (event: MessageEvent<SimRequest>) => {
       plan = instance.prepare(message.request);
       columns = (message.request.selections as string[]).length;
       rows = (message.request.output as { times: number[] }).times.length;
+      parts = message.parts;
       const answer: SimAnswer = { id };
       self.postMessage(answer);
       return;
     }
     const values = run(message.first, message.count);
     const answer: SimAnswer = { id, values };
-    self.postMessage(answer, { transfer: [values.buffer] });
+    self.postMessage(answer, { transfer: values.map((part) => part.buffer) });
   } catch (error) {
     const answer: SimAnswer = { id, error: reason(error) };
     self.postMessage(answer);

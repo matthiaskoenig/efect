@@ -94,6 +94,12 @@ const travelling = computed(() => props.progress?.phase !== "simulating");
           {{ progress?.tests.length ?? 0 }}
         </dd>
       </div>
+      <div v-if="progress?.phase === 'testing'" class="flex gap-1.5">
+        <dt>Evaluations of the test</dt>
+        <dd class="font-medium text-slate-700 dark:text-slate-200">
+          {{ count(progress.evaluations) }}
+        </dd>
+      </div>
       <div class="flex gap-1.5">
         <dt>Elapsed</dt>
         <dd class="font-medium text-slate-700 dark:text-slate-200">{{ seconds(elapsed) }}</dd>

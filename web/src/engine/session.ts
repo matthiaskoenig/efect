@@ -1,8 +1,8 @@
 // The two workflows of EFECT over the workers: a modeler grows a sample until it is
 // reproducible and reports it, a curator tests whether an own sample reproduces a report.
 //
-//   page -> SimPool (N workers, sbmlsim-core)  -> values of replicates (transferred)
-//        -> EfectClient (1 worker, efect.wasm) -> tests, report, statistics for the plots
+//   page -> SimPool (N workers, sbmlsim-core)  -> values of replicates, by part of the times
+//        -> Analysis (K workers, efect.wasm)   -> tests, report, statistics for the plots
 //
 // A run owns its workers. Cancelling terminates them, which is the one way to stop a
 // simulation or a test which is under way; the next run starts new ones.
@@ -15,14 +15,15 @@ import {
   type ModelerOptions,
   type PowerLaw,
   type ReportSummary,
-  type SampleHandle,
   type SizeTest,
   type Summary,
 } from "./efect";
+import { Analysis } from "./analysis";
 import type { CompiledModel, CompileAnswer } from "./messages";
+import { splitCsv } from "./parts";
 import { SimPool } from "./pool";
 import { type Setup, buildRequest } from "./request";
-import { Rpc } from "./rpc";
+import { Cancelled, Rpc } from "./rpc";
 import type { Workers } from "./workers";
 
 /** The quantiles of the bands of the plot of the trajectories, the median in the middle. */
@@ -51,6 +52,8 @@ export interface Progress {
   size: number;
   /** The replicates simulated so far. */
   simulated: number;
+  /** The evaluations of the EFECT error of the test under way. */
+  evaluations: number;
   tests: SizeTest[];
   powerLaw: PowerLaw | null;
 }
@@ -89,44 +92,65 @@ export type CuratorSource =
   | { kind: "model"; model: CompiledModel; method: Setup["method"]; seed: number }
   | { kind: "csv"; csv: string };
 
-async function view(efect: EfectClient, sample: SampleHandle): Promise<SampleView> {
-  const summary = await efect.summary(sample, QUANTILES);
-  const { count, values } = await efect.trajectories(sample, TRAJECTORIES);
-  return { summary, trajectories: values, trajectoryCount: count };
+/** Checks a report in a worker of its own; fails with the reason of the module. */
+export async function validateReport(workers: Workers, report: unknown): Promise<ReportSummary> {
+  const client = new EfectClient(workers.efect());
+  try {
+    return await client.validateReport(report);
+  } finally {
+    client.terminate();
+  }
 }
 
-/** A run and what it leaves: the sample in its worker, for the ECFs and the downloads. */
+/** A run and what it leaves: the sample in the workers, for the ECFs and the downloads. */
 abstract class Run {
-  protected efect: EfectClient;
+  protected analysis: Analysis | undefined;
   protected pool: SimPool | undefined;
-  protected sample: SampleHandle | undefined;
+  private cancelled = false;
 
-  constructor(protected readonly workers: Workers) {
-    this.efect = new EfectClient(workers.efect());
-  }
+  constructor(protected readonly workers: Workers) {}
 
   /** Stops the workers of the run. What is under way fails as `Cancelled`. */
   cancel(): void {
+    this.cancelled = true;
     this.pool?.terminate();
-    this.efect.terminate();
+    this.analysis?.terminate();
   }
 
   /** The sample as comma separated values. */
   csv(): Promise<string> {
-    return this.efect.csv(this.need());
+    return this.need().csv();
   }
 
-  protected need(): SampleHandle {
-    if (this.sample === undefined) {
+  /** The workers of the analysis of a sample of `times` times. */
+  protected analyse(times: number): Analysis {
+    if (this.cancelled) {
+      throw new Cancelled();
+    }
+    this.analysis = new Analysis(this.workers.efect, times, this.workers.analysisCores);
+    return this.analysis;
+  }
+
+  protected need(): Analysis {
+    if (this.analysis === undefined) {
       throw new Error("the run has no sample");
     }
-    return this.sample;
+    return this.analysis;
   }
 
   /** The pool is only needed while the sample grows. */
   protected release(): void {
     this.pool?.terminate();
     this.pool = undefined;
+  }
+
+  protected async view(): Promise<SampleView> {
+    const analysis = this.need();
+    const [summary, { count, values }] = await Promise.all([
+      analysis.summary(QUANTILES),
+      analysis.trajectories(TRAJECTORIES),
+    ]);
+    return { summary, trajectories: values, trajectoryCount: count };
   }
 }
 
@@ -139,37 +163,55 @@ export class ModelerRun extends Run {
   ): Promise<ModelerResult> {
     const started = performance.now();
     const request = buildRequest(setup);
-    const state: Progress = { phase: "loading", size: 0, simulated: 0, tests: [], powerLaw: null };
+    const state: Progress = {
+      phase: "loading",
+      size: 0,
+      simulated: 0,
+      evaluations: 0,
+      tests: [],
+      powerLaw: null,
+    };
     const tell = (change: Partial<Progress>) => progress({ ...Object.assign(state, change) });
     tell({});
 
+    const analysis = this.analyse(setup.times.length);
     this.pool = new SimPool(this.workers.sim, this.workers.cores);
-    const sample = await this.efect.createSample(setup.variables, setup.times);
-    this.sample = sample;
     const [workflow] = await Promise.all([
-      this.efect.createModeler(options),
-      this.pool.load(model, request),
+      analysis.createModeler(options),
+      analysis.create(setup.variables, setup.times),
+      this.pool.load(model, request, analysis.ranges),
     ]);
+    const sampling = options.sampling ?? {};
 
     let next = workflow.next_size;
     let accepted = false;
+    let last: SizeTest | undefined;
     while (next !== null) {
-      const before = sample.size;
+      const before = analysis.size;
       tell({ phase: "simulating", size: next });
       const values = await this.pool.simulate(before, next - before, (done) =>
         tell({ simulated: before + done }),
       );
-      await this.efect.push(sample, values, options.sig_figs);
-      tell({ phase: "testing", simulated: sample.size });
-      const step = await this.efect.modelerTest(workflow.modeler, sample);
+      await analysis.push(values, options.sig_figs);
+      tell({ phase: "testing", simulated: analysis.size, evaluations: 0 });
+      const step = await analysis.test(workflow.modeler, sampling, (evaluations) =>
+        tell({ evaluations }),
+      );
       tell({ tests: step.tests, powerLaw: step.power_law });
       next = step.next_size;
       accepted = step.accepted;
+      last = step.test;
     }
     this.release();
     tell({ phase: "finishing" });
-    const report = accepted ? await this.efect.modelerReport(workflow.modeler, sample) : null;
-    const plots = await view(this.efect, sample);
+    const report =
+      accepted && last !== undefined
+        ? await analysis.report(last, {
+            ...(options.sampling?.ecf === undefined ? {} : { ecf: options.sampling.ecf }),
+            sigFigs: options.sig_figs ?? 6,
+          })
+        : null;
+    const plots = await this.view();
     return {
       ...plots,
       setup,
@@ -189,7 +231,7 @@ export class ModelerRun extends Run {
     variable: number,
     options: { count?: number; periods?: number; size?: number },
   ): Promise<Ecf> {
-    return this.efect.ecf(this.need(), time, variable, options);
+    return this.need().ecf(time, variable, options);
   }
 }
 
@@ -199,11 +241,6 @@ function indexOf<T>(values: T[], value: T): number {
 }
 
 export class CuratorRun extends Run {
-  /** Checks a report; fails with the reason of the module for one which is not valid. */
-  validate(report: unknown): Promise<ReportSummary> {
-    return this.efect.validateReport(report);
-  }
-
   async run(
     report: EfectReport,
     source: CuratorSource,
@@ -212,14 +249,30 @@ export class CuratorRun extends Run {
     const started = performance.now();
     // twice the reported sample size: the size of the sample the report was accepted with
     const size = 2 * report.sampleSize;
-    const state: Progress = { phase: "loading", size, simulated: 0, tests: [], powerLaw: null };
+    const times = report.simulationTimes.length;
+    const state: Progress = {
+      phase: "loading",
+      size,
+      simulated: 0,
+      evaluations: 0,
+      tests: [],
+      powerLaw: null,
+    };
     const tell = (change: Partial<Progress>) => progress({ ...Object.assign(state, change) });
     tell({});
 
-    let sample: SampleHandle;
+    let analysis: Analysis;
     if (source.kind === "csv") {
-      sample = await this.efect.sampleFromCsv(source.csv);
-      tell({ simulated: sample.size });
+      // A sample of the times of the report is cut into parts. Any other one goes to one
+      // worker whole, where the module says what is wrong with it.
+      analysis = this.analyse(times);
+      let parts = splitCsv(source.csv, times, analysis.ranges);
+      if (parts === null) {
+        analysis.terminate();
+        analysis = this.analyse(1);
+        parts = [source.csv];
+      }
+      await analysis.fromCsv(parts);
     } else {
       const setup: Setup = {
         method: source.method,
@@ -227,17 +280,20 @@ export class CuratorRun extends Run {
         times: report.simulationTimes,
         seed: source.seed,
       };
+      analysis = this.analyse(times);
       this.pool = new SimPool(this.workers.sim, this.workers.cores);
-      sample = await this.efect.createSample(setup.variables, setup.times);
-      await this.pool.load(source.model, buildRequest(setup));
+      await Promise.all([
+        analysis.create(setup.variables, setup.times),
+        this.pool.load(source.model, buildRequest(setup), analysis.ranges),
+      ]);
       tell({ phase: "simulating" });
       const values = await this.pool.simulate(0, size, (done) => tell({ simulated: done }));
       this.release();
-      await this.efect.push(sample, values, report.numberOfSigFigs);
+      // the module rounds the sample to the significant figures of the report
+      await analysis.push(values);
     }
-    this.sample = sample;
-    tell({ phase: "testing", simulated: sample.size });
-    const comparison = await this.efect.compare(report, sample);
+    tell({ phase: "testing", simulated: analysis.size });
+    const comparison = await analysis.compare(report, (evaluations) => tell({ evaluations }));
     tell({ phase: "finishing" });
     const worst = {
       time: indexOf(report.simulationTimes, comparison.time),
@@ -248,7 +304,7 @@ export class CuratorRun extends Run {
       comparison,
       worst,
       own,
-      size: sample.size,
+      size: analysis.size,
       seconds: (performance.now() - started) / 1000,
     };
   }
@@ -256,7 +312,7 @@ export class CuratorRun extends Run {
   /** The ECF of the own sample at a cell, evaluated as the report evaluates its own. */
   ecf(report: EfectReport, time: number, variable: number): Promise<Ecf> {
     const reported = reportedEcf(report, time, variable);
-    return this.efect.ecf(this.need(), time, variable, {
+    return this.need().ecf(time, variable, {
       count: report.ecfNumberOfEvaluations,
       finalValue: reported.final_value,
     });

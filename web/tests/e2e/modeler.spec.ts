@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 import { type Page, expect, test } from "@playwright/test";
 
@@ -55,6 +56,16 @@ test("an example runs to a reproducible verdict and its report downloads", async
   expect(report.errorMetricMean).toBeLessThan(0.075);
   const size = (await page.locator("[data-fact='size']").innerText()).replace(/\D/gu, "");
   expect(report.sampleSize).toBe(Number(size));
+  // the replicates and the halves of the tests are the ones of the command line, which wrote
+  // the tests of the example: the accepted size is the same
+  const reference = JSON.parse(
+    await readFile(
+      join(import.meta.dirname, "../../../examples/immigration_death/tests.json"),
+      "utf8",
+    ),
+  ) as { size: number; accepted: boolean }[];
+  expect(reference.at(-1)?.accepted).toBe(true);
+  expect(2 * report.sampleSize).toBe(reference.at(-1)?.size);
 
   const tests = page.waitForEvent("download");
   await page.locator("[data-download='tests']").click();

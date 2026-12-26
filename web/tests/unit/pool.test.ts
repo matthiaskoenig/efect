@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SimRequest } from "../../src/engine/messages";
+import type { TimeRange } from "../../src/engine/parts";
 import { SimPool } from "../../src/engine/pool";
 import { buildRequest } from "../../src/engine/request";
 import { Cancelled, EngineFailure, type WorkerLike } from "../../src/engine/rpc";
@@ -18,6 +19,7 @@ class FakeWorker implements WorkerLike {
   onerror: ((event: ErrorEvent) => void) | null = null;
   terminated = false;
   runs = 0;
+  private parts: TimeRange[] = [];
 
   constructor(
     private readonly delay: number,
@@ -32,13 +34,21 @@ class FakeWorker implements WorkerLike {
       let answer: object = { id: message.id };
       if (message.kind === "load" && this.refuse !== null) {
         answer = { id: message.id, error: this.refuse };
+      } else if (message.kind === "load") {
+        this.parts = message.parts;
       } else if (message.kind === "run") {
         this.runs++;
-        const values = new Float64Array(message.count * 2);
-        for (let i = 0; i < message.count; i++) {
-          values[2 * i] = message.first + i;
-          values[2 * i + 1] = message.first + i + 0.5;
-        }
+        // the times 0 and 1 of the one variable, cut into the parts of the load
+        const values = this.parts.map((part) => {
+          const width = part.to - part.from;
+          const out = new Float64Array(message.count * width);
+          for (let i = 0; i < message.count; i++) {
+            for (let time = part.from; time < part.to; time++) {
+              out[i * width + time - part.from] = message.first + i + time / 2;
+            }
+          }
+          return out;
+        });
         answer = { id: message.id, values };
       }
       this.onmessage?.({ data: answer } as MessageEvent);
@@ -69,13 +79,26 @@ describe("SimPool", () => {
     for (const size of [1, 3, 5]) {
       const made = pool(size);
       await made.pool.load(model, request);
-      results.push(Array.from(await made.pool.simulate(10, 1000)));
+      results.push(Array.from((await made.pool.simulate(10, 1000))[0]!));
       expect(made.workers).toHaveLength(size);
     }
     expect(results[0]!.slice(0, 4)).toEqual([10, 10.5, 11, 11.5]);
     expect(results[0]).toHaveLength(2000);
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
+  });
+
+  it("answers in the parts of the times", async () => {
+    const made = pool(3);
+    await made.pool.load(model, request, [
+      { from: 0, to: 1 },
+      { from: 1, to: 2 },
+    ]);
+    const [first, second] = await made.pool.simulate(4, 600);
+    expect(first).toHaveLength(600);
+    expect(Array.from(first!.slice(0, 3))).toEqual([4, 5, 6]);
+    expect(Array.from(second!.slice(0, 3))).toEqual([4.5, 5.5, 6.5]);
+    expect(second![599]).toBe(603.5);
   });
 
   it("shares the pieces between its workers and reports the progress", async () => {

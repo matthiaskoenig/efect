@@ -78,6 +78,12 @@ export class EfectError extends Error {
  * @typedef {{error: number, time: number, variable: string, variable_errors: number[], p_value: number, alpha: number, reproduced: boolean, reproducibility: ErrorSample}} Comparison
  */
 
+/**
+ * The distance of a random half of the sample of a curator to a report, or of their parts.
+ *
+ * @typedef {{error: number, time: number, variable: string, variable_errors: number[]}} Distance
+ */
+
 /** A sample in the module: the results of the replicates of a stochastic simulation. */
 export class Sample {
   /** @hideconstructor */
@@ -146,6 +152,41 @@ export class Sample {
     return this.efect.request(request);
   }
 
+  /**
+   * The evaluations of the EFECT error of one increment of the test for reproducibility.
+   *
+   * The halves of an evaluation depend on the size of the sample, the seed and the increment
+   * only. The evaluations of a sample which is held in parts (samples of the same replicates
+   * with a part of the times each) are therefore the largest ones of its parts, evaluation
+   * by evaluation, and the parts are evaluated at the same time in several instances.
+   *
+   * @param {number} increment the index of the increment, `next` of a sampler
+   * @param {SamplingOptions} [sampling]
+   * @returns {number[]}
+   */
+  testIncrement(increment, sampling = {}) {
+    return this.efect.request({ op: "test_increment", sample: this.handle, sampling, increment }).errors;
+  }
+
+  /**
+   * The EFECT report of the first half of the sample, or of a part of one, with the mean and
+   * the standard deviation of the EFECT error of its test. The reports of the parts of a
+   * sample are merged with `efect.mergeReports`.
+   *
+   * @param {{errorMean: number, errorStdev: number, sigFigs: number, options?: EcfOptions}} test
+   * @returns {object}
+   */
+  report({ errorMean, errorStdev, sigFigs, options = {} }) {
+    return this.efect.request({
+      op: "report_of_sample",
+      sample: this.handle,
+      options,
+      error_mean: errorMean,
+      error_stdev: errorStdev,
+      sig_figs: sigFigs,
+    }).report;
+  }
+
   /** The sample as comma separated values. @returns {string} */
   csv() {
     return this.efect.request({ op: "sample_csv", sample: this.handle }).csv;
@@ -154,6 +195,52 @@ export class Sample {
   /** Gives the memory of the sample back. The sample is not used afterwards. */
   free() {
     this.efect.request({ op: "sample_drop", sample: this.handle });
+  }
+}
+
+/**
+ * The sampling of the test for reproducibility of a sample which is evaluated in parts.
+ *
+ *   const sampler = efect.createSampler(size, sampling);
+ *   while (sampler.next !== null) {
+ *     const errors = parts.map((part) => part.testIncrement(sampler.next, sampling));
+ *     sampler.push(largest(errors));          // evaluation by evaluation
+ *   }
+ *   const test = sampler.finish();            // or modeler.record(sampler)
+ */
+export class Sampler {
+  /** @hideconstructor */
+  constructor(efect, state) {
+    this.efect = efect;
+    this.handle = state.sampler;
+    this.update(state);
+  }
+
+  update(state) {
+    /** The increment to evaluate next, `null` once the sampling ended. @type {number|null} */
+    this.next = state.next;
+    /** The evaluations so far. @type {number} */
+    this.evaluations = state.evaluations;
+    /** The change of the mean by the last increment, `null` before two increments. @type {number|null} */
+    this.change = state.change;
+  }
+
+  /**
+   * Takes the evaluations of the next increment.
+   *
+   * @param {Float64Array|number[]} errors
+   */
+  push(errors) {
+    this.update(this.efect.request({ op: "sampler_push", sampler: this.handle }, errors));
+  }
+
+  /**
+   * Ends the sampling and gives its evaluations. The sampler is not used afterwards.
+   *
+   * @returns {ErrorSample}
+   */
+  finish() {
+    return this.efect.request({ op: "sampler_finish", sampler: this.handle });
   }
 }
 
@@ -194,6 +281,19 @@ export class Modeler {
    */
   test(sample) {
     const step = this.efect.request({ op: "modeler_test", modeler: this.handle, sample: sample.handle });
+    this.update(step);
+    return step;
+  }
+
+  /**
+   * Takes a sampling of the next size, evaluated in parts, as its test. The sampler is not
+   * used afterwards.
+   *
+   * @param {Sampler} sampler
+   * @returns {ModelerStep}
+   */
+  record(sampler) {
+    const step = this.efect.request({ op: "modeler_record", modeler: this.handle, sampler: sampler.handle });
     this.update(step);
     return step;
   }
@@ -323,6 +423,91 @@ export class Efect {
    */
   compare(report, sample, options = {}) {
     return this.request({ op: "compare", report, sample: sample.handle, options });
+  }
+
+  /**
+   * A new sampling of the test for reproducibility of a sample of `size` replicates.
+   *
+   * @param {number} size
+   * @param {SamplingOptions} [sampling]
+   * @returns {Sampler}
+   */
+  createSampler(size, sampling = {}) {
+    return new Sampler(this, this.request({ op: "sampler_create", size, sampling }));
+  }
+
+  /**
+   * The part of a report at the times of the indices from `from` to before `to`.
+   *
+   * @param {object} report
+   * @param {number} from
+   * @param {number} to
+   * @returns {object}
+   */
+  reportPart(report, from, to) {
+    return this.request({ op: "report_part", report, from, to }).report;
+  }
+
+  /**
+   * The report of its parts, in the order of their times.
+   *
+   * @param {object[]} reports
+   * @returns {object}
+   */
+  mergeReports(reports) {
+    return this.request({ op: "report_merge", reports }).report;
+  }
+
+  /**
+   * The sampling of the test for reproducibility of a curator: the ECF evaluations are the
+   * ones of the report.
+   *
+   * @param {object} report
+   * @param {{sampling?: SamplingOptions, alpha?: number}} [options]
+   * @returns {SamplingOptions}
+   */
+  curatorSampling(report, options = {}) {
+    return this.request({ op: "curator_sampling", report, options });
+  }
+
+  /**
+   * The sample of a curator as the test takes it, a new sample: the variables and the times
+   * of `report` (or of a part of one), the first replicates up to twice the reported sample
+   * size, rounded to the significant figures of the report.
+   *
+   * @param {object} report
+   * @param {Sample} sample
+   * @returns {Sample}
+   */
+  curatorPrepare(report, sample) {
+    const { sample: handle, size } = this.request({ op: "curator_prepare", report, sample: sample.handle });
+    return new Sample(this, handle, [...report.variableNames], [...report.simulationTimes], size);
+  }
+
+  /**
+   * The distance of a random half of a prepared sample to a report, or of their parts.
+   *
+   * @param {object} report
+   * @param {Sample} sample a sample of `curatorPrepare`
+   * @param {number} [seed] the seed of the sampling of the curator
+   * @returns {Distance}
+   */
+  curatorDistance(report, sample, seed = 0) {
+    return this.request({ op: "curator_distance", report, sample: sample.handle, seed });
+  }
+
+  /**
+   * The result of a curator from the distances of the parts, in any order, and the sampling
+   * of the test for reproducibility of the prepared sample, which ends. It is the result of
+   * `compare` of the whole sample.
+   *
+   * @param {Distance[]} distances
+   * @param {Sampler} sampler
+   * @param {number} [alpha]
+   * @returns {Comparison}
+   */
+  curatorDecide(distances, sampler, alpha = 0.05) {
+    return this.request({ op: "curator_decide", distances, sampler: sampler.handle, alpha });
   }
 
   /**

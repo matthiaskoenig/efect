@@ -36,7 +36,7 @@ export function chunks(first: number, count: number, size: number): Chunk[] {
 }
 
 /** More than this and workers compete for cores rather than adding anything. */
-export const MOST_WORKERS = 16;
+export const MOST_WORKERS = 32;
 
 /**
  * How many workers simulate: one below the number of logical cores, so the page and the
@@ -47,4 +47,15 @@ export function workerCount(cores: unknown): number {
     return 1;
   }
   return Math.min(MOST_WORKERS, Math.max(1, Math.floor(cores) - 1));
+}
+
+/**
+ * How many workers analyse at most: every logical core. The simulations and the tests of a
+ * run take turns, so the two kinds of worker do not compete.
+ */
+export function analysisCount(cores: unknown): number {
+  if (typeof cores !== "number" || !Number.isFinite(cores)) {
+    return 1;
+  }
+  return Math.min(MOST_WORKERS, Math.max(1, Math.floor(cores)));
 }

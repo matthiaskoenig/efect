@@ -2,12 +2,12 @@
 // Empirical characteristic functions over the transform variable: the real and the imaginary
 // part of each. The ink says which part, the dash says whose ECF it is.
 
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import type { Ecf } from "../../engine/efect";
 import { significant } from "../../model/format";
 import ChartLegend, { type LegendEntry } from "./ChartLegend.vue";
-import { linePath } from "./scale";
+import { linePath, signalFraction } from "./scale";
 import XYChart from "./XYChart.vue";
 
 const props = defineProps<{
@@ -32,10 +32,26 @@ const curves = computed(() =>
   }),
 );
 
+const end = computed(() => Math.max(...props.series.map(({ ecf }) => ecf.final_value)));
+
+/**
+ * The part of the domain in which the functions are not flat at zero. An ECF is evaluated
+ * over several periods of its distribution, and the one of a wide distribution has decayed
+ * within a small part of them: the plot opens on that part.
+ */
+const signal = computed(() =>
+  Math.max(...props.series.map(({ ecf }) => signalFraction(ecf.values))),
+);
+const zoomable = computed(() => signal.value < 0.7);
+const full = ref(false);
+
 const xDomain = computed<[number, number]>(() => [
   0,
-  Math.max(...props.series.map(({ ecf }) => ecf.final_value)),
+  zoomable.value && !full.value ? end.value * signal.value : end.value,
 ]);
+
+/** The crosshair snaps to the evaluations of the domain shown. */
+const snap = computed(() => (curves.value[0]?.t ?? []).filter((t) => t <= xDomain.value[1]));
 
 const legend = computed<LegendEntry[]>(() => {
   const parts: LegendEntry[] = [
@@ -58,7 +74,18 @@ const legend = computed<LegendEntry[]>(() => {
 
 <template>
   <div data-chart="ecf">
-    <ChartLegend :entries="legend" class="mb-2" />
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <ChartLegend :entries="legend" />
+      <button
+        v-if="zoomable"
+        type="button"
+        data-ecf-range
+        class="text-xs text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:text-brand-300"
+        @click="full = !full"
+      >
+        {{ full ? "Zoom to the decay" : "Show the whole domain" }}
+      </button>
+    </div>
     <XYChart
       v-if="curves.length > 0"
       :x-domain="xDomain"
@@ -66,7 +93,7 @@ const legend = computed<LegendEntry[]>(() => {
       x-label="Transform variable"
       y-label="ECF"
       label="Real and imaginary part of the empirical characteristic function"
-      :snap="curves[0]!.t"
+      :snap="snap"
     >
       <template #default="{ x, y, clip }">
         <g :clip-path="clip" fill="none" stroke-width="2" stroke-linejoin="round">

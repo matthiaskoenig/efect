@@ -4,7 +4,7 @@
 import type { CompiledModel } from "../engine/messages";
 import { ModelCompiler } from "../engine/session";
 import { browserWorkers, type Workers } from "../engine/workers";
-import { workerCount } from "../engine/plan";
+import { analysisCount, workerCount } from "../engine/plan";
 import { type ModelInfo, describeModel } from "./model";
 
 export interface Model {
@@ -23,9 +23,10 @@ const MOST_BYTES = 50e6;
 let shared: Workers | undefined;
 let compiler: ModelCompiler | undefined;
 
-/** The workers of the page: a pool of one below the logical cores. */
+/** The workers of the page. */
 export function workers(): Workers {
-  shared ??= browserWorkers(workerCount(navigator.hardwareConcurrency));
+  const cores = navigator.hardwareConcurrency;
+  shared ??= browserWorkers(workerCount(cores), analysisCount(cores));
   return shared;
 }
 

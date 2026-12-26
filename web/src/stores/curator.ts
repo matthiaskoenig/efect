@@ -10,6 +10,7 @@ import {
   type CuratorSource,
   type Progress,
   reportedEcf,
+  validateReport,
 } from "../engine/session";
 import { download, downloadName, jsonText } from "../model/download";
 import { type Example, loadExampleModel, loadExampleReport } from "../model/examples";
@@ -80,14 +81,11 @@ export const useCuratorStore = defineStore("curator", () => {
     reset();
     loaded.value = null;
     reportError.value = null;
-    const checker = new CuratorRun(workers());
     try {
-      const summary = await checker.validate(value);
+      const summary = await validateReport(workers(), value);
       loaded.value = { name, report: value as EfectReport, summary };
     } catch (cause) {
       reportError.value = `${name} is no EFECT report: ${cause instanceof Error ? cause.message : String(cause)}`;
-    } finally {
-      checker.cancel();
     }
   }
 

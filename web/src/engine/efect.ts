@@ -95,6 +95,25 @@ export interface Comparison {
   reproducibility: { size: number; mean: number; stdev: number; converged: boolean };
 }
 
+/** The state of a sampling of the test for reproducibility. */
+export interface SamplerState {
+  /** The increment to evaluate next, `null` once the sampling ended. */
+  next: number | null;
+  evaluations: number;
+  change: number | null;
+}
+
+/** The sampling of the EFECT error of a test; what is absent is the default of the module. */
+export type Sampling = Record<string, unknown>;
+
+/** The distance of a random half of the sample of a curator to a report, or of their parts. */
+export interface Distance {
+  error: number;
+  time: number;
+  variable: string;
+  variable_errors: number[];
+}
+
 export interface About {
   version: string;
   efect_level: number;
@@ -213,6 +232,91 @@ export class EfectClient {
 
   dropModeler(modeler: number): Promise<unknown> {
     return this.request({ op: "modeler_drop", modeler });
+  }
+
+  // A sample in parts: every part is a sample of the same replicates with a part of the
+  // times, in a worker of its own (`analysis.ts`).
+
+  /** The evaluations of one increment of the test for reproducibility of a sample or a part. */
+  async testIncrement(
+    sample: SampleHandle,
+    sampling: Sampling,
+    increment: number,
+  ): Promise<number[]> {
+    const answer = await this.request<{ errors: number[] }>({
+      op: "test_increment",
+      sample: sample.sample,
+      sampling,
+      increment,
+    });
+    return answer.errors;
+  }
+
+  createSampler(size: number, sampling: Sampling): Promise<SamplerState & { sampler: number }> {
+    return this.request({ op: "sampler_create", size, sampling });
+  }
+
+  /** Takes the evaluations of the next increment, whose buffer moves to the worker. */
+  pushSampler(sampler: number, errors: Float64Array): Promise<SamplerState> {
+    return this.request({ op: "sampler_push", sampler }, errors);
+  }
+
+  /** Takes a sampling as the test of the next size of a workflow. */
+  modelerRecord(modeler: number, sampler: number): Promise<ModelerState & { test: SizeTest }> {
+    return this.request({ op: "modeler_record", modeler, sampler });
+  }
+
+  /** The report of the first half of a sample or of a part of one. */
+  async reportOfSample(
+    sample: SampleHandle,
+    test: { mean: number; stdev: number },
+    options: { ecf?: { count?: number; periods?: number }; sigFigs: number },
+  ): Promise<EfectReport> {
+    const answer = await this.request<{ report: EfectReport }>({
+      op: "report_of_sample",
+      sample: sample.sample,
+      options: options.ecf ?? {},
+      error_mean: test.mean,
+      error_stdev: test.stdev,
+      sig_figs: options.sigFigs,
+    });
+    return answer.report;
+  }
+
+  async reportPart(report: EfectReport, from: number, to: number): Promise<EfectReport> {
+    return (await this.request<{ report: EfectReport }>({ op: "report_part", report, from, to }))
+      .report;
+  }
+
+  async mergeReports(reports: EfectReport[]): Promise<EfectReport> {
+    return (await this.request<{ report: EfectReport }>({ op: "report_merge", reports })).report;
+  }
+
+  curatorSampling(report: EfectReport): Promise<Sampling> {
+    return this.request({ op: "curator_sampling", report, options: {} });
+  }
+
+  /** The sample of a curator as the test takes it: a new sample of the times of the report. */
+  async curatorPrepare(report: EfectReport, sample: SampleHandle): Promise<SampleHandle> {
+    const answer = await this.request<{ sample: number; size: number }>({
+      op: "curator_prepare",
+      report,
+      sample: sample.sample,
+    });
+    return {
+      sample: answer.sample,
+      variables: report.variableNames,
+      times: report.simulationTimes,
+      size: answer.size,
+    };
+  }
+
+  curatorDistance(report: EfectReport, sample: SampleHandle): Promise<Distance> {
+    return this.request({ op: "curator_distance", report, sample: sample.sample });
+  }
+
+  curatorDecide(distances: Distance[], sampler: number): Promise<Comparison> {
+    return this.request({ op: "curator_decide", distances, sampler });
   }
 
   validateReport(report: unknown): Promise<ReportSummary> {

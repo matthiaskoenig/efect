@@ -1,6 +1,7 @@
 // The messages of the three kinds of worker. Every request carries an id, which its answer
 // repeats.
 
+import type { TimeRange } from "./parts";
 import type { Chunk } from "./plan";
 
 /** A failure of a worker: the message of its engine. */
@@ -22,9 +23,17 @@ export interface CompileRequest {
 export type CompileAnswer = ({ id: number } & CompiledModel) | Failure;
 
 export type SimRequest =
-  | { kind: "load"; id: number; model: CompiledModel; request: Record<string, unknown> }
+  | {
+      kind: "load";
+      id: number;
+      model: CompiledModel;
+      request: Record<string, unknown>;
+      /** The parts of the times the values of a piece are answered in. */
+      parts: TimeRange[];
+    }
   | ({ kind: "run"; id: number } & Chunk);
-export type SimAnswer = { id: number; values?: Float64Array } | Failure;
+/** The values of a piece: for every part of the times, by replicate, time and variable. */
+export type SimAnswer = { id: number; values?: Float64Array[] } | Failure;
 
 export interface EfectRequest {
   id: number;

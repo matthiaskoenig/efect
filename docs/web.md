@@ -58,7 +58,9 @@ web/src
     sim.worker.ts     engine of sbmlsim-core with one prepared request
     efect.worker.ts   efect.wasm: samples, tests, reports
     pool.ts           SimPool: the simulation workers
+    parts.ts          the parts of the times, the merge of the answers of the parts
     efect.ts          EfectClient: the operations of crates/wasm, typed
+    analysis.ts       Analysis: the analysis workers, one per part of the times
     session.ts        ModelerRun and CuratorRun: the two workflows
   model/     examples, the description of a model, downloads, number formats
   stores/    Pinia: modeler, curator, settings (theme)
@@ -74,29 +76,44 @@ never loads or runs WebAssembly.
    text of `model.json`. The page reads the states of the model (the choices of the
    variables), whether the model has reactions for Gillespie and the unit of the time from the
    description.
-2. **Run** (`ModelerRun.run`): a `SimPool` of `hardwareConcurrency - 1` workers (16 at most)
-   loads the model; each worker instantiates its own engine and prepares the same request
-   (`selections: ["time", ...variables]`, `output: {times}`, `settings.method`, `seed`). The
-   first worker loads alone, so a model the engine refuses (events under Gillespie) fails once,
-   with the message of the engine.
+2. **Run** (`ModelerRun.run`): the times are cut into K contiguous parts (`timeParts`), K the
+   logical cores but never more than the times. An `Analysis` starts K workers, each with its
+   own efect module and an empty sample of the times of its part. A `SimPool` of
+   `hardwareConcurrency - 1` workers loads the model; each worker instantiates its own engine
+   and prepares the same request (`selections: ["time", ...variables]`, `output: {times}`,
+   `settings.method`, `seed`). The first worker loads alone, so a model the engine refuses
+   (events under Gillespie) fails once, with the message of the engine. Simulations and tests
+   take turns, so the two kinds of worker share the cores.
 3. **Simulate**: the replicate `i` is the point `i` of the prepared request
    (`instance.simulatePrepared(plan, [], i)`), so its values depend on the seed and `i` only,
    never on the worker or the size of a piece. The replicates of a size are cut into pieces of
    a fixed size (`plan.ts`); every worker takes the next piece when it is free and answers with
-   a `Float64Array` (replicate, time, variable), whose buffer is transferred. The pool writes
-   the pieces into one array in the order of the replicates.
-4. **Test**: the array is transferred to the efect worker (`sample_push`, rounded to the
-   significant figures) and tested (`modeler_test`). The answer is the test of the size, the
-   power law and the next size; the loop simulates the missing replicates until a size is
-   accepted or the largest size was tested.
-5. **Results**: the report (`modeler_report`), the quantiles and the first replicates for the
-   plots come from the efect worker. The sample stays in the worker for the CSV download and
-   the ECF of a cell.
+   one `Float64Array` per part of the times (replicate, time, variable), whose buffers are
+   transferred. The pool writes the pieces into one array per part, in the order of the
+   replicates, and each array is transferred to the analysis worker of its part
+   (`sample_push`, rounded to the significant figures). The page never holds the sample.
+4. **Test** (`Analysis.test`): the module of the first analysis worker holds the sampling
+   (`sampler_create`) and the workflow of the modeler. For every increment of the sampling
+   all K workers evaluate their part at once (`test_increment`); the halves of an evaluation
+   depend on the size, the seed and the increment only, so the error of the sample is the
+   largest error of the parts, evaluation by evaluation (`mergeErrors`), which the sampling
+   takes (`sampler_push`). When it ends, the workflow records it (`modeler_record`) and
+   answers with the test of the size, the power law and the next size; the loop simulates the
+   missing replicates until a size is accepted or the largest size was tested. The numbers
+   are the ones of the test of the whole sample (`modeler_test`), whatever K is.
+5. **Results**: every worker reports its part (`report_of_sample`) and the parts are merged
+   (`report_merge`). The quantiles and the first replicates for the plots are asked of every
+   part and concatenated; the ECF of a cell comes from the worker which holds its time; the
+   CSV download is built from the CSV of the parts on demand.
 
-The curator (`CuratorRun.run`) validates the report in the module, simulates twice the reported
-sample size with the variables and the times of the report (or reads a CSV of another
-simulator), and asks the module for the comparison (`compare`) and the ECF of the own sample at
-the cell of the largest distance, on the domain of the report.
+The curator (`CuratorRun.run`) validates the report in the module and simulates twice the
+reported sample size with the variables and the times of the report into the same parts. Each
+worker gets its part of the report (`report_part`), prepares its part of the sample
+(`curator_prepare`) and measures its distance to the report (`curator_distance`); the test for
+reproducibility of the prepared sample is sampled over the parts as above, and
+`curator_decide` gives the result of `compare` of the whole. A CSV of another simulator is cut
+by its times in the page (`splitCsv`); one whose times are not the ones of the report goes to
+one worker whole, where the module says what is wrong with it.
 
 A run owns its workers. Cancelling terminates them, which is the one way to stop a simulation
 or a test under way; the next run starts new ones. The compile worker is kept, so the compiler
@@ -104,8 +121,19 @@ loads once.
 
 ## Performance
 
-The simulations scale with the cores. The test of a size runs in one worker and is the larger
-part of a run: most of the 12 s of the immigration-death example (51 times, 10 982
-replicates) are the tests of the five sizes. Running the evaluations of the EFECT error of a
-test in several workers needs operations of `crates/wasm` which the module does not have yet
-(the evaluations of a range of splits, and a workflow which takes them).
+Timings of the built page in Chromium on a machine of 20 logical cores, modeler runs of the
+examples with their setup (51 times), against the command line on all cores:
+
+| Example | Page, analysis in one worker | Page, analysis in parts | Command line |
+| --- | --- | --- | --- |
+| immigration_death (1 variable) | 12 s | 1.4 s | 0.5 s |
+| bistable (2 variables) | 34 s | 5.9 s | 2.6 s |
+| seir (5 variables) | 46 s | 8.9 s | 6.2 s |
+
+The curator of immigration_death takes 1.4 s (15 s before). About 0.25 s of a run load the
+engine and the model. The tests are the larger part for models which simulate fast (4.9 s of
+bistable); their sines and cosines are about twice as slow in WebAssembly as natively. For
+seir the stochastic simulation is the larger part (5.5 s).
+
+The ECF plot opens on the part of the domain in which the function has not decayed
+(`signalFraction`), with a switch to the whole domain.

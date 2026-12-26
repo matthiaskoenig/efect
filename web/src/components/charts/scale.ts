@@ -153,3 +153,22 @@ export function nearest(values: ArrayLike<number>, value: number): number {
   }
   return best;
 }
+
+/**
+ * The fraction of the evaluations of an ECF (real and imaginary parts, interleaved) up to
+ * the last one whose magnitude is `floor` at least, with a quarter more: the part of its
+ * domain in which a reader sees the function. An ECF which does not decay gives 1.
+ */
+export function signalFraction(values: ArrayLike<number>, floor = 0.05): number {
+  const n = Math.floor(values.length / 2);
+  let last = 0;
+  for (let k = 0; k < n; k++) {
+    if (Math.hypot(values[2 * k]!, values[2 * k + 1]!) >= floor) {
+      last = k;
+    }
+  }
+  if (n < 2) {
+    return 1;
+  }
+  return Math.min(1, Math.max(0.05, (1.25 * last + 1) / (n - 1)));
+}

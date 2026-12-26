@@ -8,6 +8,7 @@ import {
   logScale,
   logTicks,
   nearest,
+  signalFraction,
   padded,
   tickText,
 } from "../../src/components/charts/scale";
@@ -67,5 +68,26 @@ describe("paths", () => {
   it("find the nearest value", () => {
     expect(nearest([100, 200, 400], 290)).toBe(1);
     expect(nearest([100, 200, 400], 1e9)).toBe(2);
+  });
+});
+
+describe("signalFraction", () => {
+  /** An ECF of `n` evaluations whose magnitude is 1 up to `last` and 0 after it. */
+  const ecf = (n: number, last: number) =>
+    Array.from({ length: 2 * n }, (_, i) => (i % 2 === 0 && i / 2 <= last ? 1 : 0));
+
+  it("is the part of the domain in which the function is not flat, with a margin", () => {
+    expect(signalFraction(ecf(101, 8))).toBeCloseTo(0.11);
+    expect(signalFraction(ecf(101, 40))).toBeCloseTo(0.51);
+  });
+
+  it("is the whole domain of a function which does not decay", () => {
+    expect(signalFraction(ecf(101, 100))).toBe(1);
+    expect(signalFraction(ecf(101, 90))).toBe(1);
+    expect(signalFraction([1, 0])).toBe(1);
+  });
+
+  it("shows a part of a function which is flat from the start", () => {
+    expect(signalFraction(ecf(101, 0))).toBe(0.05);
   });
 });

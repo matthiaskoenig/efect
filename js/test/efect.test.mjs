@@ -87,3 +87,66 @@ test("a sample larger than the first memory crosses the boundary", () => {
   assert.equal(sample.summary().mean.length, 100);
   sample.free();
 });
+
+test("a sample in parts of its times gives the test, the report and the comparison of the whole", async () => {
+  // every part lives in an instance of its own, as in the workers of a page
+  const times = [0, 1, 2, 3, 4];
+  const ranges = [[0, 2], [2, 3], [3, 5]];
+  const n = 2000;
+  const draw = normal(7);
+  const all = new Float64Array(n * times.length * 2);
+  for (let i = 0; i < all.length; i++) all[i] = 3 + draw() * (1 + (i % 10));
+  /** The values of the times of a range: by replicate, time and variable. */
+  const slice = ([from, to]) => {
+    const values = new Float64Array(n * (to - from) * 2);
+    for (let r = 0; r < n; r++) {
+      values.set(all.subarray((r * times.length + from) * 2, (r * times.length + to) * 2), r * (to - from) * 2);
+    }
+    return values;
+  };
+  const whole = efect.createSample(["x", "y"], times);
+  whole.push(all, { sigFigs: 6 });
+  const parts = [];
+  for (const range of ranges) {
+    const instance = await load(readFileSync(new URL("../efect.wasm", import.meta.url)));
+    const part = instance.createSample(["x", "y"], times.slice(...range));
+    part.push(slice(range), { sigFigs: 6 });
+    parts.push({ instance, part, range });
+  }
+  /** The sampling of the samples, one of each part, increment by increment. */
+  const sampled = (samples, sampling = {}) => {
+    const sampler = efect.createSampler(n, sampling);
+    while (sampler.next !== null) {
+      const errors = samples.map((sample) => sample.testIncrement(sampler.next, sampling));
+      sampler.push(errors[0].map((_, i) => Math.max(...errors.map((list) => list[i]))));
+    }
+    return sampler;
+  };
+
+  // the test for reproducibility
+  assert.deepEqual(sampled(parts.map(({ part }) => part)).finish(), efect.test(whole));
+
+  // the workflow of a modeler and its report
+  const options = { initial_size: n, max_size: n };
+  const expected = efect.createModeler(options);
+  const step = expected.test(whole);
+  const modeler = efect.createModeler(options);
+  assert.deepEqual(modeler.record(sampled(parts.map(({ part }) => part))), step);
+  const test = { errorMean: step.test.mean, errorStdev: step.test.stdev, sigFigs: 6 };
+  const report = efect.mergeReports(parts.map(({ part }) => part.report(test)));
+  assert.deepEqual(report, expected.report(whole));
+
+  // the test of a curator
+  const sampling = efect.curatorSampling(report);
+  const prepared = parts.map(({ instance, part, range }) => {
+    const piece = efect.reportPart(report, ...range);
+    const own = instance.curatorPrepare(piece, part);
+    return { own, distance: instance.curatorDistance(piece, own) };
+  });
+  assert.equal(prepared[0].own.size, n);
+  const comparison = efect.curatorDecide(
+    prepared.map(({ distance }) => distance),
+    sampled(prepared.map(({ own }) => own), sampling),
+  );
+  assert.deepEqual(comparison, efect.compare(report, whole));
+});
