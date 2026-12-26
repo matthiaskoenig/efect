@@ -52,7 +52,9 @@ pub fn final_value(stdev: f64, periods: f64) -> f64 {
 ///
 /// The evaluations of one value are the powers of `exp(i x step)`, so a value costs one sine
 /// and cosine and a complex product per evaluation. The rounding of the products grows with
-/// the count to a few units of `count * 1e-16`.
+/// the count to a few units of `count * 1e-16`. A phase `x step` far above 1, which a domain
+/// of a much smaller scale than the values gives, is itself only exact to its rounding, as
+/// with any evaluation in doubles.
 #[must_use]
 pub fn ecf(values: &[f64], final_value: f64, count: usize) -> Vec<f64> {
     let mut sums = vec![0.0; 2 * count];
