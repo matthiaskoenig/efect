@@ -198,13 +198,9 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 
 ## First version: limits
 
-- The method of Gillespie of sbmlsim-core is not released. The crates depend on the commit
-  `088da301` of its branch `develop` (`Cargo.toml`), which becomes sbmlsim-core
-  0.107.0. The web application depends on a snapshot of the npm package of that commit in a
-  local directory (`web/package.json`, `docs/web.md`), so it builds only where that
-  directory is and is not part of the CI. Both become the release once sbmlsim-core 0.107.0
-  exists.
-- What the method of Gillespie of sbmlsim-core simulates since that commit: the events of a
+- The crates depend on the tag `v0.107.0` of sbmlsim-core (`Cargo.toml`), which has no crates
+  on crates.io, and the web application on its npm package (`web/package.json`).
+- What the method of Gillespie of sbmlsim-core simulates since 0.107.0: the events of a
   model (triggers of the state, and triggers which compare the time with a value), draws of
   distrib in event assignments, and, on request, a negative kinetic law as a firing in
   reverse. It evaluates only the propensities a firing changes, which is faster

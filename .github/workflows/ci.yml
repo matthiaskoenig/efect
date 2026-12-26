@@ -1,8 +1,4 @@
-# The checks of the repository.
-#
-# The web application is not built here yet: it needs the npm package of sbmlsim-core with
-# the stochastic simulation of Gillespie, which comes with sbmlsim-core 0.107.0
-# (docs/plans/efect.md).
+# The checks of the repository, and the site of GitHub Pages for a push to main.
 name: CI
 
 on:
@@ -63,3 +59,58 @@ jobs:
       # the page of the examples is the one the script writes from examples/
       - run: python3 scripts/examples_doc.py --check
       - run: uvx zensical@0.1.8 build --clean --strict
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      # the page imports the analysis as the package of js/
+      - run: node js/build.mjs
+      - run: npm ci
+        working-directory: web
+      - run: npm run lint
+        working-directory: web
+      - run: npm run typecheck
+        working-directory: web
+      - run: npm run test:unit
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e
+        working-directory: web
+
+  # The web application and the documentation under docs/ in one directory
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v7
+      - run: npm ci
+        working-directory: web
+      - run: uv tool install zensical==0.1.8
+      - run: scripts/site.sh pages
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: pages
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [rust, python, js, docs, web, site]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

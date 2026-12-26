@@ -26,16 +26,9 @@ npm run test:e2e     # Playwright: builds, serves and runs the page in Chromium
 The build needs two artifacts which are no sources of `web/`:
 
 - `js/efect.wasm`, the analysis: `node js/build.mjs`.
-- The runtime of sbmlsim-core (`runtime/engine.wasm`, `mathlib.wasm`, `compiler.wasm` of its
-  npm package). The released package ships it. While the method of Gillespie is unreleased,
-  `package.json` depends on a snapshot of the package in a local directory
-  (`"sbmlsim-core": "file:/datam2/builds/sbmlsim-core-npm"`), which is the unpacked tarball of
-  `npm pack` in `js/` of a checkout of sbmlsim-core, after a build of its command line wrote
-  the runtime there (`cargo build --release -p sbmlsim-cli --features browser`, then
-  `sbmlsim-core runtime -o js/runtime`). The snapshot is the one of the commit the crates
-  depend on (`Cargo.toml`). With the release, the dependency becomes `"sbmlsim-core": "^<version>"` and nothing else changes: the
-  page imports `sbmlsim-core`, `sbmlsim-core/compile` and `sbmlsim-core/runtime/*.wasm?url`
-  only.
+- The runtime of sbmlsim-core (`runtime/engine.wasm`, `mathlib.wasm`, `compiler.wasm`), which
+  its npm package ships: `npm install`. The page imports `sbmlsim-core`,
+  `sbmlsim-core/compile` and `sbmlsim-core/runtime/*.wasm?url` only.
 
 `npm run dev` and `npm run build` first copy the examples of the repository (`examples/`) into
 `web/public/examples` (`scripts/copy-examples.mjs`; `npm run examples:check` fails when the
@@ -50,13 +43,13 @@ security policy of `index.html` allows the page's own origin and `wasm-unsafe-ev
 
 ## Deployment
 
-The application is served from the branch `gh-pages` at
+The application is served by GitHub Pages at
 <https://matthiaskoenig.github.io/efect/>, with the documentation under `docs/`
 (<https://matthiaskoenig.github.io/efect/docs/>). `scripts/site.sh` builds both into one
 directory (`pages/` by default): the content of `web/dist`, the documentation site of
-zensical under `docs/` and an empty `.nojekyll`. The content of that directory is the branch.
-It is pushed by hand until the build can run in the CI, which needs the released npm package
-of sbmlsim-core (see above). The header, the footer and the About page link the documentation
+zensical under `docs/` and an empty `.nojekyll`.
+The job `site` of `.github/workflows/ci.yml` builds the directory for every push and deploys
+it to GitHub Pages for a push to `main`. The header, the footer and the About page link the documentation
 relative to the page (`DOCS_URL`), so the links hold under any prefix.
 
 ## Structure

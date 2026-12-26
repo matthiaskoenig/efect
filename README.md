@@ -24,7 +24,7 @@ algorithm of Gillespie, with the events of a model, or deterministic simulations
 which draw from distributions (SBML distrib). The reports are the JSON of
 [libSSR](https://github.com/tjsego/libSSR), the reference implementation.
 
-> First version. It builds against an unreleased branch of sbmlsim-core, see
+> First version, not released yet. Its limits are in
 > [docs/plans/efect.md](docs/plans/efect.md).
 
 ## Command line
