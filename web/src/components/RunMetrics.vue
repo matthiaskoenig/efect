@@ -106,6 +106,8 @@ const parts = computed<Part[]>(() => {
 });
 
 const total = computed(() => totalSeconds(props.metrics));
+/** The parts the bar draws: one of less than a hundredth of the time is no mark but a speck. */
+const drawn = computed(() => parts.value.filter((part) => part.seconds >= 0.01 * total.value));
 const summary = computed(
   () =>
     `${duration(total.value)}: ` +
@@ -143,7 +145,7 @@ const summary = computed(
         :aria-label="`Time of the run, ${summary}`"
       >
         <span
-          v-for="part in parts"
+          v-for="part in drawn"
           :key="part.key"
           class="h-full"
           :style="{ flexGrow: part.seconds, flexBasis: 0, background: part.colour }"
