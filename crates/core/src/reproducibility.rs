@@ -233,7 +233,8 @@ pub fn error_of_halves(sample: &Sample, half: &[u32], options: &EcfOptions) -> R
 
 /// The halves of the increment `increment` of a test for reproducibility of a sample of `n`
 /// replicates: they depend on the seed and the index of the increment only.
-fn halves_of(n: usize, options: &SamplingOptions, increment: usize) -> Vec<Vec<u32>> {
+#[must_use]
+pub fn halves_of(n: usize, options: &SamplingOptions, increment: usize) -> Vec<Vec<u32>> {
     let seed = Stream::new(options.seed).next_u64()
         ^ (increment as u64 + 1).wrapping_mul(0xd6e8_feb8_6659_fd93);
     let mut stream = Stream::new(seed);

@@ -16,3 +16,8 @@ sbmlsim-host.workspace = true
 sbmlsim-batch.workspace = true
 thiserror.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+# the benchmark of the stages (examples/stages.rs)
+serde_json.workspace = true
+rayon.workspace = true

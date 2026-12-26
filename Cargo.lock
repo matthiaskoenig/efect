@@ -433,10 +433,12 @@ name = "efect-sim"
 version = "0.1.0"
 dependencies = [
  "efect-core",
+ "rayon",
  "sbmlsim-abi",
  "sbmlsim-batch",
  "sbmlsim-host",
  "serde",
+ "serde_json",
  "thiserror",
 ]
 
