@@ -12,6 +12,7 @@ import MethodChoice from "../components/MethodChoice.vue";
 import ModelCard from "../components/ModelCard.vue";
 import NumberField from "../components/NumberField.vue";
 import ResultSection from "../components/ResultSection.vue";
+import RunMetrics from "../components/RunMetrics.vue";
 import RunProgress from "../components/RunProgress.vue";
 import StepHeading from "../components/StepHeading.vue";
 import TestsTable from "../components/TestsTable.vue";
@@ -329,6 +330,13 @@ async function curate(): Promise<void> {
 
         <ResultSection v-if="tests.length > 0" title="Tests of the sample sizes">
           <TestsTable :tests="tests" :deviations="deviations" :threshold="threshold" />
+        </ResultSection>
+
+        <ResultSection v-if="modeler.result !== null" title="Throughput">
+          <template #note>
+            What this run computed and where its time went, measured in your browser.
+          </template>
+          <RunMetrics :metrics="modeler.result.metrics" />
         </ResultSection>
 
         <template v-if="modeler.result !== null && modeler.model !== null">

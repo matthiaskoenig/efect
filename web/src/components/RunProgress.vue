@@ -5,8 +5,9 @@
 import { LoaderCircleIcon, XIcon } from "@lucide/vue";
 import { computed, onBeforeUnmount, ref } from "vue";
 
+import { replicatesPerSecond } from "../engine/metrics";
 import type { Progress } from "../engine/session";
-import { count, seconds } from "../model/format";
+import { count, quantity, seconds } from "../model/format";
 
 const props = defineProps<{ progress: Progress | null; curator?: boolean }>();
 defineEmits<{ cancel: [] }>();
@@ -38,6 +39,10 @@ const fraction = computed(() => {
   const now = props.progress;
   return now === null || now.size === 0 ? 0 : Math.min(1, now.simulated / now.size);
 });
+/** The rate of the simulations so far, once there is one. */
+const rate = computed(() =>
+  props.progress === null ? null : replicatesPerSecond(props.progress.metrics),
+);
 const travelling = computed(() => props.progress?.phase !== "simulating");
 </script>
 
@@ -86,6 +91,12 @@ const travelling = computed(() => props.progress?.phase !== "simulating");
         <dt>Replicates simulated</dt>
         <dd data-simulated class="font-medium text-slate-700 dark:text-slate-200">
           {{ count(progress?.simulated ?? 0) }}
+        </dd>
+      </div>
+      <div v-if="rate !== null" class="flex gap-1.5">
+        <dt>Per second</dt>
+        <dd data-rate class="font-medium text-slate-700 dark:text-slate-200">
+          {{ quantity(rate) }}
         </dd>
       </div>
       <div v-if="!curator" class="flex gap-1.5">

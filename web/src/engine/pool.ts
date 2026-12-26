@@ -4,6 +4,7 @@
 import type { CompiledModel, SimAnswer } from "./messages";
 import type { TimeRange } from "./parts";
 import { type Chunk, chunkSize, chunks } from "./plan";
+import { isStochastic } from "./request";
 import { Rpc, type WorkerLike } from "./rpc";
 
 export class SimPool {
@@ -12,6 +13,11 @@ export class SimPool {
   private cells = 0;
   private variables = 0;
   private parts: TimeRange[] = [];
+  /**
+   * The firings of reactions in the replicates simulated so far, as the engines counted
+   * them; `null` for a request which is no stochastic simulation.
+   */
+  firings: number | null = null;
 
   constructor(create: () => WorkerLike, size: number) {
     this.workers = Array.from({ length: Math.max(1, size) }, () => new Rpc<SimAnswer>(create()));
@@ -35,6 +41,7 @@ export class SimPool {
     this.variables = selections.length - 1;
     this.cells = this.variables * times.length;
     this.parts = parts ?? [{ from: 0, to: times.length }];
+    this.firings = isStochastic(request) ? 0 : null;
     const message = { kind: "load", model, request, parts: this.parts };
     // The first worker alone, so a model which is refused is refused once and not once per
     // worker, and the others find the modules of the engine in the cache.
@@ -64,13 +71,16 @@ export class SimPool {
         if (piece === undefined) {
           return;
         }
-        const answer = await worker.call<{ id: number; values: Float64Array[] }>({
+        const answer = await worker.call<{ id: number; values: Float64Array[]; firings?: number }>({
           kind: "run",
           ...piece,
         });
         answer.values.forEach((part, index) => {
           values[index]!.set(part, (piece.first - first) * widths[index]!);
         });
+        if (this.firings !== null) {
+          this.firings += answer.firings ?? 0;
+        }
         done += piece.count;
         progress(done);
       }

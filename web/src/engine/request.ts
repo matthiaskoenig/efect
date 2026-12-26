@@ -56,6 +56,11 @@ const SETTINGS = {
   jacobian: "auto",
 };
 
+/** Whether a request is a stochastic simulation: the method of Gillespie. */
+export function isStochastic(request: Record<string, unknown>): boolean {
+  return (request.settings as { method?: string } | undefined)?.method === "gillespie";
+}
+
 /** The simulation request of a setup (`SimulationRequest` of sbmlsim-core). */
 export function buildRequest(setup: Setup): Record<string, unknown> {
   const problem = setupProblem(setup);

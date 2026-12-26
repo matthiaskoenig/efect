@@ -14,13 +14,15 @@ export interface Failure {
 export interface CompiledModel {
   wasm: Uint8Array;
   description: string;
+  /** The seconds the compilation took, measured around it. */
+  seconds: number;
 }
 
 export interface CompileRequest {
   id: number;
   sbml: string;
 }
-export type CompileAnswer = ({ id: number } & CompiledModel) | Failure;
+export type CompileAnswer = { id: number; wasm: Uint8Array; description: string } | Failure;
 
 export type SimRequest =
   | {
@@ -32,8 +34,11 @@ export type SimRequest =
       parts: TimeRange[];
     }
   | ({ kind: "run"; id: number } & Chunk);
-/** The values of a piece: for every part of the times, by replicate, time and variable. */
-export type SimAnswer = { id: number; values?: Float64Array[] } | Failure;
+/**
+ * The values of a piece: for every part of the times, by replicate, time and variable. With
+ * the method of Gillespie also the firings of reactions in the piece.
+ */
+export type SimAnswer = { id: number; values?: Float64Array[]; firings?: number } | Failure;
 
 export interface EfectRequest {
   id: number;

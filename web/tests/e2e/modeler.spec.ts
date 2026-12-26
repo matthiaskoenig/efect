@@ -41,6 +41,26 @@ test("an example runs to a reproducible verdict and its report downloads", async
   await expect(page.locator("[data-trajectory='X'] svg[role='img']")).toBeVisible();
   await expect(page.locator("[data-chart='ecf'] svg path").first()).toBeVisible();
 
+  // the throughput of the run: what was counted and measured, consistent with the verdict
+  const metric = async (name: string) =>
+    (await page.locator(`[data-metrics] [data-metric='${name}']`).innerText()).trim();
+  const whole = (text: string) => Number(text.replace(/\D/gu, ""));
+  const replicates = whole(await metric("replicates"));
+  expect(replicates).toBe(whole(await page.locator("[data-fact='size']").innerText()));
+  expect(whole(await metric("values"))).toBe(replicates * 51);
+  expect(whole(await metric("rate"))).toBeGreaterThan(0);
+  // a replicate of the example fires several hundred reactions: millions in all
+  expect(await metric("firings")).toMatch(/^\d+(\.\d+)?M$/u);
+  expect(await metric("firing-rate")).toMatch(/^\d+(\.\d+)?[MB]$/u);
+  expect(whole(await metric("workers"))).toBeGreaterThanOrEqual(1);
+  expect(whole(await metric("analysis-workers"))).toBeGreaterThanOrEqual(1);
+  for (const stage of ["compile", "load", "simulation", "analysis"]) {
+    await expect(page.locator(`[data-metrics] [data-time='${stage}']`)).toHaveText(
+      /^\d+(\.\d+)? (ms|s)$/u,
+    );
+  }
+  await expect(page.locator("[data-metrics] [data-metric='time']")).toHaveText(/^\d+\.\d+ s$/u);
+
   const download = page.waitForEvent("download");
   await page.locator("[data-download='report']").click();
   const file = await download;
@@ -84,6 +104,8 @@ test("a run is cancelled and the setup can be changed", async ({ page }) => {
   await page.goto("/?example=seir");
   await page.locator("[data-run]").click();
   await expect(page.locator("[data-progress]")).toBeVisible();
+  // the rate of the simulations is shown while the run goes on
+  await expect(page.locator("[data-progress] [data-rate]")).toHaveText(/^\d[\d\u202f.]*$/u);
   await page.locator("[data-cancel]").click();
   await expect(page.locator("[data-progress]")).toBeHidden();
   await expect(page.locator("[data-verdict]")).toBeHidden();

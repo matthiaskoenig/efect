@@ -25,6 +25,9 @@
   --chart-grid: #e7e7e7;
   --chart-axis: #c2c2c2;
   --chart-surface: #ffffff;
+  /* the stages of a run before its simulations, in the bar of its time */
+  --time-compile: #64748b;
+  --time-load: #a8b3c4;
 }
 
 html.dark {
@@ -36,6 +39,8 @@ html.dark {
   --chart-grid: #26303f;
   --chart-axis: #475569;
   --chart-surface: #020617;
+  --time-compile: #94a3b8;
+  --time-load: #56657b;
 }
 
 /* A test of a sample reports nothing between its start and its end, so the mark travels

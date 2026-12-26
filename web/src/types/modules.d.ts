@@ -14,6 +14,8 @@ declare module "sbmlsim-core" {
   export interface Instance {
     prepare(request: object): PreparedSimulation;
     simulatePrepared(plan: PreparedSimulation, values?: number[], point?: number): Table;
+    /** The counters of the last simulation: its steps are the firings of a stochastic one. */
+    stats(): { steps: number };
   }
   export interface Runtime {
     instantiate(model: BufferSource | WebAssembly.Module, description: string): Promise<Instance>;

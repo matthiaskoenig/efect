@@ -20,9 +20,10 @@ import {
 } from "./efect";
 import { Analysis } from "./analysis";
 import type { CompiledModel, CompileAnswer } from "./messages";
+import { Meter, type Metrics } from "./metrics";
 import { splitCsv } from "./parts";
 import { SimPool } from "./pool";
-import { type Setup, buildRequest } from "./request";
+import { type Setup, buildRequest, isStochastic } from "./request";
 import { Cancelled, Rpc } from "./rpc";
 import type { Workers } from "./workers";
 
@@ -40,8 +41,11 @@ export class ModelCompiler {
 
   async compile(sbml: string): Promise<CompiledModel> {
     this.rpc ??= new Rpc<CompileAnswer>(this.workers.compile());
-    const { wasm, description } = await this.rpc.call<{ id: number } & CompiledModel>({ sbml });
-    return { wasm, description };
+    const started = performance.now();
+    const { wasm, description } = await this.rpc.call<
+      { id: number } & Pick<CompiledModel, "wasm" | "description">
+    >({ sbml });
+    return { wasm, description, seconds: (performance.now() - started) / 1000 };
   }
 }
 
@@ -56,6 +60,8 @@ export interface Progress {
   evaluations: number;
   tests: SizeTest[];
   powerLaw: PowerLaw | null;
+  /** The work and the time of the run so far. */
+  metrics: Metrics;
 }
 
 /** What a plot of a sample needs. */
@@ -75,6 +81,8 @@ export interface ModelerResult extends SampleView {
   threshold: number;
   deviations: number;
   seconds: number;
+  /** The work and the time of the run. */
+  metrics: Metrics;
 }
 
 export interface CuratorResult {
@@ -85,6 +93,8 @@ export interface CuratorResult {
   own: Ecf;
   size: number;
   seconds: number;
+  /** The work and the time of the run. */
+  metrics: Metrics;
 }
 
 /** What a curator tests: replicates of a model, or the sample of another simulator. */
@@ -163,6 +173,17 @@ export class ModelerRun extends Run {
   ): Promise<ModelerResult> {
     const started = performance.now();
     const request = buildRequest(setup);
+    const analysis = this.analyse(setup.times.length);
+    const pool = new SimPool(this.workers.sim, this.workers.cores);
+    this.pool = pool;
+    const meter = new Meter({
+      compile: model.seconds,
+      workers: pool.size,
+      analysisWorkers: analysis.ranges.length,
+      cells: setup.times.length * setup.variables.length,
+      stochastic: isStochastic(request),
+    });
+    meter.enter("load");
     const state: Progress = {
       phase: "loading",
       size: 0,
@@ -170,16 +191,16 @@ export class ModelerRun extends Run {
       evaluations: 0,
       tests: [],
       powerLaw: null,
+      metrics: meter.read(),
     };
-    const tell = (change: Partial<Progress>) => progress({ ...Object.assign(state, change) });
+    const tell = (change: Partial<Progress>) =>
+      progress({ ...Object.assign(state, change, { metrics: meter.read() }) });
     tell({});
 
-    const analysis = this.analyse(setup.times.length);
-    this.pool = new SimPool(this.workers.sim, this.workers.cores);
     const [workflow] = await Promise.all([
       analysis.createModeler(options),
       analysis.create(setup.variables, setup.times),
-      this.pool.load(model, request, analysis.ranges),
+      pool.load(model, request, analysis.ranges),
     ]);
     const sampling = options.sampling ?? {};
 
@@ -188,10 +209,13 @@ export class ModelerRun extends Run {
     let last: SizeTest | undefined;
     while (next !== null) {
       const before = analysis.size;
+      meter.enter("simulation");
       tell({ phase: "simulating", size: next });
-      const values = await this.pool.simulate(before, next - before, (done) =>
-        tell({ simulated: before + done }),
-      );
+      const values = await pool.simulate(before, next - before, (done) => {
+        meter.count(before + done, pool.firings);
+        tell({ simulated: before + done });
+      });
+      meter.enter("analysis");
       await analysis.push(values, options.sig_figs);
       tell({ phase: "testing", simulated: analysis.size, evaluations: 0 });
       const step = await analysis.test(workflow.modeler, sampling, (evaluations) =>
@@ -212,6 +236,7 @@ export class ModelerRun extends Run {
           })
         : null;
     const plots = await this.view();
+    meter.stop();
     return {
       ...plots,
       setup,
@@ -222,6 +247,7 @@ export class ModelerRun extends Run {
       threshold: options.threshold ?? 0.075,
       deviations: options.deviations ?? 3,
       seconds: (performance.now() - started) / 1000,
+      metrics: meter.read(),
     };
   }
 
@@ -250,7 +276,10 @@ export class CuratorRun extends Run {
     // twice the reported sample size: the size of the sample the report was accepted with
     const size = 2 * report.sampleSize;
     const times = report.simulationTimes.length;
-    const state: Progress = {
+    const cells = times * report.variableNames.length;
+    // the meter of the run, which is known once its workers are
+    let meter: Meter | undefined;
+    const state: Omit<Progress, "metrics"> = {
       phase: "loading",
       size,
       simulated: 0,
@@ -258,8 +287,12 @@ export class CuratorRun extends Run {
       tests: [],
       powerLaw: null,
     };
-    const tell = (change: Partial<Progress>) => progress({ ...Object.assign(state, change) });
-    tell({});
+    const tell = (change: Partial<Progress>) => {
+      Object.assign(state, change);
+      if (meter !== undefined) {
+        progress({ ...state, metrics: meter.read() });
+      }
+    };
 
     let analysis: Analysis;
     if (source.kind === "csv") {
@@ -272,7 +305,18 @@ export class CuratorRun extends Run {
         analysis = this.analyse(1);
         parts = [source.csv];
       }
+      // the sample of another simulator: nothing is compiled, loaded or simulated here
+      meter = new Meter({
+        compile: null,
+        workers: 0,
+        analysisWorkers: analysis.ranges.length,
+        cells,
+        stochastic: false,
+      });
+      meter.enter("analysis");
+      tell({});
       await analysis.fromCsv(parts);
+      meter.count(analysis.size);
     } else {
       const setup: Setup = {
         method: source.method,
@@ -280,14 +324,31 @@ export class CuratorRun extends Run {
         times: report.simulationTimes,
         seed: source.seed,
       };
+      const request = buildRequest(setup);
       analysis = this.analyse(times);
-      this.pool = new SimPool(this.workers.sim, this.workers.cores);
+      const pool = new SimPool(this.workers.sim, this.workers.cores);
+      this.pool = pool;
+      const measured = new Meter({
+        compile: source.model.seconds,
+        workers: pool.size,
+        analysisWorkers: analysis.ranges.length,
+        cells,
+        stochastic: isStochastic(request),
+      });
+      meter = measured;
+      measured.enter("load");
+      tell({});
       await Promise.all([
         analysis.create(setup.variables, setup.times),
-        this.pool.load(source.model, buildRequest(setup), analysis.ranges),
+        pool.load(source.model, request, analysis.ranges),
       ]);
+      measured.enter("simulation");
       tell({ phase: "simulating" });
-      const values = await this.pool.simulate(0, size, (done) => tell({ simulated: done }));
+      const values = await pool.simulate(0, size, (done) => {
+        measured.count(done, pool.firings);
+        tell({ simulated: done });
+      });
+      measured.enter("analysis");
       this.release();
       // the module rounds the sample to the significant figures of the report
       await analysis.push(values);
@@ -300,12 +361,14 @@ export class CuratorRun extends Run {
       variable: indexOf(report.variableNames, comparison.variable),
     };
     const own = await this.ecf(report, worst.time, worst.variable);
+    meter.stop();
     return {
       comparison,
       worst,
       own,
       size: analysis.size,
       seconds: (performance.now() - started) / 1000,
+      metrics: meter.read(),
     };
   }
 

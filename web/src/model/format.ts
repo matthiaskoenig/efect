@@ -34,3 +34,21 @@ export function pValue(value: number): string {
 export function seconds(value: number): string {
   return value < 10 ? `${value.toFixed(1)} s` : `${Math.round(value)} s`;
 }
+
+/** A measured duration: milliseconds below a second, then seconds with their fractions. */
+export function duration(value: number): string {
+  if (value < 0.9995) {
+    return `${Math.round(value * 1000)} ms`;
+  }
+  return value < 10 ? `${value.toFixed(2)} s` : `${value.toFixed(1)} s`;
+}
+
+const COMPACT = new Intl.NumberFormat("en", { notation: "compact", maximumSignificantDigits: 3 });
+
+/** A large count or rate as a person reads it: whole below a million, e.g. `1.16B` above. */
+export function quantity(value: number): string {
+  if (value < 100) {
+    return significant(value, 3);
+  }
+  return value < 1e6 ? count(value) : COMPACT.format(value);
+}

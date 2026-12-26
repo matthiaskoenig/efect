@@ -10,6 +10,7 @@ import engineUrl from "sbmlsim-core/runtime/engine.wasm?url";
 import mathlibUrl from "sbmlsim-core/runtime/mathlib.wasm?url";
 
 import { type SimAnswer, type SimRequest, reason } from "./messages";
+import { isStochastic } from "./request";
 import type { TimeRange } from "./parts";
 
 let instance: Instance | undefined;
@@ -18,6 +19,8 @@ let plan: PreparedSimulation | undefined;
 let columns = 0;
 let rows = 0;
 let parts: TimeRange[] = [];
+/** Whether the request is a stochastic simulation, whose firings are counted. */
+let stochastic = false;
 
 async function bytes(url: string): Promise<ArrayBuffer> {
   const answer = await fetch(new URL(url, self.location.href));
@@ -31,16 +34,21 @@ async function bytes(url: string): Promise<ArrayBuffer> {
  * The values of the replicates of a piece, without the time: for every part of the times an
  * array by replicate, time and variable, which the worker of the analysis of that part gets.
  */
-function run(first: number, count: number): Float64Array[] {
+function run(first: number, count: number): { values: Float64Array[]; firings: number } {
   if (instance === undefined || plan === undefined) {
     throw new Error("no model is loaded");
   }
   const variables = columns - 1;
   const values = parts.map((part) => new Float64Array(count * (part.to - part.from) * variables));
+  let firings = 0;
   for (let i = 0; i < count; i++) {
     const table = instance.simulatePrepared(plan, [], first + i);
     if (table.nRows !== rows || table.values.length !== rows * columns) {
       throw new Error(`${table.nRows} rows for ${rows} simulation times`);
+    }
+    if (stochastic) {
+      // the steps of a stochastic simulation are the firings of its reactions
+      firings += instance.stats().steps;
     }
     parts.forEach((part, index) => {
       const out = values[index]!;
@@ -52,7 +60,7 @@ function run(first: number, count: number): Float64Array[] {
       }
     });
   }
-  return values;
+  return { values, firings };
 }
 
 self.onmessage = async (event: MessageEvent<SimRequest>) => {
@@ -67,12 +75,13 @@ self.onmessage = async (event: MessageEvent<SimRequest>) => {
       columns = (message.request.selections as string[]).length;
       rows = (message.request.output as { times: number[] }).times.length;
       parts = message.parts;
+      stochastic = isStochastic(message.request);
       const answer: SimAnswer = { id };
       self.postMessage(answer);
       return;
     }
-    const values = run(message.first, message.count);
-    const answer: SimAnswer = { id, values };
+    const { values, firings } = run(message.first, message.count);
+    const answer: SimAnswer = stochastic ? { id, values, firings } : { id, values };
     self.postMessage(answer, { transfer: values.map((part) => part.buffer) });
   } catch (error) {
     const answer: SimAnswer = { id, error: reason(error) };

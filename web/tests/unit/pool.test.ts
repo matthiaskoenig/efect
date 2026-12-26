@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { SimRequest } from "../../src/engine/messages";
 import type { TimeRange } from "../../src/engine/parts";
 import { SimPool } from "../../src/engine/pool";
-import { buildRequest } from "../../src/engine/request";
+import { buildRequest, isStochastic } from "../../src/engine/request";
 import { Cancelled, EngineFailure, type WorkerLike } from "../../src/engine/rpc";
 import { reportedEcf } from "../../src/engine/session";
 
 const request = buildRequest({ method: "gillespie", variables: ["X"], times: [0, 1], seed: 0 });
-const model = { wasm: new Uint8Array(), description: "{}" };
+const model = { wasm: new Uint8Array(), description: "{}", seconds: 0 };
 
 /**
  * A worker whose replicate `i` has the values `i` and `i + 0.5`, answered after a delay of
@@ -20,6 +20,7 @@ class FakeWorker implements WorkerLike {
   terminated = false;
   runs = 0;
   private parts: TimeRange[] = [];
+  private stochastic = false;
 
   constructor(
     private readonly delay: number,
@@ -36,6 +37,7 @@ class FakeWorker implements WorkerLike {
         answer = { id: message.id, error: this.refuse };
       } else if (message.kind === "load") {
         this.parts = message.parts;
+        this.stochastic = isStochastic(message.request);
       } else if (message.kind === "run") {
         this.runs++;
         // the times 0 and 1 of the one variable, cut into the parts of the load
@@ -49,7 +51,10 @@ class FakeWorker implements WorkerLike {
           }
           return out;
         });
-        answer = { id: message.id, values };
+        // every replicate fires three reactions, which a stochastic request counts
+        answer = this.stochastic
+          ? { id: message.id, values, firings: 3 * message.count }
+          : { id: message.id, values };
       }
       this.onmessage?.({ data: answer } as MessageEvent);
     }, this.delay);
@@ -109,6 +114,28 @@ describe("SimPool", () => {
     expect(seen.at(-1)).toBe(4000);
     expect([...seen].sort((a, b) => a - b)).toEqual(seen);
     expect(made.workers.every((worker) => worker.runs > 0)).toBe(true);
+  });
+
+  it("counts the firings of a stochastic simulation over its pieces", async () => {
+    const made = pool(4);
+    expect(made.pool.firings).toBeNull();
+    await made.pool.load(model, request);
+    expect(made.pool.firings).toBe(0);
+    const seen: (number | null)[] = [];
+    await made.pool.simulate(0, 1000, () => seen.push(made.pool.firings));
+    expect(made.pool.firings).toBe(3000);
+    expect(seen.at(-1)).toBe(3000);
+    await made.pool.simulate(1000, 500);
+    expect(made.pool.firings).toBe(4500);
+
+    // a deterministic simulation fires nothing
+    const deterministic = pool(2);
+    await deterministic.pool.load(
+      model,
+      buildRequest({ method: "deterministic", variables: ["X"], times: [0, 1], seed: 0 }),
+    );
+    await deterministic.pool.simulate(0, 100);
+    expect(deterministic.pool.firings).toBeNull();
   });
 
   it("fails with the reason of the engine for a model it refuses", async () => {

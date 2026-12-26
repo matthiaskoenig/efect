@@ -26,6 +26,13 @@ test("a curator reproduces the report of an example with another seed", async ({
   await expect(verdict).toHaveAttribute("data-good", "true");
   await expect(verdict).toContainText("The report is reproduced");
   expect(Number(await page.locator("[data-fact='error']").innerText())).toBeLessThan(0.2);
+  // the throughput of the test: twice the reported sample size was simulated
+  const replicates = await page.locator("[data-metrics] [data-metric='replicates']").innerText();
+  expect(Number(replicates.replace(/\D/gu, ""))).toBe(10320);
+  await expect(page.locator("[data-metrics] [data-metric='rate']")).toHaveText(/\d/u);
+  await expect(page.locator("[data-metrics] [data-metric='firings']")).toHaveText(/M$/u);
+  await expect(page.locator("[data-metrics] [data-time='simulation']")).toHaveText(/(ms|s)$/u);
+  await expect(page.locator("[data-metrics] [data-time='analysis']")).toHaveText(/(ms|s)$/u);
   await expect(page.locator("[data-variable-errors] li")).toHaveCount(1);
   await expect(page.locator("[data-chart='ecf'] svg path")).toHaveCount(4);
 

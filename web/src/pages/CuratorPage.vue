@@ -9,6 +9,7 @@ import MethodChoice from "../components/MethodChoice.vue";
 import ModelCard from "../components/ModelCard.vue";
 import NumberField from "../components/NumberField.vue";
 import ResultSection from "../components/ResultSection.vue";
+import RunMetrics from "../components/RunMetrics.vue";
 import RunProgress from "../components/RunProgress.vue";
 import StepHeading from "../components/StepHeading.vue";
 import VerdictBanner from "../components/VerdictBanner.vue";
@@ -301,6 +302,13 @@ const variableErrors = computed(() => {
               Comparison (JSON)
             </ActionButton>
           </div>
+
+          <ResultSection title="Throughput">
+            <template #note>
+              What this test computed and where its time went, measured in your browser.
+            </template>
+            <RunMetrics :metrics="curator.result.metrics" />
+          </ResultSection>
 
           <ResultSection title="EFECT error of every variable">
             <template #note>
