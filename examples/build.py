@@ -18,7 +18,8 @@ code at https://github.com/tjsego/ssr_project_2024, `code/stochastic_models.py` 
   in reverse (`negative_propensity`) is another process, with less noise.
 
 An example may name `negative_propensity` ("reverse"), which the index then carries for the
-reports, the web application and a curator; none does so far.
+reports, the web application and a curator; none does so far. `dosing` is no case of the
+paper: it shows an event in a simulation of Gillespie.
 
 The reports of the examples are written by `examples/reports.sh` with the command line.
 """
@@ -84,6 +85,25 @@ EXAMPLES = [
             J3: S3 -> S4; k4 * S3;
             k1 = 0.1; k2 = 0.5; k3 = 0.5; k4 = 0.5;
             S1 = 100; S2 = 0; S3 = 0; S4 = 0;
+        """,
+    },
+    {
+        "id": "dosing",
+        "title": "Dosing with an event",
+        "description": "A drug in molecule numbers which is absorbed from a depot and "
+        "eliminated: an event gives the second dose at the time 12, in a stochastic "
+        "simulation.",
+        "method": "gillespie",
+        "variables": ["depot", "central"],
+        "end": 24.0,
+        "source": "efect",
+        "antimony": """
+            species depot, central;
+            absorption: depot -> central; ka * depot;
+            elimination: central -> ; ke * central;
+            second_dose: at (time >= t_dose): depot = depot + dose;
+            ka = 0.5; ke = 0.2; dose = 100; t_dose = 12;
+            depot = 100; central = 0;
         """,
     },
     {

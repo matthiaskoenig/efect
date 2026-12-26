@@ -214,3 +214,42 @@ fn a_setup_is_written_without_the_default_of_the_negative_propensity() {
     );
     assert_eq!(serde_json::from_str::<Setup>(&text).unwrap(), reverse);
 }
+
+#[test]
+fn an_event_executes_in_a_replicate_of_gillespie() {
+    // the second dose of the example is an event at the time 12, with an output time
+    // right before it and one at it, which holds the state after the event
+    let times = vec![0.0, 6.0, 11.999, 12.0, 18.0, 24.0];
+    let setup = |method| Setup {
+        method,
+        times: times.clone(),
+        seed: 5,
+        ..Setup::default()
+    };
+    let simulator = Simulator::new(&model("dosing"), &setup(Method::Gillespie)).unwrap();
+    assert_eq!(simulator.variables(), ["depot", "central"]);
+    let n = 4000;
+    let values = simulator.replicates(0..n).unwrap();
+    let row = 2 * times.len();
+    for replicate in values.chunks(row) {
+        assert_eq!(replicate[..2], [100.0, 0.0]);
+        // the dose adds 100 molecules to what is left in the depot, and nothing else
+        // happens in the thousandth before it but for a rare firing
+        let (before, after) = (&replicate[4..6], &replicate[6..8]);
+        assert!(after[0] >= 100.0 && after[0] - before[0] >= 99.0 && before[0] <= 20.0);
+        assert!(replicate.iter().all(|x| *x >= 0.0 && x.fract() == 0.0));
+    }
+    // the reactions are of first order, so the means are the solution of the rate equations
+    let expected = Simulator::new(&model("dosing"), &setup(Method::Deterministic))
+        .unwrap()
+        .replicates(0..1)
+        .unwrap();
+    for (cell, expected) in expected.iter().enumerate() {
+        let mean = values.chunks(row).map(|r| r[cell]).sum::<f64>() / n as f64;
+        let tolerance = 5.0 * (expected.max(1.0) / n as f64).sqrt();
+        assert!(
+            (mean - expected).abs() <= tolerance,
+            "cell {cell}: {mean} for {expected}"
+        );
+    }
+}

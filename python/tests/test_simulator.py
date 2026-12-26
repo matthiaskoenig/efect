@@ -193,3 +193,15 @@ def test_a_negative_propensity_fails_unless_it_fires_in_reverse() -> None:
         np.testing.assert_allclose(ode[0, -1], [25.0, 25.0], rtol=1e-6)
     with pytest.raises(ValueError, match='neither "error" nor "reverse"'):
         efect.Simulator(NET_RATE, times=times, negative_propensity="clamp")  # type: ignore[arg-type]
+
+
+def test_an_event_executes_in_a_simulation_of_gillespie() -> None:
+    # the second dose of the example: 100 molecules into the depot at the time 12
+    model = Path(__file__).parents[2] / "examples/dosing/model.xml"
+    times = [0.0, 11.999, 12.0, 24.0]
+    values = efect.Simulator(model, times=times).replicates(0, 500)
+    depot = values[:, :, 0]
+    np.testing.assert_array_equal(depot[:, 0], 100.0)
+    assert np.all(depot[:, 1] <= 20.0)
+    assert np.all(depot[:, 2] >= 100.0)
+    np.testing.assert_array_equal(values, np.round(values))

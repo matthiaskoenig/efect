@@ -50,6 +50,21 @@
       "source": "Sego et al. 2026, https://github.com/tjsego/ssr_project_2024"
     },
     {
+      "id": "dosing",
+      "title": "Dosing with an event",
+      "description": "A drug in molecule numbers which is absorbed from a depot and eliminated: an event gives the second dose at the time 12, in a stochastic simulation.",
+      "model": "dosing/model.xml",
+      "method": "gillespie",
+      "variables": [
+        "depot",
+        "central"
+      ],
+      "end": 24.0,
+      "steps": 50,
+      "seed": 0,
+      "source": "efect"
+    },
+    {
       "id": "chain_parameter",
       "title": "Reaction chain with a random rate constant",
       "description": "The reaction chain as differential equations, its first rate constant from a normal distribution.",

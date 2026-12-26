@@ -27,7 +27,8 @@ INTRO = """\
 The repository holds {count} examples in [`examples/`]({tree}): the test cases of
 [Sego et al. 2026](https://doi.org/10.1038/s44260-026-00094-y) from
 [tjsego/ssr_project_2024](https://github.com/tjsego/ssr_project_2024) (MIT license) as SBML
-models which carry their own randomness, and one model of our own (`immigration_death`). Each
+models which carry their own randomness, and two models of our own (`immigration_death` and
+`dosing`, which shows an event in a stochastic simulation). Each
 has its model `model.xml`, the EFECT report `efect_report.json` which the command line wrote,
 and `tests.json`, the sample sizes tested on the way to it. The web application offers all of
 them: the name of an example opens it there.
@@ -61,13 +62,49 @@ text.
 ## Differences to the publication
 
 - A reaction with a net rate of two directions (`seir`: the virus, `chain`: the reversible
-  step) is two reactions here, because the propensity of a reaction is not negative.
+  step) is two reactions here, because the propensity of a reaction is not negative. Firing
+  the net rate in reverse (`--negative-propensity reverse`) would run the reaction as the
+  publication writes it, but as another process, with less noise ([Net rates](cli.md#net-rates)).
 - `lorenz` draws its initial values from distributions. The publication runs it with a
   stochastic simulation, which has no meaning for its negative rates.
 - The simulations are compared at 51 times, not 1001, which keeps a report below a megabyte.
-- The three BioModels cases of the publication are missing: they are written in
-  concentrations for differential equations, and the method of Gillespie of sbmlsim-core
-  refuses the negative amounts they lead to.
+- The three BioModels cases of the publication are missing, see below.
+
+## Cases of the publication which are not included
+
+The publication tests three models of BioModels with a stochastic simulation. None of them is
+an example here, because none runs as a model of particles. Each was run with `efect simulate`
+(seed 0, the variables and the end of the publication, 51 times) on the model as BioModels
+serves it, with both settings of the [negative propensity](cli.md#net-rates). The replicate 0
+ends with these errors of the engine:
+
+| case | variables, end | `error` (default) | `reverse` |
+|---|---|---|---|
+| Liu2012, cell cycle, [MODEL2004140002](https://www.ebi.ac.uk/biomodels/MODEL2004140002) | `X`, `V`, `Y`, `Z`, `YT`, `Mx`, `My`, `Mz` to 1800 | at t = 0.2756: `the propensity of the reaction reaction_for_Y is -6.000923076923076` | at t = 1.537: `the reaction reaction_for_Mx_consumption takes the amount of Mx from 0.40000000000000036 to -0.5999999999999996: its kinetic law does not vanish with its reactant` |
+| Lo2005, blood coagulation, [MODEL1805160001](https://www.ebi.ac.uk/biomodels/MODEL1805160001) | `TF`, `TF_VII`, `VII`, `TF_VIIa`, `VIIa` to 1200 | at t = 3.449: `the reaction R01_forward takes the amount of VII from 0.00000001 to -0.99999999: its kinetic law does not vanish with its reactant` | the same error |
+| Banerjee2008, immunotherapy, [MODEL2001130001](https://www.ebi.ac.uk/biomodels/MODEL2001130001) | `x`, `y`, `z` to 10 | at t = 1.575: `the reaction Removal_of_the_interleukin_production takes the amount of z from 0.005 to -0.995: its kinetic law does not vanish with its reactant` | the same error |
+
+The reason is the same for all three. They are models of rate equations whose amounts are on
+the scale of concentrations: `VII` starts at 1e-8, `z` at 0.005, `Mx` at 6.4. A firing of the
+method of Gillespie changes an amount by the stoichiometry of its reaction, one whole
+particle, so the first firing which consumes such a species takes it below zero. The engine
+ends the run there and does not clamp the amount. Firing a negative law in reverse does not
+help: it removes the negative propensity of Liu2012, whose run then ends at the first such
+firing, and the other two never have a negative propensity.
+
+To run them, a model has to be converted to particle numbers with a system size `omega` (the
+particles per unit of concentration, the volume times the constant of Avogadro for molar
+units): every amount `x` becomes `omega * x`, and every kinetic law `v(x)` becomes
+`omega * v(x / omega)`. The models do not state this size, and it sets the noise, so the
+conversion would be a model of ours and not the one of BioModels. We do not bend the models;
+they stay out until a conversion is part of the tools. The publication ran them with another
+simulator, the Gillespie integrator of libRoadRunner
+([`code/sim_lib.py`](https://github.com/tjsego/ssr_project_2024/blob/main/code/sim_lib.py)),
+which simulates them as they are written, with amounts which leave the non-negative whole numbers.
+
+The publication also has cases of stochastic differential equations and of agent based
+models. They are no SBML models of reactions and are not included either; their results can
+be tested from files ([`efect test`](cli.md#test)).
 """
 
 
@@ -106,12 +143,17 @@ def page() -> str:
         options = " ".join(f"-v {v}" for v in example["variables"])
         method = "" if example["method"] == "gillespie" else " --method deterministic"
         seed = "" if example["seed"] == 0 else f" --seed {example['seed']}"
+        # the setting of the run which a curator needs too, named where it is not the default
+        negative = example.get("negative_propensity", "error")
+        if negative != "error":
+            method += f" --negative-propensity {negative}"
+        setting = "" if negative == "error" else f", negative propensity `{negative}`"
         details.append(
             f"### {name}\n\n"
             f"**{example['title']}.** {example['description']}\n\n"
             f"- Method `{example['method']}`, variables {variables}, "
             f"{example['steps'] + 1} times from 0 to {number(example['end'])}, "
-            f"seed {example['seed']}.\n"
+            f"seed {example['seed']}{setting}.\n"
             f"- Sizes tested: {sizes}. The last one is the EFECT sample size; the report "
             f"holds {report['sampleSize']} replicates.\n"
             f"- EFECT error {report['errorMetricMean']:.6f} ± "
