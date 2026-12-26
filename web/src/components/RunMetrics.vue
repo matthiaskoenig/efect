@@ -108,6 +108,11 @@ const parts = computed<Part[]>(() => {
 const total = computed(() => totalSeconds(props.metrics));
 /** The parts the bar draws: one of less than a hundredth of the time is no mark but a speck. */
 const drawn = computed(() => parts.value.filter((part) => part.seconds >= 0.01 * total.value));
+/**
+ * The seconds which fill one unit of the bar. Marks which grow by less than one in sum
+ * leave a part of the bar empty, as the seconds of a run of less than a second do.
+ */
+const unit = computed(() => Math.min(...drawn.value.map((part) => part.seconds)) || 1);
 const summary = computed(
   () =>
     `${duration(total.value)}: ` +
@@ -148,7 +153,7 @@ const summary = computed(
           v-for="part in drawn"
           :key="part.key"
           class="h-full"
-          :style="{ flexGrow: part.seconds, flexBasis: 0, background: part.colour }"
+          :style="{ flexGrow: part.seconds / unit, flexBasis: 0, background: part.colour }"
         />
       </div>
       <dl

@@ -33,6 +33,13 @@ test("a curator reproduces the report of an example with another seed", async ({
   await expect(page.locator("[data-metrics] [data-metric='firings']")).toHaveText(/M$/u);
   await expect(page.locator("[data-metrics] [data-time='simulation']")).toHaveText(/(ms|s)$/u);
   await expect(page.locator("[data-metrics] [data-time='analysis']")).toHaveText(/(ms|s)$/u);
+  // the marks of the times fill the bar, also for a run of less than a second
+  const bar = page.locator("[data-metrics] [role='img']");
+  const [track, marks] = await bar.evaluate((element) => [
+    element.getBoundingClientRect().width,
+    [...element.children].reduce((sum, mark) => sum + mark.getBoundingClientRect().width, 0),
+  ]);
+  expect(marks).toBeGreaterThan(0.97 * track);
   await expect(page.locator("[data-variable-errors] li")).toHaveCount(1);
   await expect(page.locator("[data-chart='ecf'] svg path")).toHaveCount(4);
 
