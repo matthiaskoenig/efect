@@ -12,6 +12,9 @@ their distributions are. `efect` covers both sides of that:
   report**.
 - A **curator** simulates a sample of their own and tests it against the report.
 
+The web application runs both in the browser, with no server behind it:
+<https://matthiaskoenig.github.io/efect/>.
+
 The analysis is written in Rust. The replicates come from
 [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core): the stochastic simulation
 algorithm of Gillespie, or deterministic simulations of models which draw from

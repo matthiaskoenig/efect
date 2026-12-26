@@ -46,6 +46,13 @@ domain and from a sub-path of GitHub Pages alike; `VITE_BASE=/efect/ npm run bui
 absolute prefix. It needs no COOP or COEP headers: nothing uses shared memory. The content
 security policy of `index.html` allows the page's own origin and `wasm-unsafe-eval` only.
 
+## Deployment
+
+The application is served from the branch `gh-pages` at
+<https://matthiaskoenig.github.io/efect/>. The branch holds the content of `web/dist` of a
+local build and an empty `.nojekyll`. It is pushed by hand until the build can run in the CI,
+which needs the released npm package of sbmlsim-core (see above).
+
 ## Structure
 
 ```
