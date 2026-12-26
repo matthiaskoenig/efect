@@ -48,7 +48,7 @@ The native benchmark fails if the report it computes is not the committed one of
 bit for bit (`--unchecked` measures a change which is meant to change bits). The benchmark of
 the module compares its report to the committed one to \(10^{-12}\).
 
-The numbers below are from a desktop with an Intel Core i7-12700 (8 performance and 4
+The numbers are from a desktop with an Intel Core i7-12700 (8 performance and 4
 efficiency cores, 20 threads), Linux, Rust 1.100, Node 24 and the Chromium of Playwright. The
 machine was shared with other work, so every number is the smallest one of several rounds
 (three rounds of the fastest of four runs on all threads, of two runs on one thread; two rounds
@@ -61,13 +61,109 @@ The three examples: `immigration_death` (Gillespie, 1 variable, 51 cells, 10320 
 evaluations) and `bistable` (differential equations with a random initial value, 2 variables,
 102 cells, 10110 replicates, 3000 evaluations).
 
-## Results
+## Current numbers
+
+The numbers of the current code, with the stochastic engine of sbmlsim-core 0.107.0 (its
+commit `088da301`, see [what changed](#the-engine-of-sbmlsim-core-01070)). The analysis is the
+one "with bucket sums" of the [history](#history-the-optimizations-of-the-analysis) below; what
+changed against its last column is the simulation. Measured on the same desktop on
+2026-12-26, with the same benchmarks, the smallest numbers of several rounds (seven rounds of
+four runs on all threads, four rounds of two runs on one thread, six rounds in Node, eight
+rounds of three runs in the page). The machine carried the builds of other projects in most
+rounds (a load of 2 to 20 on its 20 threads), which the smallest number of many rounds
+removes for the short stages and not fully for the long ones.
+
+Native, all 20 threads:
+
+| stage [ms] | `immigration_death` | `seir` | `bistable` |
+|---|---:|---:|---:|
+| compile the model | 1.1 | 1.5 | 1.4 |
+| simulate the replicates | 22.0 | 3332 | 122 |
+| append and round the sample | 1.5 | 12.3 | 12.5 |
+| draw the halves | 4.7 | 5.5 | 22.1 |
+| evaluate the ECF rows | 12.8 | 59.4 | 94.0 |
+| sum the halves, distances | 71.4 | 395 | 534 |
+| ECFs of the report | 2.0 | 12.2 | 4.1 |
+| write the report | 0.5 | 3.7 | 1.0 |
+| fastest whole run | 117 | 3823 | 793 |
+
+Native, one thread:
+
+| stage [ms] | `immigration_death` | `seir` | `bistable` |
+|---|---:|---:|---:|
+| compile the model | 0.8 | 1.1 | 1.1 |
+| simulate the replicates | 229 | 37384 | 1139 |
+| append and round the sample | 4.2 | 25.5 | 93.2 |
+| draw the halves | 4.5 | 5.1 | 18.0 |
+| evaluate the ECF rows | 133 | 721 | 1032 |
+| sum the halves, distances | 570 | 2953 | 3700 |
+| ECFs of the report | 20.7 | 110 | 38.2 |
+| write the report | 0.4 | 2.4 | 0.9 |
+| fastest whole run | 964 | 41294 | 6059 |
+
+The simulation stage against the engine before, measured in the same session with a build
+of the commit before the change (`ade1c24`): the smallest numbers of seven rounds of each
+build on all threads and of two rounds on one thread, most of them in turns:
+
+| simulate the replicates [ms] | engine before | engine of 0.107.0 | change |
+|---|---:|---:|---:|
+| `immigration_death`, all threads | 25.1 | 22.0 | -12 % |
+| `seir`, all threads | 3781 | 3332 | -12 % |
+| `bistable`, all threads (deterministic) | 134 | 122 | within the noise |
+| `immigration_death`, one thread | 272 | 229 | -16 % |
+| `seir`, one thread | 39340 | 37384 | -5 % |
+| `bistable`, one thread (deterministic) | 1156 | 1139 | -1 % |
+
+The examples have 2 and 5 reactions, where the propensities of a firing and the tree of sums
+save little: the stochastic simulations are 5 to 16 % faster, and `seir` runs 1.16 billion
+firings at 349 million per second on all threads (3332 ms; 31 million per second on one
+thread). The gain of the engine grows with the number of reactions (30 times for a ring of
+1000 reactions in the measurements of sbmlsim-core). The deterministic simulation is not
+changed. The analysis is the same code: its numbers above are the ones of the last column of
+the history but for `bistable` on all threads, which was measured under more load then (987
+against 668 ms now).
+
+WebAssembly in Node, one thread (the analysis of a sample of the command line, no
+simulation):
+
+| stage [ms] | `immigration_death` | `seir` | `bistable` |
+|---|---:|---:|---:|
+| append and round the sample | 4.5 | 22.8 | 126 |
+| test for reproducibility | 1066 | 5634 | 7420 |
+| ECFs of the report | 33.3 | 170 | 59.9 |
+| total | 1107 | 5827 | 7615 |
+
+The page, modeler runs in Chromium (19 simulation workers, 20 analysis workers), the
+smallest number of each stage and the fastest whole run:
+
+| stage [ms] | `immigration_death` | `seir` | `bistable` |
+|---|---:|---:|---:|
+| compile | 284 | 297 | 289 |
+| load | 155 | 174 | 158 |
+| simulation | 73 | 5215 | 286 |
+| analysis | 312 | 1002 | 1351 |
+| fastest whole run | 852 | 6859 | 2210 |
+
+The simulation of the page is the engine as WebAssembly: 73, 5215 and 286 ms against 79,
+5261 and 291 ms with the engine before (the numbers of the history, of another day), a gain
+within the noise of the measurement. "Compile"
+and "load" are higher than in the history (61 and about 120 ms). Their cause was not
+separated: the compile worker fetches and instantiates the compiler of sbmlsim-core (10.5 MB
+of WebAssembly, which Chromium compiles on all cores) and compiles the model, and in Node the
+instantiation takes 15 ms and the compilation of the model 1 ms, so the time is the start of
+the module in the browser, which the load of the machine in every round of the page
+measurement slows down most. It is to be measured again on a quiet machine.
+
+## History: the optimizations of the analysis
+
+The tables of this section are the measurements of the work on the analysis, with the engine
+of sbmlsim-core before 0.107.0. They are kept as they were measured.
 
 Each table has three columns:
 
 - **baseline**: the first version (commit `9a25f16`),
 - **bit preserving**: with the optimizations which change no bit of a result,
-- **with bucket sums**: the current code, which sums the halves through buckets and changes
+- **with bucket sums**: the code since then, which sums the halves through buckets and changes
   the last bits of the EFECT errors.
 
 ### Native
@@ -244,6 +340,26 @@ The results stay deterministic: they do not depend on the number of threads, on 
 of the CPU or on the parts of the times a page evaluates in its workers, which tests of
 `efect-core` hold.
 
+### The engine of sbmlsim-core 0.107.0
+
+**6. The stochastic engine of sbmlsim-core 0.107.0.** The model code has a function for the
+kinetic law of one reaction. After a firing the engine evaluates the laws which read a
+changed state only, keeps the propensities in a binary tree of sums and finds the reaction
+which fires by a descent of the tree, where it evaluated every law and summed every
+propensity before. `efect` takes this over with its dependency and changes no code of its
+own for it. The simulation stage of the examples with 2 and 5 reactions: 5 to 16 % faster
+([Current numbers](#current-numbers)).
+
+The release notes of sbmlsim-core say that the numbers of a seed differ from the ones
+before. For the examples they do not: the reports of all 13 examples, written again with the
+new engine, are the same files to the bit, the firings of a run are the same count
+(1,161,334,310 for the modeler run of `seir`), and the native benchmark, which fails on a
+report which is not the committed one, passes.
+
+With the same version the engine executes the events of a model in a stochastic simulation
+(the example `dosing`) and fires a negative kinetic law in reverse on request
+(`negative_propensity`). Neither is in the path of a model which does not use it.
+
 ### Measured and not kept
 
 - **AVX2 alone** for the first loop: 12 to 15 %. The gain came with the four lanes and the pass
@@ -284,10 +400,14 @@ second through the buckets of one core.
 
 Open, in the order of what they promise:
 
-- **The stochastic simulation** is the larger part of a run of a model like `seir` (88 % of
-  the native run, 5.3 of 6.5 s in the page). It is the work of sbmlsim-core, whose method of
-  Gillespie is being optimized on its own (a dependency graph of the reactions); `efect` takes
-  it over with the next version of its dependency.
+- **The stochastic simulation** is the larger part of a run of a model like `seir` (87 % of
+  the native run, 5.2 of 6.9 s in the page). It is the work of sbmlsim-core. Its engine of
+  0.107.0 evaluates only the propensities a firing changes (item 6), which gains 5 to 16 %
+  for the examples; what is left for a model of few reactions is the cost of a firing itself
+  (32 ns on one thread for `seir`), and a method which does not simulate every firing (tau
+  leaping) is the next step there.
+- **The start of the compiler in the page** (284 to 297 ms where 61 ms were measured before)
+  is to be measured on a quiet machine, see [Current numbers](#current-numbers).
 - **Cells of counts.** In a stochastic simulation many replicates have the same value in a
   cell (the 10320 values of a cell of `immigration_death` are about 30 different counts). Their
   rows are equal, so the sum of a half is the sum of the different rows with the number of its
