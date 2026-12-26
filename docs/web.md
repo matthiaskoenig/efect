@@ -25,12 +25,12 @@ npm run test:e2e     # Playwright: builds, serves and runs the page in Chromium
 
 The build needs two artifacts which are no sources of `web/`:
 
-- `js/efect.wasm`, the analysis: `CARGO_TARGET_DIR=/datam2/builds/efect node js/build.mjs`.
+- `js/efect.wasm`, the analysis: `node js/build.mjs`.
 - The runtime of sbmlsim-core (`runtime/engine.wasm`, `mathlib.wasm`, `compiler.wasm` of its
   npm package). The released package ships it. While the method of Gillespie is unreleased,
-  `package.json` depends on the local worktree
+  `package.json` depends on a local checkout
   (`"sbmlsim-core": "file:/datam2/worktrees/sbmlsim-core-ssa/js"`), whose runtime is written by
-  a build of its command line: `sbmlsim-core runtime -o js/runtime` in that worktree. With the
+  a build of its command line: `sbmlsim-core runtime -o js/runtime` in that checkout. With the
   release, the dependency becomes `"sbmlsim-core": "^<version>"` and nothing else changes: the
   page imports `sbmlsim-core`, `sbmlsim-core/compile` and `sbmlsim-core/runtime/*.wasm?url`
   only.

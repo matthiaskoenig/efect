@@ -218,7 +218,8 @@ EXAMPLES = [
         "method": "deterministic",
         "variables": ["x", "y", "z"],
         "end": 5.0,
-        "source": SOURCE + " (the system of the paper, with random initial values instead of "
+        "source": SOURCE
+        + " (the system of the paper, with random initial values instead of "
         "a stochastic simulation, which has no meaning for its negative rates)",
         "antimony": """
             species x, y, z;

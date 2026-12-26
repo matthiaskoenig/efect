@@ -63,7 +63,7 @@ the command line, from Python and in a browser with no server. It belongs to the
    workers and the analysis module in a worker of its own.
 
 sbmlsim-core had no stochastic simulation. It was added there first
-(`docs/plans/ssa.md` in sbmlsim-core, branch `feat/ssa`).
+(`docs/plans/ssa.md` in sbmlsim-core).
 
 ## Design
 
@@ -160,10 +160,11 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 
 ## First version: limits
 
-- The dependency on sbmlsim-core is a path to its worktree of the branch `feat/ssa`
-  (`Cargo.toml`, `web/package.json`). It becomes a release once sbmlsim-core releases the
-  method of Gillespie. Until then the repository does not build elsewhere and has no CI
-  which could pass.
+- The method of Gillespie is on the branch `develop` of sbmlsim-core and not released. The
+  crates depend on the commit which added it (`Cargo.toml`). The web application depends on
+  the npm package of a local checkout (`web/package.json`), so it builds only where that
+  checkout is and is not part of the CI. Both become the release once sbmlsim-core 0.107.0
+  exists.
 - The method of Gillespie of sbmlsim-core in its first version refuses events, rate rules,
   algebraic rules, delays and kinetic laws which depend on the time, and fails on a
   negative propensity or amount. Models written in concentrations for differential

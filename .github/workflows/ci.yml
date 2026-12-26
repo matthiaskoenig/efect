@@ -1,11 +1,14 @@
 # The checks of the repository.
 #
-# The workspace depends on sbmlsim-core by a local path until sbmlsim-core releases the
-# stochastic simulation of Gillespie (docs/plans/efect.md). Until the dependency is a
-# release, these jobs cannot build on a runner: the workflow runs on request only.
+# The web application is not built here yet: it needs the npm package of sbmlsim-core with
+# the stochastic simulation of Gillespie, which comes with sbmlsim-core 0.107.0
+# (docs/plans/efect.md).
 name: CI
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -20,10 +23,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/wasi-sdk
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+
+  python:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/wasi-sdk
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync
+      - run: uv run --no-sync ruff check
+      - run: uv run --no-sync ruff format --check
+      - run: uv run --no-sync pytest -q
 
   js:
     runs-on: ubuntu-latest
