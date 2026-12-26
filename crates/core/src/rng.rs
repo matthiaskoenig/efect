@@ -83,8 +83,20 @@ impl Stream {
             let j = i + self.below((n - i) as u64) as usize;
             scratch.swap(i, j);
         }
-        let mut subset = scratch[..k].to_vec();
-        subset.sort_unstable();
+        // ascending: the marks of the drawn indices in the order of the indices, which
+        // costs a pass over the set where a sort costs more
+        let mut drawn = vec![false; n];
+        for i in &scratch[..k] {
+            drawn[*i as usize] = true;
+        }
+        let mut subset = vec![0; k + 1];
+        let mut at = 0;
+        for (i, drawn) in drawn.iter().enumerate() {
+            // without a branch on the mark, which is a coin
+            subset[at] = i as u32;
+            at += usize::from(*drawn);
+        }
+        subset.truncate(k);
         subset
     }
 }
