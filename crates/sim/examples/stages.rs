@@ -5,7 +5,8 @@
 //! The stages are the ones of `efect modeler`, run one after the other with a clock around
 //! each: the report is the one of the command line (the benchmark fails if it is not).
 //! `--threads n` limits the threads of the simulation and the analysis, `--repeat r` takes
-//! the fastest of `r` runs. See `docs/performance.md`.
+//! the fastest of `r` runs, `--unchecked` measures a change of the analysis which changes the
+//! last bits of a report. See `docs/performance.md`.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -139,17 +140,21 @@ fn run(sbml: &str, setup: &Setup, directory: &Path) -> Result<Run, Box<dyn std::
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut threads = None;
     let mut repeat = 3;
+    let mut checked = true;
     let mut positional = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--threads" => threads = Some(args.next().ok_or("--threads n")?.parse()?),
             "--repeat" => repeat = args.next().ok_or("--repeat r")?.parse()?,
+            "--unchecked" => checked = false,
             _ => positional.push(arg),
         }
     }
     let [examples, ids @ ..] = positional.as_slice() else {
-        return Err("usage: stages [--threads n] [--repeat r] <examples> <id>...".into());
+        return Err(
+            "usage: stages [--threads n] [--repeat r] [--unchecked] <examples> <id>...".into(),
+        );
     };
     let examples = PathBuf::from(examples);
     if let Some(threads) = threads {
@@ -194,7 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let best = best.ok_or("--repeat 1 at least")?;
         let committed = std::fs::read_to_string(examples.join(id).join("efect_report.json"))?;
-        if best.report != committed {
+        if checked && best.report != committed {
             return Err(format!("the report of {id} is not the one of examples/{id}").into());
         }
         runs.push((id, best));

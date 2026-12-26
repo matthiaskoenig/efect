@@ -88,95 +88,178 @@ impl ErrorSample {
     }
 }
 
-/// The replicates a block of the evaluations holds: its rows fit the first cache of a
-/// processor, and a half has enough of them for passes of four rows over its sum.
-const BLOCK: usize = 32;
+/// The halves of a group. A replicate is in some of the halves of a group and not in the
+/// others, which is one of `2^GROUP` cases: its evaluations are added once to the sum of its
+/// case, a bucket, in place of once to each of its halves. The sums of the halves are sums of
+/// the buckets.
+const GROUP: usize = 8;
+/// The numbers of a tile (real and imaginary parts interleaved): the evaluations are summed
+/// tile after tile, so that the buckets of all groups stay in the cache of a core.
+const TILE: usize = 8;
+/// The replicates whose evaluations of a tile are computed before they are summed.
+const CHUNK: usize = 32;
+/// The buckets of a group.
+const BUCKETS: usize = 1 << GROUP;
 
-/// The error of every half of `halves` (ascending indices of the replicates of a half, the
-/// other half is the rest) for the values of one cell.
-fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
-    ecf::dispatch!(
-        cell_errors_wide(values, halves, options),
-        cell_errors_inline
-    )
+/// The evaluations of a tile, or a sum of them.
+#[derive(Debug, Clone, Copy)]
+#[repr(C, align(64))]
+struct Tile([f64; TILE]);
+
+impl Tile {
+    const ZERO: Self = Self([0.0; TILE]);
+
+    /// The numbers of tiles.
+    #[inline(always)]
+    fn numbers(tiles: &mut [Self]) -> &mut [[f64; TILE]] {
+        // SAFETY: a tile is its numbers (`repr(C)`), and the alignment of the numbers is not
+        // above the one of a tile
+        unsafe { std::slice::from_raw_parts_mut(tiles.as_mut_ptr().cast(), tiles.len()) }
+    }
+
+    #[inline(always)]
+    fn add(&mut self, other: &[f64; TILE]) {
+        // read as a whole before the sum is written: the numbers are then added in the lanes
+        // of a vector, wherever the two are in the memory
+        let (mut sum, other) = (self.0, *other);
+        for (sum, value) in sum.iter_mut().zip(other) {
+            *sum += value;
+        }
+        self.0 = sum;
+    }
+}
+
+/// Halves of the replicates of a sample (each with the rest of the replicates as its other
+/// half), as the evaluation reads them: in groups, with the halves of a group which hold a
+/// replicate as the bits of one byte.
+#[derive(Debug, Clone)]
+struct Halves {
+    /// The replicates of the sample.
+    replicates: usize,
+    /// The replicates of every half.
+    sizes: Vec<usize>,
+    /// For every group the byte of every replicate.
+    masks: Vec<u8>,
+}
+
+impl Halves {
+    /// The halves `halves` (indices of replicates) of a sample of `replicates` replicates.
+    fn new(replicates: usize, halves: &[Vec<u32>]) -> Self {
+        let mut masks = vec![0u8; halves.len().div_ceil(GROUP) * replicates];
+        for (h, half) in halves.iter().enumerate() {
+            let group = &mut masks[(h / GROUP) * replicates..][..replicates];
+            for i in half {
+                group[*i as usize] |= 1 << (h % GROUP);
+            }
+        }
+        Self {
+            replicates,
+            sizes: halves.iter().map(Vec::len).collect(),
+            masks,
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.sizes.len()
+    }
+
+    fn groups(&self) -> usize {
+        self.len().div_ceil(GROUP)
+    }
+}
+
+/// The error of every half of `halves` for the values of one cell.
+fn cell_errors(values: &[f64], halves: &Halves, options: &EcfOptions) -> Vec<f64> {
+    ecf::dispatch!(cell_errors_wide(values, halves, options), cell_errors_plain)
 }
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-fn cell_errors_wide(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
-    cell_errors_inline(values, halves, options)
+fn cell_errors_wide(values: &[f64], halves: &Halves, options: &EcfOptions) -> Vec<f64> {
+    cell_errors_inline(values, halves, options, |powers, first, rows| {
+        powers.advance_wide(first, rows);
+    })
+}
+
+fn cell_errors_plain(values: &[f64], halves: &Halves, options: &EcfOptions) -> Vec<f64> {
+    cell_errors_inline(values, halves, options, ecf::Powers::advance)
 }
 
 #[inline(always)]
-fn cell_errors_inline(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
+fn cell_errors_inline(
+    values: &[f64],
+    halves: &Halves,
+    options: &EcfOptions,
+    advance: impl Fn(&mut ecf::Powers, usize, &mut [[f64; TILE]]),
+) -> Vec<f64> {
     let (_, stdev) = ecf::mean_stdev(values);
     if stdev == 0.0 || !stdev.is_finite() {
         // a cell without variance is the same in every half
         return vec![0.0; halves.len()];
     }
-    let count = options.count;
-    let width = 2 * count;
-    let step = ecf::step(ecf::final_value(stdev, options.periods), count);
-    let mut total = vec![0.0; width];
-    let mut sums = vec![0.0; halves.len() * width];
-    let mut cursors = vec![0usize; halves.len()];
-    let mut block = vec![0.0; BLOCK.min(values.len()) * width];
-    for (b, chunk) in values.chunks(BLOCK).enumerate() {
-        let first = b * BLOCK;
-        // the evaluations of every replicate of the block: the powers of exp(i x step)
-        ecf::rows(chunk, step, width, &mut block);
-        for row in block.chunks_exact(width).take(chunk.len()) {
-            ecf::add(&mut total, row);
-        }
-        let end = (first + chunk.len()) as u32;
-        for ((half, cursor), sum) in halves
-            .iter()
-            .zip(&mut cursors)
-            .zip(sums.chunks_exact_mut(width))
-        {
-            // the replicates of the half within the block, four rows to a pass over the sum
-            let from = *cursor;
-            while half.get(*cursor).is_some_and(|i| *i < end) {
-                *cursor += 1;
-            }
-            let row = |i: u32| {
-                let at = (i as usize - first) * width;
-                &block[at..at + width]
-            };
-            let (fours, rest) = half[from..*cursor].as_chunks::<4>();
-            for four in fours {
-                ecf::add4(sum, four.map(row));
-            }
-            for i in rest {
-                ecf::add(sum, row(*i));
+    let n = values.len();
+    debug_assert_eq!(n, halves.replicates);
+    let step = ecf::step(ecf::final_value(stdev, options.periods), options.count);
+    // the evaluations of a replicate are the powers of exp(i x step): its rotation, and the
+    // power the next tile begins with
+    let mut powers = ecf::Powers::new(values, step);
+    let groups = halves.groups();
+    let mut buckets = vec![Tile::ZERO; groups * BUCKETS];
+    let mut rows = vec![Tile::ZERO; CHUNK.min(n)];
+    let mut largest = vec![0.0f64; halves.len()];
+    let mut done = 0;
+    while done < options.count {
+        // the last tile may reach beyond the evaluations: what is beyond is summed as well,
+        // and not compared
+        let pairs = (options.count - done).min(TILE / 2);
+        let tables = buckets.as_chunks_mut::<BUCKETS>().0;
+        for first in (0..n).step_by(CHUNK) {
+            let rows = &mut rows[..CHUNK.min(n - first)];
+            advance(&mut powers, first, Tile::numbers(rows));
+            for (group, table) in tables.iter_mut().enumerate() {
+                let masks = &halves.masks[group * n + first..][..rows.len()];
+                for (mask, row) in masks.iter().zip(rows.iter()) {
+                    table[usize::from(*mask)].add(&row.0);
+                }
             }
         }
+        for (group, table) in tables.iter_mut().enumerate() {
+            // the last group may have fewer halves: its replicates have no higher bits
+            let bits = (halves.len() - group * GROUP).min(GROUP);
+            let mut sums = [Tile::ZERO; GROUP];
+            for (bit, sum) in sums.iter_mut().enumerate().take(bits).rev() {
+                // the buckets of the replicates in the half, and the ones of the others:
+                // added to those, the buckets are the ones of the halves before this one
+                let (others, own) = table[..2 << bit].split_at_mut(1 << bit);
+                for (other, own) in others.iter_mut().zip(own.iter()) {
+                    sum.add(&own.0);
+                    other.add(&own.0);
+                }
+            }
+            // what is left is the sum of all replicates
+            let total = table[0];
+            for (bit, sum) in sums.iter().enumerate().take(bits) {
+                let h = group * GROUP + bit;
+                let n1 = halves.sizes[h] as f64;
+                let n2 = (n - halves.sizes[h]) as f64;
+                let evaluations = (sum.0.as_chunks::<2>().0.iter()).zip(total.0.as_chunks::<2>().0);
+                for (sum, total) in evaluations.take(pairs) {
+                    let re = sum[0] / n1 - (total[0] - sum[0]) / n2;
+                    let im = sum[1] / n1 - (total[1] - sum[1]) / n2;
+                    largest[h] = largest[h].max(re * re + im * im);
+                }
+            }
+            table.fill(Tile::ZERO);
+        }
+        done += pairs;
     }
-    halves
-        .iter()
-        .zip(sums.chunks_exact(width))
-        .map(|(half, sum)| {
-            let n1 = half.len() as f64;
-            let n2 = (values.len() - half.len()) as f64;
-            let mut largest = 0.0f64;
-            for (sum, total) in sum
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .zip(total.as_chunks::<2>().0.iter())
-            {
-                let re = sum[0] / n1 - (total[0] - sum[0]) / n2;
-                let im = sum[1] / n1 - (total[1] - sum[1]) / n2;
-                largest = largest.max(re * re + im * im);
-            }
-            largest.sqrt()
-        })
-        .collect()
+    largest.into_iter().map(f64::sqrt).collect()
 }
 
 /// The EFECT error of every half: the largest error of the cells.
 fn errors_of(sample: &Sample, halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
     let mut largest = vec![0.0f64; halves.len()];
+    let halves = &Halves::new(sample.size(), halves);
     for errors in crate::map_cells(sample.cells(), |cell| cell_errors(cell, halves, options)) {
         for (largest, error) in largest.iter_mut().zip(errors) {
             *largest = largest.max(error);
@@ -473,7 +556,7 @@ mod tests {
 
     #[test]
     fn the_error_of_a_half_agrees_with_its_definition() {
-        // more replicates than a block, and an odd number of them
+        // more replicates than a chunk, and an odd number of them
         let sample = normal(301, 1, 5.0);
         let options = EcfOptions::default();
         let mut stream = Stream::new(9);
@@ -484,6 +567,57 @@ mod tests {
             let slow = direct(&sample, &half, &options);
             assert!((fast - slow).abs() < 1e-12, "{fast} {slow}");
         }
+    }
+
+    #[test]
+    fn the_errors_of_an_increment_agree_with_their_definition() {
+        // more replicates than a chunk and an odd number of them, and halves which fill
+        // their groups, which leave a group of fewer halves, and a single half
+        let sample = normal(611, 5, 2.0);
+        for increment in [100, 16, 13, 1] {
+            let options = SamplingOptions {
+                increment,
+                ..SamplingOptions::default()
+            };
+            let halves = halves_of(611, &options, 0);
+            let errors = increment_errors(&sample, &options, 0).unwrap();
+            assert_eq!((halves.len(), errors.len()), (increment, increment));
+            for (half, fast) in halves.iter().zip(errors) {
+                let slow = direct(&sample, half, &options.ecf);
+                assert!((fast - slow).abs() < 1e-12, "{fast} {slow}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_errors_do_not_depend_on_the_vectors_of_the_processor() {
+        let sample = normal(611, 6, 0.0);
+        let options = SamplingOptions::default();
+        let halves = Halves::new(611, &halves_of(611, &options, 3));
+        for cell in sample.cells() {
+            let bits = |errors: Vec<f64>| errors.into_iter().map(f64::to_bits).collect::<Vec<_>>();
+            assert_eq!(
+                bits(cell_errors(cell, &halves, &options.ecf)),
+                bits(cell_errors_plain(cell, &halves, &options.ecf))
+            );
+        }
+    }
+
+    #[test]
+    fn the_errors_of_a_sample_are_the_largest_ones_of_its_parts() {
+        // the parts of the times a page evaluates in its workers
+        let whole = normal(611, 7, 1.0);
+        let options = SamplingOptions::default();
+        let mut parts = Vec::new();
+        for (t, time) in [0.0, 1.0].into_iter().enumerate() {
+            let mut part = Sample::new(vec!["x".into()], vec![time]).unwrap();
+            part.push(&whole.cells()[t]).unwrap();
+            parts.push(increment_errors(&part, &options, 2).unwrap());
+        }
+        let merged: Vec<f64> = (parts[0].iter().zip(&parts[1]))
+            .map(|(a, b)| a.max(*b))
+            .collect();
+        assert_eq!(merged, increment_errors(&whole, &options, 2).unwrap());
     }
 
     #[test]

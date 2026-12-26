@@ -158,21 +158,96 @@ pub(crate) fn rows(values: &[f64], step: f64, width: usize, rows: &mut [f64]) {
     }
 }
 
+/// The powers of `exp(i x step)` of values, tile after tile of the evaluations: the rotation
+/// of every value and the power its next tile begins with.
+#[derive(Debug, Clone)]
+pub(crate) struct Powers {
+    sin: Vec<f64>,
+    cos: Vec<f64>,
+    re: Vec<f64>,
+    im: Vec<f64>,
+}
+
+impl Powers {
+    /// The powers of the values, before the first tile.
+    #[inline(always)]
+    pub(crate) fn new(values: &[f64], step: f64) -> Self {
+        let (sin, cos) = values.iter().map(|x| (x * step).sin_cos()).unzip();
+        Self {
+            sin,
+            cos,
+            re: vec![1.0; values.len()],
+            im: vec![0.0; values.len()],
+        }
+    }
+
+    /// Writes the next `W / 2` evaluations (real and imaginary parts interleaved) of the
+    /// values from `first` on, a row per value, and advances these values by them. The
+    /// numbers are the ones of [`rows`].
+    ///
+    /// It is a function of its own and not a part of its caller: only so the compiler knows
+    /// that the rows are no part of the powers, and advances the lanes together.
+    #[inline(never)]
+    pub(crate) fn advance<const W: usize>(&mut self, first: usize, rows: &mut [[f64; W]]) {
+        self.advance_inline(first, rows);
+    }
+
+    /// [`Self::advance`] with wide vectors.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    #[inline(never)]
+    pub(crate) fn advance_wide<const W: usize>(&mut self, first: usize, rows: &mut [[f64; W]]) {
+        self.advance_inline(first, rows);
+    }
+
+    #[inline(always)]
+    fn advance_inline<const W: usize>(&mut self, first: usize, rows: &mut [[f64; W]]) {
+        let range = first..first + rows.len();
+        let (sin, sin_rest) = self.sin[range.clone()].as_chunks::<LANES>();
+        let (cos, cos_rest) = self.cos[range.clone()].as_chunks::<LANES>();
+        let (re, re_rest) = self.re[range.clone()].as_chunks_mut::<LANES>();
+        let (im, im_rest) = self.im[range].as_chunks_mut::<LANES>();
+        let (rows, rows_rest) = rows.as_chunks_mut::<LANES>();
+        for ((((sin, cos), re), im), [a, b, c, d]) in sin.iter().zip(cos).zip(re).zip(im).zip(rows)
+        {
+            let pairs = (a.as_chunks_mut::<2>().0.iter_mut())
+                .zip(b.as_chunks_mut::<2>().0)
+                .zip(c.as_chunks_mut::<2>().0)
+                .zip(d.as_chunks_mut::<2>().0);
+            for (((a, b), c), d) in pairs {
+                (*a, *b, *c, *d) = (
+                    [re[0], im[0]],
+                    [re[1], im[1]],
+                    [re[2], im[2]],
+                    [re[3], im[3]],
+                );
+                for lane in 0..LANES {
+                    (re[lane], im[lane]) = (
+                        re[lane] * cos[lane] - im[lane] * sin[lane],
+                        re[lane] * sin[lane] + im[lane] * cos[lane],
+                    );
+                }
+            }
+        }
+        for ((((sin, cos), re), im), row) in (sin_rest.iter())
+            .zip(cos_rest)
+            .zip(re_rest)
+            .zip(im_rest)
+            .zip(rows_rest)
+        {
+            for pair in row.as_chunks_mut::<2>().0 {
+                *pair = [*re, *im];
+                (*re, *im) = (*re * cos - *im * sin, *re * sin + *im * cos);
+            }
+        }
+    }
+}
+
 /// Adds the row `row` to `sums`, number by number.
 #[inline(always)]
 pub(crate) fn add(sums: &mut [f64], row: &[f64]) {
     for (sum, value) in sums.iter_mut().zip(row) {
         *sum += value;
-    }
-}
-
-/// Adds four rows to `sums`, number by number and one row after the other: the sums of
-/// [`add`] for each row in its turn, with one pass over the sums instead of four.
-#[inline(always)]
-pub(crate) fn add4(sums: &mut [f64], rows: [&[f64]; 4]) {
-    let [a, b, c, d] = rows;
-    for ((((sum, a), b), c), d) in sums.iter_mut().zip(a).zip(b).zip(c).zip(d) {
-        *sum = *sum + a + b + c + d;
     }
 }
 
