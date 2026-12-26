@@ -74,13 +74,13 @@ below 0.075. `progress` receives the test of every size.
 >>> def progress(test):
 ...     print(test.size, round(test.statistic, 4), test.accepted)
 >>> outcome = efect.modeler(simulator, progress=progress)
-100 0.6678 False
-200 0.4799 False
-400 0.345 False
-3200 0.1174 False
-8740 0.073 True
+100 0.6778 False
+200 0.4806 False
+400 0.3461 False
+3200 0.1205 False
+9198 0.0704 True
 >>> outcome
-ModelerOutcome(accepted=True, size=8740, tests=5)
+ModelerOutcome(accepted=True, size=9198, tests=5)
 >>> round(outcome.power_law.b, 2)
 -0.5
 
@@ -92,9 +92,9 @@ standard deviation of the EFECT error of its test. Its JSON is the one of libSSR
 ```python
 >>> report = outcome.report
 >>> report.sample_size, report.ecf_evals.shape, report.ecf_tval.shape
-(4370, (11, 1, 100, 2), (11, 1))
+(4599, (11, 1, 100, 2), (11, 1))
 >>> round(report.error_metric_mean, 4), round(report.error_metric_stdev, 4)
-(0.0555, 0.0058)
+(0.0531, 0.0058)
 >>> report.write("efect_report.json")
 
 ```
@@ -120,7 +120,7 @@ own, here the same model with another seed, and tests whether it reproduces the 
 ... )
 >>> result = efect.compare(report, curator.sample(2 * report.sample_size))
 >>> result.reproduced, round(result.error, 4), result.p_value
-(True, 0.0519, 1.0)
+(True, 0.049, 1.0)
 
 ```
 
@@ -135,7 +135,7 @@ A model with another rate of the immigration (10.5 for 10) does not reproduce it
 ... )
 >>> result = efect.compare(report, changed.sample(2 * report.sample_size))
 >>> result.reproduced, round(result.error, 4), round(result.p_value, 4)
-(False, 0.3003, 0.0025)
+(False, 0.3008, 0.002)
 >>> result.variable, result.time
 ('X', 50.0)
 
@@ -163,7 +163,7 @@ a Wiener process in numpy:
 ...     return values
 >>> outcome = efect.modeler(replicates, variables=["W"], times=times, threshold=0.1)
 >>> outcome.accepted, [test.size for test in outcome.tests]
-(True, [100, 200, 400, 3200, 4418])
+(True, [100, 200, 400, 3200, 4552])
 
 ```
 
@@ -176,7 +176,7 @@ its first half, and `efect_error` is the EFECT error of two samples:
 >>> sample = efect.Sample.from_array(values, ["W"], times)
 >>> errors = efect.test_reproducibility(sample)
 >>> errors.converged, len(errors), round(errors.mean + 3 * errors.stdev, 4)
-(True, 300, 0.1411)
+(True, 500, 0.141)
 >>> report = efect.EfectReport.from_sample(
 ...     sample.subsample(0, 1000),
 ...     error_metric_mean=errors.mean,
