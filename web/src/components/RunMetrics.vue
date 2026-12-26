@@ -155,7 +155,11 @@ const summary = computed(
         <div v-for="part in parts" :key="part.key" class="flex items-center gap-1.5">
           <span class="size-2 shrink-0 rounded-full" :style="{ background: part.colour }" />
           <dt>{{ part.label }}</dt>
-          <dd :data-time="part.key" class="font-medium text-slate-700 dark:text-slate-200">
+          <dd
+            :data-time="part.key"
+            :data-seconds="part.seconds.toFixed(4)"
+            class="font-medium text-slate-700 dark:text-slate-200"
+          >
             {{ duration(part.seconds) }}
           </dd>
         </div>
