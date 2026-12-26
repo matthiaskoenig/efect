@@ -206,6 +206,51 @@ of the shape `(count, 2)`, the real and the imaginary part), `final_value` (`eva
 
 ```
 
+## Events and net rates
+
+The events of a model execute in a simulation of Gillespie as in a deterministic one. The
+example `dosing` gives a second dose of 100 molecules into its depot at the time 12:
+
+```python
+>>> dosing = efect.Simulator("examples/dosing/model.xml", times=[0, 11.999, 12])
+>>> depot = dosing.replicates(0, 200)[:, :, 0]
+>>> float(depot[:, 0].max()), bool(depot[:, 1].max() < 20), bool(depot[:, 2].min() >= 100)
+(100.0, True, True)
+
+```
+
+A kinetic law which becomes negative is no propensity: by default it fails the replicate.
+The model `net_rate.xml` of the tests writes a reversible reaction as one reaction `A -> B`
+with the net rate `k1 * A - k2 * B`, and starts from 50 `B` and no `A`:
+
+```python
+>>> net_rate = "crates/sim/tests/models/net_rate.xml"
+>>> efect.Simulator(net_rate, times=[0, 100, 200]).replicates(0, 1)  # doctest: +ELLIPSIS
+Traceback (most recent call last):
+    ...
+RuntimeError: the replicate 0 failed: ...the propensity of the reaction J is -5: ...
+
+```
+
+`negative_propensity="reverse"` fires such a reaction in its reverse direction, with the
+absolute value of the law as its propensity:
+
+```python
+>>> reverse = efect.Simulator(
+...     net_rate, times=[0, 100, 200], negative_propensity="reverse"
+... )
+>>> reverse.replicates(0, 1)[0].tolist()
+[[0.0, 50.0], [25.0, 25.0], [25.0, 25.0]]
+
+```
+
+This simulates the process of the net rate. It is the process of the reversible reaction
+only where the law is forward minus backward mass action and one of the two directions
+vanishes; where both are active the firings which cancel are left out, so the noise is
+smaller, and at the equilibrium nothing fires: every replicate ends at 25 and 25
+([Net rates](cli.md#net-rates)). A curator uses the setting of the modeler, since a report
+does not hold it. The deterministic method ignores the setting.
+
 ## Threads and errors
 
 The simulations and the tests for reproducibility release the global interpreter lock, so

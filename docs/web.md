@@ -28,10 +28,12 @@ The build needs two artifacts which are no sources of `web/`:
 - `js/efect.wasm`, the analysis: `node js/build.mjs`.
 - The runtime of sbmlsim-core (`runtime/engine.wasm`, `mathlib.wasm`, `compiler.wasm` of its
   npm package). The released package ships it. While the method of Gillespie is unreleased,
-  `package.json` depends on a local checkout
-  (`"sbmlsim-core": "file:/datam2/worktrees/sbmlsim-core-ssa/js"`), whose runtime is written by
-  a build of its command line: `sbmlsim-core runtime -o js/runtime` in that checkout. With the
-  release, the dependency becomes `"sbmlsim-core": "^<version>"` and nothing else changes: the
+  `package.json` depends on a snapshot of the package in a local directory
+  (`"sbmlsim-core": "file:/datam2/builds/sbmlsim-core-npm"`), which is the unpacked tarball of
+  `npm pack` in `js/` of a checkout of sbmlsim-core, after a build of its command line wrote
+  the runtime there (`cargo build --release -p sbmlsim-cli --features browser`, then
+  `sbmlsim-core runtime -o js/runtime`). The snapshot is the one of the commit the crates
+  depend on (`Cargo.toml`). With the release, the dependency becomes `"sbmlsim-core": "^<version>"` and nothing else changes: the
   page imports `sbmlsim-core`, `sbmlsim-core/compile` and `sbmlsim-core/runtime/*.wasm?url`
   only.
 
@@ -92,8 +94,9 @@ never loads or runs WebAssembly.
    own efect module and an empty sample of the times of its part. A `SimPool` of
    `hardwareConcurrency - 1` workers loads the model; each worker instantiates its own engine
    and prepares the same request (`selections: ["time", ...variables]`, `output: {times}`,
-   `settings.method`, `seed`). The first worker loads alone, so a model the engine refuses
-   (events under Gillespie) fails once, with the message of the engine. Simulations and tests
+   `settings.method`, `settings.negative_propensity` where it is `"reverse"`, `seed`). The
+   first worker loads alone, so a model the engine refuses (a rate rule under Gillespie) fails
+   once, with the message of the engine. Simulations and tests
    take turns, so the two kinds of worker share the cores.
 3. **Simulate**: the replicate `i` is the point `i` of the prepared request
    (`instance.simulatePrepared(plan, [], i)`), so its values depend on the seed and `i` only,

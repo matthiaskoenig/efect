@@ -107,6 +107,11 @@ $ efect modeler examples/bistable/model.xml --end 10 --method gillespie
 error: unsupported: the method gillespie does not simulate model bistable with the kinetic law of _J1, which depends on the time
 ```
 
+The events of a model execute in a simulation of Gillespie as in a deterministic one
+(the example [`dosing`](examples.md#dosing)). A trigger may compare the time with a value
+(`time >= 12`); the engine refuses every other trigger which reads the time, as it refuses
+rate rules, algebraic rules, delays and kinetic laws which depend on the time.
+
 With `--json` the result is one object, with the throughput in numbers:
 
 ```json

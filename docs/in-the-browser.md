@@ -30,7 +30,17 @@ An example opens with the setup its report was written with. For a model of your
 - **Method.** *Gillespie* fires the reactions at random times. *Deterministic with
   distributions* integrates differential equations and is for models whose initial values or
   parameters draw from distributions (SBML distrib). A model the method of Gillespie cannot
-  simulate (events, rate rules, kinetic laws which depend on the time) says so here.
+  simulate (rate rules, delays, kinetic laws which depend on the time) says so here. The
+  events of a model execute with both methods (the example `dosing`).
+- **Fire a negative kinetic law in reverse.** Shown for the method of Gillespie, and off by
+  default: a kinetic law which becomes negative then ends the run with an error which names
+  the reaction. Switched on, the reaction fires in its reverse direction with the absolute
+  value of the law as its propensity, which runs a model that writes a reversible reaction as
+  one net rate. This is exact only when the net law is forward minus backward mass action and
+  one of the two directions vanishes; where both are active, the firings which cancel are left
+  out, so the noise is smaller than the one of the two reactions and nothing fires at an
+  equilibrium ([Net rates](cli.md#net-rates)). The setting is part of the setup: a curator
+  needs the one of the modeler.
 - **Variables.** The species whose distributions are tested. Fewer variables need fewer
   replicates.
 - **Simulation end and steps.** The results are compared at the times from 0 to the end in

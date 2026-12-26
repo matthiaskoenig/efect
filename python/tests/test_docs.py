@@ -15,7 +15,8 @@ def test_the_examples_of_the_documentation(
 ) -> None:
     # the examples run from the root of the repository and write beside it: here into
     # a directory of their own, with the models of the repository
-    (tmp_path / "examples").symlink_to(ROOT / "examples", target_is_directory=True)
+    for directory in ("examples", "crates"):
+        (tmp_path / directory).symlink_to(ROOT / directory, target_is_directory=True)
     monkeypatch.chdir(tmp_path)
     results = doctest.testfile(
         str(ROOT / "docs" / "python.md"), module_relative=False, encoding="utf-8"

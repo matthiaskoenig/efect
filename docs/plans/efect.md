@@ -48,6 +48,8 @@ the command line, from Python and in a browser with no server. It belongs to the
   modeler. The curator of the tools defaults to another seed.
 - A stochastic simulation which silently gives numbers for a model it has no meaning for.
   The engine refuses a negative propensity and a negative amount; `efect` reports that.
+  Firing a negative kinetic law in reverse is a setting a user asks for by name
+  (`negative_propensity`), never a default, and every interface says what it simulates.
 
 ## Approaches
 
@@ -158,6 +160,24 @@ simulates the replicate `i` as the point `i` of that request on a pool of engine
 sbmlsim-core derives the seed of a point from the seed of the request, for the firings of
 Gillespie and for the draws of distributions alike.
 
+The setup of a simulator (`efect_sim::Setup`) is the method, the variables, the times, the
+seed, values set before the initialization and `negative_propensity`: what the method of
+Gillespie does with a kinetic law which is negative. `error`, the default, fails the
+replicate. `reverse` fires the reaction in its reverse direction with the absolute value of
+the law as its propensity, which runs a model that writes a reversible reaction as one net
+rate. It is the process of that net rate; it is the process of the reversible reaction only
+where the law is forward minus backward mass action and one of the two directions vanishes,
+and has less noise elsewhere. The setting is in every interface which takes a setup:
+`--negative-propensity` of `efect modeler`, `curator` and `simulate`,
+`Simulator(negative_propensity=...)` of Python, the option *Fire a negative kinetic law in
+reverse* of the page (shown for the method of Gillespie) and `negative_propensity` of an
+entry of `examples/index.json`. An EFECT report is the one of libSSR and holds no setup, so a
+curator gives the setting of the modeler as they give the method.
+
+The events of a model execute in a simulation of Gillespie with the rules of a
+deterministic one. Draws of distrib are drawn in initial assignments and in event
+assignments.
+
 In the browser a page does the same with the JavaScript package of sbmlsim-core:
 `simulatePrepared(plan, [], i)` in a pool of workers.
 
@@ -178,16 +198,42 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 
 ## First version: limits
 
-- The method of Gillespie is on the branch `develop` of sbmlsim-core and not released. The
-  crates depend on the commit which added it (`Cargo.toml`). The web application depends on
-  the npm package of a local checkout (`web/package.json`), so it builds only where that
-  checkout is and is not part of the CI. Both become the release once sbmlsim-core 0.107.0
+- The method of Gillespie of sbmlsim-core is not released. The crates depend on the commit
+  `1dfb30a9` of its branch `feat/ssa-events` (`Cargo.toml`), which becomes sbmlsim-core
+  0.107.0. The web application depends on a snapshot of the npm package of that commit in a
+  local directory (`web/package.json`, `docs/web.md`), so it builds only where that
+  directory is and is not part of the CI. Both become the release once sbmlsim-core 0.107.0
   exists.
-- The method of Gillespie of sbmlsim-core in its first version refuses events, rate rules,
-  algebraic rules, delays and kinetic laws which depend on the time, and fails on a
-  negative propensity or amount. Models written in concentrations for differential
-  equations (the three BioModels cases of the paper) therefore do not run with it; roadrunner
-  simulates them, with amounts which leave the non-negative integers.
+- What the method of Gillespie of sbmlsim-core simulates since that commit: the events of a
+  model (triggers of the state, and triggers which compare the time with a value), draws of
+  distrib in event assignments, and, on request, a negative kinetic law as a firing in
+  reverse. It evaluates only the propensities a firing changes, which is faster
+  (`docs/performance.md`); the reports of the 13 examples of the first version, written
+  again with it, are the same files to the bit.
+- What it refuses: rate rules, algebraic rules, delays, kinetic laws which depend on the
+  time, and a trigger which reads the time other than by a comparison with a value. A
+  negative propensity (by default) and a negative amount end a run; nothing is clamped.
+- The three BioModels cases of the paper (Liu2012 `MODEL2004140002`, Lo2005
+  `MODEL1805160001`, Banerjee2008 `MODEL2001130001`) are not included. They are models of
+  rate equations whose amounts are on the scale of concentrations (`VII` starts at 1e-8, `z`
+  at 0.005, `Mx` at 6.4), and a firing changes an amount by one whole particle, so the first
+  firing which consumes such a species takes it below zero:
+
+  | case | `negative_propensity: error` | `reverse` |
+  |---|---|---|
+  | Liu2012 | `the propensity of the reaction reaction_for_Y is -6.000923076923076` (t = 0.2756) | `the reaction reaction_for_Mx_consumption takes the amount of Mx from 0.40000000000000036 to -0.5999999999999996` (t = 1.537) |
+  | Lo2005 | `the reaction R01_forward takes the amount of VII from 0.00000001 to -0.99999999` (t = 3.449) | the same |
+  | Banerjee2008 | `the reaction Removal_of_the_interleukin_production takes the amount of z from 0.005 to -0.995` (t = 1.575) | the same |
+
+  (`efect simulate`, seed 0, replicate 0, the variables and the end of the paper, 51 times.)
+  Firing in reverse does not help: it is no matter of the sign of a law. What is needed is a
+  conversion to particle numbers with a system size `omega`: amounts times `omega`, and
+  every law `v(x)` as `omega * v(x / omega)`. The models do not state the size, and it sets
+  the noise, so the converted model would be one of ours. The models are not bent; a
+  conversion as a tool of its own is open (step 11). The paper ran them with another
+  simulator, the Gillespie integrator of libRoadRunner, which simulates them as written,
+  with amounts which leave the non-negative whole numbers. `docs/examples.md` states the
+  same for a reader of the documentation.
 - The examples compare at 51 times instead of the 1001 of the paper.
 - The stochastic differential equation and agent based cases of the paper are not included.
 - Nothing is published: no crate, wheel, npm package or site.
@@ -199,7 +245,8 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 2. Done - `efect-sim` on the batch workers of sbmlsim-core, tests on the examples.
 3. Done - `efect-cli` with end to end tests.
 4. Done - `efect-wasm` and `js/` with tests in Node.
-5. Done - `examples/`: 13 models from the paper with reports written by the command line.
+5. Done - `examples/`: 13 models from the paper with reports written by the command line,
+   and `dosing`, a model with an event in a simulation of Gillespie.
 6. Done - `efect-python` with the validation against libSSR (`python/tests`).
 7. Done - `web/`: modeler and curator in the browser, the analysis in parts of the times on
    all cores.
@@ -210,8 +257,11 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 9. Open - switch the dependency to the release of sbmlsim-core, CI of the web application
    (the workflow in `.github/workflows/ci.yml` is written for that state), releases to PyPI
    and npm, deployment of the site in the CI.
-10. Open - a benchmark against libSSR, the examples at the 1001 times of the paper, events
-   in the method of Gillespie (sbmlsim-core), tau leaping.
+10. Done - events in the method of Gillespie and the propensities of the changed reactions
+   only (sbmlsim-core), with the setting `negative_propensity` in every interface.
+11. Open - a benchmark against libSSR, the examples at the 1001 times of the paper, tau
+   leaping, and a conversion of a model of rate equations to particle numbers with a system
+   size, which the three BioModels cases of the paper need.
 
 ## Acceptance
 
