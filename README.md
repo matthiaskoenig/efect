@@ -12,8 +12,11 @@ their distributions are. `efect` covers both sides of that:
   report**.
 - A **curator** simulates a sample of their own and tests it against the report.
 
-The web application runs both in the browser, with no server behind it:
-<https://matthiaskoenig.github.io/efect/>.
+- **Web application**: <https://matthiaskoenig.github.io/efect/> runs both in the browser,
+  with no server behind it.
+- **Documentation**: <https://matthiaskoenig.github.io/efect/docs/> has the method with its
+  mathematics, a walk through the web application, the command line, Python, JavaScript, the
+  examples and the performance.
 
 The analysis is written in Rust. The replicates come from
 [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core): the stochastic simulation
@@ -35,8 +38,11 @@ examples/seir/model.xml: 5 variables at 51 times
       400    0.313479    0.021842    0.379006     700
      3200    0.111365    0.008022    0.135430     300
     11294    0.059038    0.004227    0.071718     200  accepted
-reproducible: EFECT sample size 11294, EFECT error 0.059038 +- 0.004227 (6.4 s)
+reproducible: EFECT sample size 11294, EFECT error 0.059038 +- 0.004227 (5.3 s)
 report: efect_report.json
+simulated: 11,294 replicates, 2,397 per second on 20 threads, 2,879,970 values
+firings:   1,161,334,310, 246,477,520 per second
+time:      compile 0.00 s, simulation 4.71 s, analysis 0.61 s
 
 $ efect curator efect_report.json examples/seir/model.xml
 reported:  sample size 5647, EFECT error 0.059038 +- 0.004227
@@ -44,6 +50,9 @@ curator:   sample size 11294, EFECT error 0.059202 +- 0.004304 (500 evaluations)
 compared:  EFECT error 0.056666 (largest for E at the time 6)
 p-value:   1.000000 at the significance level 0.05
 reproduced
+simulated: 11,294 replicates, 2,358 per second on 20 threads, 2,879,970 values
+firings:   1,161,736,468, 242,548,488 per second
+time:      compile 0.00 s, simulation 4.79 s, analysis 0.80 s
 ```
 
 `efect curator report.json --sample sample.csv` tests the results of another simulator,
@@ -65,9 +74,11 @@ simulator are analysed.
 
 ## Browser
 
-`js/` is the analysis as a WebAssembly module with a JavaScript wrapper, `web/` the
-application which runs modeler and curator in a page with no server
-([docs/web.md](docs/web.md)).
+`js/` is the analysis as a WebAssembly module with a JavaScript wrapper
+([docs/javascript.md](docs/javascript.md)), `web/` the application which runs modeler and
+curator in a page with no server
+([how to use it](https://matthiaskoenig.github.io/efect/docs/in-the-browser/),
+[how it is built](docs/web.md)).
 
 ## Repository
 
@@ -80,6 +91,8 @@ application which runs modeler and curator in a page with no server
 | `crates/wasm`, `js/` | the WebAssembly module and its wrapper |
 | `web/` | the web application |
 | `examples/` | the models of the paper with their reports |
+| `docs/`, `zensical.toml` | the documentation site |
+| `scripts/` | the build of the site, the page of the examples |
 
 ## Development
 
@@ -90,9 +103,18 @@ cargo fmt --check
 node js/build.mjs && (cd js && npm test)
 ```
 
+The documentation is built with [zensical](https://zensical.org) (`pip install zensical`):
+`zensical serve` shows it while it is written, `zensical build --clean --strict` builds it
+into `site/`. `scripts/site.sh` builds the web application and the documentation into one
+directory, as they are served. `docs/examples.md` is written by `scripts/examples_doc.py`,
+the images of `docs/in-the-browser.md` by `web/scripts/doc-screenshots.mjs`, and
+[docs/performance.md](docs/performance.md) says how the stages of a run are measured.
+
 ## License
 
-MIT. The examples are from <https://github.com/tjsego/ssr_project_2024> (MIT).
+MIT. The examples are from <https://github.com/tjsego/ssr_project_2024> (MIT), the
+repository of the publication; [libSSR](https://github.com/tjsego/libSSR) is its reference
+implementation.
 
 ## Citation
 
