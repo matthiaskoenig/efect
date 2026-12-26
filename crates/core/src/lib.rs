@@ -41,3 +41,21 @@ pub const EFECT_LEVEL: u32 = 0;
 
 /// The EFECT version of the reports of this crate.
 pub const EFECT_VERSION: u32 = 0;
+
+/// The value of `map` for every item, in the order of the items: on every core with the
+/// feature `parallel`. The items are the cells of a sample, which are independent, so the
+/// values do not depend on the threads.
+pub(crate) fn map_cells<I: Sync, T: Send>(
+    items: &[I],
+    map: impl Fn(&I) -> T + Sync + Send,
+) -> Vec<T> {
+    #[cfg(feature = "parallel")]
+    {
+        use rayon::prelude::*;
+        items.par_iter().map(map).collect()
+    }
+    #[cfg(not(feature = "parallel"))]
+    {
+        items.iter().map(map).collect()
+    }
+}

@@ -88,12 +88,27 @@ impl ErrorSample {
     }
 }
 
-/// The replicates a block of the evaluations holds: its values of one cell fit a cache.
-const BLOCK: usize = 128;
+/// The replicates a block of the evaluations holds: its rows fit the first cache of a
+/// processor, and a half has enough of them for passes of four rows over its sum.
+const BLOCK: usize = 32;
 
 /// The error of every half of `halves` (ascending indices of the replicates of a half, the
 /// other half is the rest) for the values of one cell.
 fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
+    ecf::dispatch!(
+        cell_errors_wide(values, halves, options),
+        cell_errors_inline
+    )
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn cell_errors_wide(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
+    cell_errors_inline(values, halves, options)
+}
+
+#[inline(always)]
+fn cell_errors_inline(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
     let (_, stdev) = ecf::mean_stdev(values);
     if stdev == 0.0 || !stdev.is_finite() {
         // a cell without variance is the same in every half
@@ -105,21 +120,13 @@ fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec
     let mut total = vec![0.0; width];
     let mut sums = vec![0.0; halves.len() * width];
     let mut cursors = vec![0usize; halves.len()];
-    let mut block = vec![0.0; BLOCK * width];
+    let mut block = vec![0.0; BLOCK.min(values.len()) * width];
     for (b, chunk) in values.chunks(BLOCK).enumerate() {
         let first = b * BLOCK;
         // the evaluations of every replicate of the block: the powers of exp(i x step)
-        for (row, x) in block.chunks_exact_mut(width).zip(chunk) {
-            let (sin, cos) = (x * step).sin_cos();
-            let (mut re, mut im) = (1.0, 0.0);
-            for pair in row.as_chunks_mut::<2>().0 {
-                pair[0] = re;
-                pair[1] = im;
-                (re, im) = (re * cos - im * sin, re * sin + im * cos);
-            }
-            for (sum, value) in total.iter_mut().zip(row.iter()) {
-                *sum += value;
-            }
+        ecf::rows(chunk, step, width, &mut block);
+        for row in block.chunks_exact(width).take(chunk.len()) {
+            ecf::add(&mut total, row);
         }
         let end = (first + chunk.len()) as u32;
         for ((half, cursor), sum) in halves
@@ -127,12 +134,21 @@ fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec
             .zip(&mut cursors)
             .zip(sums.chunks_exact_mut(width))
         {
-            while let Some(&i) = half.get(*cursor).filter(|i| **i < end) {
-                let at = (i as usize - first) * width;
-                for (sum, value) in sum.iter_mut().zip(&block[at..at + width]) {
-                    *sum += value;
-                }
+            // the replicates of the half within the block, four rows to a pass over the sum
+            let from = *cursor;
+            while half.get(*cursor).is_some_and(|i| *i < end) {
                 *cursor += 1;
+            }
+            let row = |i: u32| {
+                let at = (i as usize - first) * width;
+                &block[at..at + width]
+            };
+            let (fours, rest) = half[from..*cursor].as_chunks::<4>();
+            for four in fours {
+                ecf::add4(sum, four.map(row));
+            }
+            for i in rest {
+                ecf::add(sum, row(*i));
             }
         }
     }
@@ -160,29 +176,13 @@ fn cell_errors(values: &[f64], halves: &[Vec<u32>], options: &EcfOptions) -> Vec
 
 /// The EFECT error of every half: the largest error of the cells.
 fn errors_of(sample: &Sample, halves: &[Vec<u32>], options: &EcfOptions) -> Vec<f64> {
-    let largest = |mut a: Vec<f64>, b: Vec<f64>| {
-        for (a, b) in a.iter_mut().zip(b) {
-            *a = a.max(b);
+    let mut largest = vec![0.0f64; halves.len()];
+    for errors in crate::map_cells(sample.cells(), |cell| cell_errors(cell, halves, options)) {
+        for (largest, error) in largest.iter_mut().zip(errors) {
+            *largest = largest.max(error);
         }
-        a
-    };
-    #[cfg(feature = "parallel")]
-    {
-        use rayon::prelude::*;
-        sample
-            .cells()
-            .par_iter()
-            .map(|cell| cell_errors(cell, halves, options))
-            .reduce(|| vec![0.0; halves.len()], largest)
     }
-    #[cfg(not(feature = "parallel"))]
-    {
-        sample
-            .cells()
-            .iter()
-            .map(|cell| cell_errors(cell, halves, options))
-            .fold(vec![0.0; halves.len()], largest)
-    }
+    largest
 }
 
 fn check_options(options: &SamplingOptions) -> Result<(), Error> {
@@ -232,7 +232,8 @@ pub fn error_of_halves(sample: &Sample, half: &[u32], options: &EcfOptions) -> R
 }
 
 /// The halves of the increment `increment` of a test for reproducibility of a sample of `n`
-/// replicates: they depend on the seed and the index of the increment only.
+/// replicates, each the ascending indices of its replicates: they depend on the seed and the
+/// index of the increment only.
 #[must_use]
 pub fn halves_of(n: usize, options: &SamplingOptions, increment: usize) -> Vec<Vec<u32>> {
     let seed = Stream::new(options.seed).next_u64()
@@ -425,16 +426,16 @@ pub fn error_of_samples(
     if reference.size() == 0 || other.size() == 0 {
         return Err(Error::invalid("an empty sample has no ECF"));
     }
-    let cell = |(a, b): (&Vec<f64>, &Vec<f64>)| {
+    let cells: Vec<(&Vec<f64>, &Vec<f64>)> = reference.cells().iter().zip(other.cells()).collect();
+    let errors = crate::map_cells(&cells, |(a, b)| {
         let (_, stdev) = ecf::mean_stdev(a);
         let last = ecf::final_value(stdev, options.periods);
         ecf::compare(
             &ecf::ecf(a, last, options.count),
             &ecf::ecf(b, last, options.count),
         )
-    };
-    let cells = reference.cells().iter().zip(other.cells());
-    Ok(cells.map(cell).fold(0.0, f64::max))
+    });
+    Ok(errors.into_iter().fold(0.0, f64::max))
 }
 
 #[cfg(test)]

@@ -27,6 +27,24 @@ impl Default for EcfOptions {
     }
 }
 
+/// Calls `$wide`, the function `$inline` compiled for the wide vectors of the processor
+/// (AVX2 on x86-64), where the processor has them, and `$inline` itself elsewhere.
+///
+/// Both do the same operations on the same numbers in the same order, one number or several
+/// at once: the results are equal to the bit. `$inline` is `#[inline(always)]`, so that its
+/// body is compiled a second time within `$wide`.
+macro_rules! dispatch {
+    ($wide:ident($($argument:expr),*), $inline:ident) => {{
+        #[cfg(target_arch = "x86_64")]
+        if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: the processor has the feature the function is compiled for
+            return unsafe { $wide($($argument),*) };
+        }
+        $inline($($argument),*)
+    }};
+}
+pub(crate) use dispatch;
+
 /// The mean and the standard deviation (of the population) of the values.
 #[must_use]
 pub fn mean_stdev(values: &[f64]) -> (f64, f64) {
@@ -57,8 +75,27 @@ pub fn final_value(stdev: f64, periods: f64) -> f64 {
 /// with any evaluation in doubles.
 #[must_use]
 pub fn ecf(values: &[f64], final_value: f64, count: usize) -> Vec<f64> {
-    let mut sums = vec![0.0; 2 * count];
-    accumulate(values.iter().copied(), final_value, count, &mut sums);
+    dispatch!(ecf_wide(values, final_value, count), ecf_inline)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn ecf_wide(values: &[f64], final_value: f64, count: usize) -> Vec<f64> {
+    ecf_inline(values, final_value, count)
+}
+
+#[inline(always)]
+fn ecf_inline(values: &[f64], final_value: f64, count: usize) -> Vec<f64> {
+    let width = 2 * count;
+    let step = step(final_value, count);
+    let mut sums = vec![0.0; width];
+    let mut block = vec![0.0; BLOCK.min(values.len()) * width];
+    for chunk in values.chunks(BLOCK) {
+        rows(chunk, step, width, &mut block);
+        for row in block.chunks_exact(width).take(chunk.len()) {
+            add(&mut sums, row);
+        }
+    }
     let n = values.len() as f64;
     for sum in &mut sums {
         *sum /= n;
@@ -66,22 +103,76 @@ pub fn ecf(values: &[f64], final_value: f64, count: usize) -> Vec<f64> {
     sums
 }
 
-/// Adds the evaluations of every value to `sums` (real and imaginary parts interleaved).
-pub(crate) fn accumulate(
-    values: impl Iterator<Item = f64>,
-    final_value: f64,
-    count: usize,
-    sums: &mut [f64],
-) {
-    let step = step(final_value, count);
+/// The values whose evaluations are computed before they are summed: their rows fit the
+/// first cache of a processor.
+const BLOCK: usize = 16;
+
+/// The values whose powers advance together. The powers of one value are a chain in which
+/// every product waits for the one before: the chains of several values overlap, in the
+/// lanes of a vector where the processor has them.
+const LANES: usize = 4;
+
+/// The evaluations of every value, a row of `width` numbers (real and imaginary parts
+/// interleaved) per value: the powers of `exp(i x step)`.
+#[inline(always)]
+pub(crate) fn rows(values: &[f64], step: f64, width: usize, rows: &mut [f64]) {
+    let (values, rest) = values.as_chunks::<LANES>();
+    let mut rows = rows.chunks_exact_mut(width);
     for x in values {
+        let (mut sin, mut cos) = ([0.0; LANES], [0.0; LANES]);
+        for lane in 0..LANES {
+            (sin[lane], cos[lane]) = (x[lane] * step).sin_cos();
+        }
+        let (mut re, mut im) = ([1.0; LANES], [0.0; LANES]);
+        let (Some(a), Some(b), Some(c), Some(d)) =
+            (rows.next(), rows.next(), rows.next(), rows.next())
+        else {
+            unreachable!("a row for every value");
+        };
+        let pairs = (a.as_chunks_mut::<2>().0.iter_mut())
+            .zip(b.as_chunks_mut::<2>().0)
+            .zip(c.as_chunks_mut::<2>().0)
+            .zip(d.as_chunks_mut::<2>().0);
+        for (((a, b), c), d) in pairs {
+            (*a, *b, *c, *d) = (
+                [re[0], im[0]],
+                [re[1], im[1]],
+                [re[2], im[2]],
+                [re[3], im[3]],
+            );
+            for lane in 0..LANES {
+                (re[lane], im[lane]) = (
+                    re[lane] * cos[lane] - im[lane] * sin[lane],
+                    re[lane] * sin[lane] + im[lane] * cos[lane],
+                );
+            }
+        }
+    }
+    for (x, row) in rest.iter().zip(rows) {
         let (sin, cos) = (x * step).sin_cos();
         let (mut re, mut im) = (1.0, 0.0);
-        for pair in sums.as_chunks_mut::<2>().0 {
-            pair[0] += re;
-            pair[1] += im;
+        for pair in row.as_chunks_mut::<2>().0 {
+            *pair = [re, im];
             (re, im) = (re * cos - im * sin, re * sin + im * cos);
         }
+    }
+}
+
+/// Adds the row `row` to `sums`, number by number.
+#[inline(always)]
+pub(crate) fn add(sums: &mut [f64], row: &[f64]) {
+    for (sum, value) in sums.iter_mut().zip(row) {
+        *sum += value;
+    }
+}
+
+/// Adds four rows to `sums`, number by number and one row after the other: the sums of
+/// [`add`] for each row in its turn, with one pass over the sums instead of four.
+#[inline(always)]
+pub(crate) fn add4(sums: &mut [f64], rows: [&[f64]; 4]) {
+    let [a, b, c, d] = rows;
+    for ((((sum, a), b), c), d) in sums.iter_mut().zip(a).zip(b).zip(c).zip(d) {
+        *sum = *sum + a + b + c + d;
     }
 }
 
@@ -136,6 +227,36 @@ mod tests {
             let fast = ecf(&values, last, count);
             let slow = direct(&values, last, count);
             assert!(compare(&fast, &slow) < 1e-11, "{}", compare(&fast, &slow));
+        }
+    }
+
+    /// The ECF with the powers of one value after the other and a sum per value: what the
+    /// lanes, the blocks and the wide vectors must give to the bit.
+    fn one_by_one(values: &[f64], final_value: f64, count: usize) -> Vec<f64> {
+        let step = step(final_value, count);
+        let mut sums = vec![0.0; 2 * count];
+        for x in values {
+            let (sin, cos) = (x * step).sin_cos();
+            let (mut re, mut im) = (1.0, 0.0);
+            for pair in sums.as_chunks_mut::<2>().0 {
+                pair[0] += re;
+                pair[1] += im;
+                (re, im) = (re * cos - im * sin, re * sin + im * cos);
+            }
+        }
+        sums.iter().map(|sum| sum / values.len() as f64).collect()
+    }
+
+    #[test]
+    fn the_lanes_and_the_wide_vectors_change_no_bit() {
+        let mut stream = crate::rng::Stream::new(5);
+        // sizes which are no multiple of the lanes or of a block
+        for n in [1, 3, 4, 15, 16, 17, 63, 1001] {
+            let values: Vec<f64> = (0..n).map(|_| 50.0 + 7.0 * stream.normal()).collect();
+            let last = final_value(mean_stdev(&values).1.max(1.0), 5.0);
+            let expected = one_by_one(&values, last, 100);
+            assert_eq!(ecf(&values, last, 100), expected, "{n}");
+            assert_eq!(ecf_inline(&values, last, 100), expected, "{n}");
         }
     }
 

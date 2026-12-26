@@ -1,0 +1,5 @@
+# The module of a browser uses the vectors of WebAssembly (the fixed width SIMD of every
+# current browser and of Node): the sums of the test for reproducibility are two numbers at
+# once, which is no other result. See docs/performance.md.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]
