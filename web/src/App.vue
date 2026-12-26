@@ -4,6 +4,7 @@ import { RouterLink, RouterView } from "vue-router";
 import AppFooter from "./components/AppFooter.vue";
 import AppLogo from "./components/AppLogo.vue";
 import ThemeToggle from "./components/ThemeToggle.vue";
+import { DOCS_URL } from "./build";
 
 const TABS = [
   { name: "modeler", label: "Modeler" },
@@ -45,6 +46,14 @@ const TABS = [
           >
             {{ tab.label }}
           </RouterLink>
+          <!-- the documentation is a site of its own, served beside the page -->
+          <a
+            :href="DOCS_URL"
+            data-tab="docs"
+            class="flex items-center border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-slate-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 dark:text-slate-300 dark:hover:text-brand-300"
+          >
+            Docs
+          </a>
         </nav>
       </div>
     </header>

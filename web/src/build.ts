@@ -11,6 +11,18 @@ export const PAPER_URL = "https://doi.org/10.1038/s44260-026-00094-y";
 export const PAPER_CITATION =
   "Sego TJ, König M, Fonseca LL, et al. EFECT enables reliable and reproducible stochastic simulations across disciplines. npj Complex (2026).";
 
+/** The repository of the publication: the original code of EFECT and its test cases. */
+export const PAPER_REPOSITORY_URL = "https://github.com/tjsego/ssr_project_2024";
+
+/** libSSR, the library of the publication and the reference implementation of EFECT. */
+export const LIBSSR_URL = "https://github.com/tjsego/libSSR";
+
+/**
+ * The documentation, which is served beside the page: the method, the tools and how to use
+ * this application.
+ */
+export const DOCS_URL = `${import.meta.env.BASE_URL}docs/`;
+
 /** The simulation engine of the page. */
 export const SBMLSIM_CORE_URL = "https://github.com/matthiaskoenig/sbmlsim-core";
 

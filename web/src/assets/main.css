@@ -43,6 +43,20 @@ html.dark {
   --time-load: #56657b;
 }
 
+/* Running text in justified lines, with hyphens (the document is English) so the spaces of a
+   line stay even. A very narrow column has too few words in a line for that and is set
+   ragged. */
+.running-text {
+  text-align: justify;
+  hyphens: auto;
+  text-wrap: pretty;
+}
+@media (max-width: 22rem) {
+  .running-text {
+    text-align: left;
+  }
+}
+
 /* A test of a sample reports nothing between its start and its end, so the mark travels
    rather than fills. */
 @keyframes working {

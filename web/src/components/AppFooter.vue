@@ -5,6 +5,7 @@ import {
   APP_COMMIT,
   APP_VERSION,
   COMMIT_URL,
+  DOCS_URL,
   LAB_URL,
   PAPER_URL,
   REPOSITORY_URL,
@@ -38,7 +39,13 @@ const shortCommit = computed(() => APP_COMMIT.slice(0, 7));
         <a :href="REPOSITORY_URL" class="text-brand-700 hover:underline dark:text-brand-300"
           >GitHub</a
         >
-        (MIT) in the
+        (MIT), with its
+        <a
+          :href="DOCS_URL"
+          data-testid="footer-docs"
+          class="text-brand-700 hover:underline dark:text-brand-300"
+          >documentation</a
+        >, in the
         <a :href="LAB_URL" class="text-brand-700 hover:underline dark:text-brand-300"
           >lab of Matthias König</a
         >. If you use it in your work, cite
