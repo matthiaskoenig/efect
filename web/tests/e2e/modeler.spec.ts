@@ -54,7 +54,7 @@ test("an example runs to a reproducible verdict and its report downloads", async
   expect(report.variableNames).toEqual(["X"]);
   expect(report.simulationTimes).toHaveLength(51);
   expect(report.errorMetricMean).toBeLessThan(0.075);
-  const size = (await page.locator("[data-fact='size']").innerText()).replace(/\D/gu, "");
+  const size = (await page.locator("[data-fact='half']").innerText()).replace(/\D/gu, "");
   expect(report.sampleSize).toBe(Number(size));
   // the replicates and the halves of the tests are the ones of the command line, which wrote
   // the tests of the example: the accepted size is the same

@@ -250,13 +250,17 @@ async function curate(): Promise<void> {
           <VerdictBanner
             v-if="modeler.result.accepted"
             good
-            :title="`Reproducible with ${count(accepted.size / 2)} replicates`"
+            :title="`Reproducible with a sample of ${count(accepted.size)} replicates`"
           >
-            Two random halves of the sample of {{ count(accepted.size) }} replicates agree: the
-            EFECT error stays below {{ modeler.result.threshold }}.
+            Two random halves of the sample agree: the EFECT error stays below
+            {{ modeler.result.threshold }}. The report holds one half, a curator simulates the size
+            of the sample.
             <template #facts>
               <VerdictFact label="EFECT sample size">
-                <span data-fact="size">{{ count(accepted.size / 2) }}</span>
+                <span data-fact="size">{{ count(accepted.size) }}</span>
+              </VerdictFact>
+              <VerdictFact label="Reported half">
+                <span data-fact="half">{{ count(accepted.size / 2) }}</span>
               </VerdictFact>
               <VerdictFact label="EFECT error">
                 {{ significant(accepted.mean) }} &plusmn; {{ significant(accepted.stdev, 2) }}
