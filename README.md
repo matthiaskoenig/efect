@@ -27,19 +27,19 @@ distributions (SBML distrib). The reports are the JSON of
 $ efect modeler examples/seir/model.xml --end 100 --steps 50
 examples/seir/model.xml: 5 variables at 51 times
      size        mean       stdev   statistic   evals
-      100    0.629143    0.051320    0.783104     300
-      200    0.443930    0.033481    0.544372     500
-      400    0.315679    0.023928    0.387462     400
-     3200    0.111699    0.009593    0.140479     400
-    12428    0.056648    0.004129    0.069035     300  accepted
-reproducible: EFECT sample size 12428, EFECT error 0.056648 +- 0.004129 (8.9 s)
+      100    0.627550    0.049035    0.774653     200
+      200    0.443922    0.034316    0.546871     400
+      400    0.313479    0.021842    0.379006     700
+     3200    0.111365    0.008022    0.135430     300
+    11294    0.059038    0.004227    0.071718     200  accepted
+reproducible: EFECT sample size 11294, EFECT error 0.059038 +- 0.004227 (6.4 s)
 report: efect_report.json
 
 $ efect curator efect_report.json examples/seir/model.xml
-reported:  sample size 6214, EFECT error 0.056648 +- 0.004129
-curator:   sample size 12428, EFECT error 0.056369 +- 0.004225 (700 evaluations)
-compared:  EFECT error 0.061383 (largest for V at the time 60)
-p-value:   0.711840 at the significance level 0.05
+reported:  sample size 5647, EFECT error 0.059038 +- 0.004227
+curator:   sample size 11294, EFECT error 0.059202 +- 0.004304 (500 evaluations)
+compared:  EFECT error 0.056666 (largest for E at the time 6)
+p-value:   1.000000 at the significance level 0.05
 reproduced
 ```
 

@@ -182,9 +182,15 @@ impl Modeler {
     /// For a sample the test does not take.
     pub fn test(&mut self, sample: &Sample) -> Result<&SizeTest, Error> {
         let errors = reproducibility::sample_error(sample, &self.options.sampling)?;
+        Ok(self.record(errors))
+    }
+
+    /// Takes the evaluations of the test for reproducibility of a sample, which were sampled
+    /// elsewhere ([`reproducibility::Sampler`]): the result of its size.
+    pub fn record(&mut self, errors: ErrorSample) -> &SizeTest {
         let statistic = errors.mean + self.options.deviations * errors.stdev;
         self.tests.push(SizeTest {
-            size: sample.size(),
+            size: errors.size,
             mean: errors.mean,
             stdev: errors.stdev,
             evaluations: errors.errors.len(),
@@ -192,7 +198,7 @@ impl Modeler {
             accepted: statistic < self.options.threshold,
         });
         self.last = Some(errors);
-        Ok(self.tests.last().expect("the test"))
+        self.tests.last().expect("the test")
     }
 
     /// The evaluations of the EFECT error of the last test.

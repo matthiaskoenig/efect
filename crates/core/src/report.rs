@@ -117,6 +117,54 @@ impl EfectReport {
         self.ecf_tval[time * self.variable_names.len() + variable]
     }
 
+    /// The part of the report at the times of the indices `times`.
+    ///
+    /// # Panics
+    ///
+    /// If the range exceeds the times of the report.
+    #[must_use]
+    pub fn part(&self, times: std::ops::Range<usize>) -> Self {
+        let n = self.variable_names.len();
+        let k = n * 2 * self.ecf_nval;
+        Self {
+            simulation_times: self.simulation_times[times.clone()].to_vec(),
+            ecf_evals: self.ecf_evals[times.start * k..times.end * k].to_vec(),
+            ecf_tval: self.ecf_tval[times.start * n..times.end * n].to_vec(),
+            variable_names: self.variable_names.clone(),
+            ..*self
+        }
+    }
+
+    /// The report of `parts`, reports of the same sample at times which follow each other.
+    ///
+    /// # Errors
+    ///
+    /// Without parts, or for parts which differ in more than their times.
+    pub fn merge(parts: &[Self]) -> Result<Self, Error> {
+        let Some(first) = parts.first() else {
+            return Err(Error::report("no parts of a report"));
+        };
+        let mut merged = first.clone();
+        for part in &parts[1..] {
+            if part.variable_names != first.variable_names
+                || part.sample_size != first.sample_size
+                || part.ecf_nval != first.ecf_nval
+                || part.sig_figs != first.sig_figs
+                || part.level != first.level
+                || part.version != first.version
+                || part.error_metric_mean != first.error_metric_mean
+                || part.error_metric_stdev != first.error_metric_stdev
+            {
+                return Err(Error::report("the parts are not of one report"));
+            }
+            merged.simulation_times.extend(&part.simulation_times);
+            merged.ecf_evals.extend(&part.ecf_evals);
+            merged.ecf_tval.extend(&part.ecf_tval);
+        }
+        merged.validate()?;
+        Ok(merged)
+    }
+
     /// Checks that the report is complete and consistent.
     ///
     /// # Errors

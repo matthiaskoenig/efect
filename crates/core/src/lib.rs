@@ -28,12 +28,12 @@ pub mod reproducibility;
 pub mod rng;
 pub mod sample;
 
-pub use curator::{Comparison, CuratorOptions, compare, p_value};
+pub use curator::{Comparison, CuratorOptions, Distance, compare, p_value};
 pub use ecf::EcfOptions;
 pub use error::Error;
 pub use modeler::{Modeler, ModelerOptions, ModelerOutcome, SizeTest, Source};
 pub use report::EfectReport;
-pub use reproducibility::{ErrorSample, SamplingOptions};
+pub use reproducibility::{ErrorSample, Sampler, SamplingOptions};
 pub use sample::Sample;
 
 /// The EFECT level of the reports of this crate.

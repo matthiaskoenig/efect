@@ -121,6 +121,21 @@ impl Sample {
         Ok(())
     }
 
+    /// The part of the sample at the times of the indices `times`: the same replicates.
+    ///
+    /// # Panics
+    ///
+    /// If the range exceeds the times of the sample.
+    #[must_use]
+    pub fn part(&self, times: std::ops::Range<usize>) -> Self {
+        let n = self.variables.len();
+        Self {
+            variables: self.variables.clone(),
+            times: self.times[times.clone()].to_vec(),
+            cells: self.cells[times.start * n..times.end * n].to_vec(),
+        }
+    }
+
     /// The sample of the replicates `range`.
     ///
     /// # Panics

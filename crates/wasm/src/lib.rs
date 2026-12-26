@@ -27,10 +27,11 @@ use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
+use efect_core::curator::{self, Distance};
 use efect_core::ecf;
 use efect_core::modeler::Modeler;
 use efect_core::{
-    CuratorOptions, EcfOptions, EfectReport, ModelerOptions, Sample, SamplingOptions,
+    CuratorOptions, EcfOptions, EfectReport, ModelerOptions, Sample, Sampler, SamplingOptions,
     reproducibility,
 };
 use serde::Deserialize;
@@ -46,6 +47,7 @@ struct State {
     next: u32,
     samples: BTreeMap<u32, Sample>,
     modelers: BTreeMap<u32, Modeler>,
+    samplers: BTreeMap<u32, Sampler>,
 }
 
 thread_local! {
@@ -117,6 +119,83 @@ enum Request {
     },
     /// Checks a report and gives its summary.
     ReportValidate { report: Value },
+
+    // The operations below evaluate a sample in parts: samples of the same replicates with a
+    // part of the times each, which the workers of a page hold. A coordinator combines them.
+    /// The evaluations of one increment of the test for reproducibility of a sample or of a
+    /// part of one. The evaluations of a sample are the largest ones of its parts.
+    TestIncrement {
+        sample: u32,
+        #[serde(default)]
+        sampling: SamplingOptions,
+        increment: usize,
+    },
+    /// A new sampling of the test for reproducibility of a sample of `size` replicates.
+    SamplerCreate {
+        size: usize,
+        #[serde(default)]
+        sampling: SamplingOptions,
+    },
+    /// Takes the evaluations of the next increment, the data, into a sampling.
+    SamplerPush { sampler: u32 },
+    /// Ends a sampling and gives its evaluations.
+    SamplerFinish { sampler: u32 },
+    /// Ends a sampling and takes it as the test of the next size of a workflow.
+    ModelerRecord { modeler: u32, sampler: u32 },
+    /// The report of the first half of a sample or of a part of one, with the mean and the
+    /// standard deviation of the EFECT error of its test.
+    ReportOfSample {
+        sample: u32,
+        #[serde(default)]
+        options: EcfOptions,
+        error_mean: f64,
+        error_stdev: f64,
+        sig_figs: u32,
+    },
+    /// The part of a report at the times of the indices from `from` to before `to`.
+    ReportPart {
+        report: Value,
+        from: usize,
+        to: usize,
+    },
+    /// The report of its parts, in the order of their times.
+    ReportMerge { reports: Vec<Value> },
+    /// The sample of a curator as the test takes it, a new sample: the variables and times of
+    /// a report or of a part of one.
+    CuratorPrepare { report: Value, sample: u32 },
+    /// The sampling of the test for reproducibility of a curator.
+    CuratorSampling {
+        report: Value,
+        #[serde(default)]
+        options: CuratorOptions,
+    },
+    /// The distance of a random half of a prepared sample to a report, or of their parts.
+    CuratorDistance {
+        report: Value,
+        sample: u32,
+        #[serde(default)]
+        seed: u64,
+    },
+    /// The result of a curator from the distances of the parts and the sampling of the test
+    /// for reproducibility, which ends.
+    CuratorDecide {
+        distances: Vec<Distance>,
+        sampler: u32,
+        #[serde(default = "alpha")]
+        alpha: f64,
+    },
+}
+
+fn alpha() -> f64 {
+    CuratorOptions::default().alpha
+}
+
+fn sampler_state(sampler: &Sampler) -> Value {
+    json!({
+        "next": sampler.next(),
+        "evaluations": sampler.evaluations(),
+        "change": if sampler.change().is_finite() { json!(sampler.change()) } else { Value::Null },
+    })
 }
 
 fn sample(state: &State, handle: u32) -> Result<&Sample, String> {
@@ -331,6 +410,134 @@ fn answer(state: &mut State, request: Request, data: &[f64]) -> Result<Value, St
             let comparison =
                 efect_core::compare(&report, sample(state, handle)?, &options).map_err(text)?;
             serde_json::to_value(comparison).map_err(|e| e.to_string())
+        }
+        Request::TestIncrement {
+            sample: handle,
+            sampling,
+            increment,
+        } => {
+            let errors =
+                reproducibility::increment_errors(sample(state, handle)?, &sampling, increment)
+                    .map_err(text)?;
+            Ok(json!({ "errors": errors }))
+        }
+        Request::SamplerCreate { size, sampling } => {
+            let sampler = Sampler::new(size, &sampling).map_err(text)?;
+            let mut answer = sampler_state(&sampler);
+            state.next += 1;
+            answer["sampler"] = json!(state.next);
+            state.samplers.insert(state.next, sampler);
+            Ok(answer)
+        }
+        Request::SamplerPush { sampler } => {
+            let sampler = state
+                .samplers
+                .get_mut(&sampler)
+                .ok_or_else(|| format!("no sampler {sampler}"))?;
+            sampler.push(data).map_err(text)?;
+            Ok(sampler_state(sampler))
+        }
+        Request::SamplerFinish { sampler } => {
+            let sampler = state
+                .samplers
+                .remove(&sampler)
+                .ok_or_else(|| format!("no sampler {sampler}"))?;
+            serde_json::to_value(sampler.finish().map_err(text)?).map_err(|e| e.to_string())
+        }
+        Request::ModelerRecord { modeler, sampler } => {
+            let modeler = state
+                .modelers
+                .get_mut(&modeler)
+                .ok_or_else(|| format!("no modeler {modeler}"))?;
+            let errors = state
+                .samplers
+                .remove(&sampler)
+                .ok_or_else(|| format!("no sampler {sampler}"))?
+                .finish()
+                .map_err(text)?;
+            if modeler.next_size() != Some(errors.size) {
+                return Err(format!(
+                    "the sampling is of {} replicates, the next size of the workflow is {:?}",
+                    errors.size,
+                    modeler.next_size()
+                ));
+            }
+            let test = serde_json::to_value(modeler.record(errors)).map_err(|e| e.to_string())?;
+            let mut answer = modeler_state(modeler);
+            answer["test"] = test;
+            answer["errors"] = json!(modeler.last_errors().map(|errors| &errors.errors));
+            Ok(answer)
+        }
+        Request::ReportOfSample {
+            sample: handle,
+            options,
+            error_mean,
+            error_stdev,
+            sig_figs,
+        } => {
+            let sample = sample(state, handle)?;
+            let half = sample.subsample(0..sample.size() / 2);
+            let report = EfectReport::new(&half, &options, error_mean, error_stdev, sig_figs)
+                .map_err(text)?;
+            Ok(json!({ "report": report.to_value() }))
+        }
+        Request::ReportPart { report, from, to } => {
+            let report = EfectReport::from_value(&report).map_err(text)?;
+            if from >= to || to > report.simulation_times.len() {
+                return Err(format!("the report has no times from {from} to {to}"));
+            }
+            Ok(json!({ "report": report.part(from..to).to_value() }))
+        }
+        Request::ReportMerge { reports } => {
+            let parts: Vec<EfectReport> = reports
+                .iter()
+                .map(EfectReport::from_value)
+                .collect::<Result<_, _>>()
+                .map_err(text)?;
+            Ok(json!({ "report": EfectReport::merge(&parts).map_err(text)?.to_value() }))
+        }
+        Request::CuratorPrepare {
+            report,
+            sample: handle,
+        } => {
+            let report = EfectReport::from_value(&report).map_err(text)?;
+            let own = curator::prepare(&report, sample(state, handle)?).map_err(text)?;
+            let size = own.size();
+            state.next += 1;
+            state.samples.insert(state.next, own);
+            Ok(json!({ "sample": state.next, "size": size }))
+        }
+        Request::CuratorSampling { report, options } => {
+            let report = EfectReport::from_value(&report).map_err(text)?;
+            serde_json::to_value(curator::sampling(&report, &options)).map_err(|e| e.to_string())
+        }
+        Request::CuratorDistance {
+            report,
+            sample: handle,
+            seed,
+        } => {
+            let report = EfectReport::from_value(&report).map_err(text)?;
+            let distance =
+                curator::distance(&report, sample(state, handle)?, seed).map_err(text)?;
+            serde_json::to_value(distance).map_err(|e| e.to_string())
+        }
+        Request::CuratorDecide {
+            distances,
+            sampler,
+            alpha,
+        } => {
+            let distance = distances
+                .into_iter()
+                .reduce(Distance::merge)
+                .ok_or("no distances")?;
+            let errors = state
+                .samplers
+                .remove(&sampler)
+                .ok_or_else(|| format!("no sampler {sampler}"))?
+                .finish()
+                .map_err(text)?;
+            serde_json::to_value(curator::decide(distance, errors, alpha).map_err(text)?)
+                .map_err(|e| e.to_string())
         }
         Request::ReportValidate { report } => {
             let report = EfectReport::from_value(&report).map_err(text)?;
@@ -557,6 +764,103 @@ mod tests {
         let csv = ok(json!({"op": "sample_csv", "sample": sample}), &[]);
         let read = ok(json!({"op": "sample_from_csv", "csv": csv["csv"]}), &[]);
         assert_eq!(read["size"], json!(size));
+    }
+
+    #[test]
+    fn the_parts_of_a_sample_give_the_answers_of_the_whole() {
+        let all = replicates(3000, 4, 5.0);
+        let create = |times: Value, values: &[f64]| {
+            let sample = ok(
+                json!({"op": "sample_create", "variables": ["x"], "times": times}),
+                &[],
+            )["sample"]
+                .clone();
+            ok(json!({"op": "sample_push", "sample": sample}), values);
+            sample
+        };
+        let whole = create(json!([0.0, 1.0]), &all);
+        let column = |t: usize| -> Vec<f64> { all.chunks(2).map(|row| row[t]).collect() };
+        let parts = [
+            create(json!([0.0]), &column(0)),
+            create(json!([1.0]), &column(1)),
+        ];
+
+        // the test for reproducibility, increment by increment over the parts
+        let sample_parts = |parts: &[Value], sampling: &Value| -> Value {
+            let mut sampler = ok(
+                json!({"op": "sampler_create", "size": 3000, "sampling": sampling}),
+                &[],
+            );
+            let handle = sampler["sampler"].clone();
+            while let Some(increment) = sampler["next"].as_u64() {
+                let mut errors = vec![0.0f64; 100];
+                for part in parts {
+                    let answer = ok(
+                        json!({"op": "test_increment", "sample": part, "sampling": sampling,
+                               "increment": increment}),
+                        &[],
+                    );
+                    for (e, part) in errors.iter_mut().zip(answer["errors"].as_array().unwrap()) {
+                        *e = e.max(part.as_f64().unwrap());
+                    }
+                }
+                sampler = ok(json!({"op": "sampler_push", "sampler": handle}), &errors);
+            }
+            handle
+        };
+        let sampler = sample_parts(&parts, &json!({}));
+        let errors = ok(json!({"op": "sampler_finish", "sampler": sampler}), &[]);
+        let expected = ok(json!({"op": "test", "sample": whole}), &[]);
+        assert_eq!(errors, expected);
+
+        // the report of the parts
+        let report_of = |sample: &Value| {
+            ok(
+                json!({"op": "report_of_sample", "sample": sample, "error_mean": 0.05,
+                       "error_stdev": 0.005, "sig_figs": 6}),
+                &[],
+            )["report"]
+                .clone()
+        };
+        let report = report_of(&whole);
+        let merged = ok(
+            json!({"op": "report_merge", "reports": [report_of(&parts[0]), report_of(&parts[1])]}),
+            &[],
+        )["report"]
+            .clone();
+        assert_eq!(merged, report);
+
+        // the test of a curator over the parts
+        let expected = ok(
+            json!({"op": "compare", "report": report, "sample": whole}),
+            &[],
+        );
+        let sampling = ok(json!({"op": "curator_sampling", "report": report}), &[]);
+        let mut distances = Vec::new();
+        let mut prepared = Vec::new();
+        for (t, part) in parts.iter().enumerate() {
+            let piece = ok(
+                json!({"op": "report_part", "report": report, "from": t, "to": t + 1}),
+                &[],
+            )["report"]
+                .clone();
+            let own = ok(
+                json!({"op": "curator_prepare", "report": piece, "sample": part}),
+                &[],
+            )["sample"]
+                .clone();
+            distances.push(ok(
+                json!({"op": "curator_distance", "report": piece, "sample": own}),
+                &[],
+            ));
+            prepared.push(own);
+        }
+        let sampler = sample_parts(&prepared, &sampling);
+        let comparison = ok(
+            json!({"op": "curator_decide", "distances": distances, "sampler": sampler}),
+            &[],
+        );
+        assert_eq!(comparison, expected);
     }
 
     #[test]

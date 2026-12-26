@@ -185,13 +185,7 @@ fn errors_of(sample: &Sample, halves: &[Vec<u32>], options: &EcfOptions) -> Vec<
     }
 }
 
-fn check(sample: &Sample, options: &SamplingOptions) -> Result<(), Error> {
-    if sample.size() < 2 {
-        return Err(Error::invalid(format!(
-            "a sample of {} replicates has no two halves",
-            sample.size()
-        )));
-    }
+fn check_options(options: &SamplingOptions) -> Result<(), Error> {
     if options.ecf.count < 2 || !(options.ecf.periods > 0.0 && options.ecf.periods.is_finite()) {
         return Err(Error::invalid(
             "an ECF needs two evaluations at least over a positive number of periods",
@@ -201,6 +195,16 @@ fn check(sample: &Sample, options: &SamplingOptions) -> Result<(), Error> {
         return Err(Error::invalid("an increment of no evaluations"));
     }
     Ok(())
+}
+
+fn check(sample: &Sample, options: &SamplingOptions) -> Result<(), Error> {
+    if sample.size() < 2 {
+        return Err(Error::invalid(format!(
+            "a sample of {} replicates has no two halves",
+            sample.size()
+        )));
+    }
+    check_options(options)
 }
 
 /// The EFECT error of the halves of `sample` which `half` (ascending indices of replicates)
@@ -227,6 +231,149 @@ pub fn error_of_halves(sample: &Sample, half: &[u32], options: &EcfOptions) -> R
     Ok(errors_of(sample, &[half.to_vec()], options)[0])
 }
 
+/// The halves of the increment `increment` of a test for reproducibility of a sample of `n`
+/// replicates: they depend on the seed and the index of the increment only.
+fn halves_of(n: usize, options: &SamplingOptions, increment: usize) -> Vec<Vec<u32>> {
+    let seed = Stream::new(options.seed).next_u64()
+        ^ (increment as u64 + 1).wrapping_mul(0xd6e8_feb8_6659_fd93);
+    let mut stream = Stream::new(seed);
+    let mut scratch = Vec::new();
+    (0..options.increment)
+        .map(|_| stream.subset(n, n / 2, &mut scratch))
+        .collect()
+}
+
+/// The evaluations of the increment `increment` (from 0) of the test for reproducibility of
+/// `sample`.
+///
+/// The halves of an increment depend on the size of the sample, the seed and the index of the
+/// increment only. The evaluations of a sample are therefore the largest ones, evaluation by
+/// evaluation, of its parts: samples of the same replicates with a part of the times or
+/// variables each, which may be evaluated apart (in the workers of a page).
+///
+/// # Errors
+///
+/// For a sample of fewer than two replicates, or options without evaluations.
+pub fn increment_errors(
+    sample: &Sample,
+    options: &SamplingOptions,
+    increment: usize,
+) -> Result<Vec<f64>, Error> {
+    check(sample, options)?;
+    let halves = halves_of(sample.size(), options, increment);
+    Ok(errors_of(sample, &halves, &options.ecf))
+}
+
+/// The sampling of the EFECT error of a test for reproducibility: it takes the evaluations
+/// of the increments ([`increment_errors`]) one after the other and decides when the mean
+/// converged.
+#[derive(Debug, Clone)]
+pub struct Sampler {
+    size: usize,
+    options: SamplingOptions,
+    errors: Vec<f64>,
+    increments: usize,
+    mean: f64,
+    change: f64,
+    converged: bool,
+    done: bool,
+}
+
+impl Sampler {
+    /// A sampling of a sample of `size` replicates.
+    ///
+    /// # Errors
+    ///
+    /// For fewer than two replicates, or options without evaluations.
+    pub fn new(size: usize, options: &SamplingOptions) -> Result<Self, Error> {
+        if size < 2 {
+            return Err(Error::invalid(format!(
+                "a sample of {size} replicates has no two halves"
+            )));
+        }
+        check_options(options)?;
+        Ok(Self {
+            size,
+            options: *options,
+            errors: Vec::new(),
+            increments: 0,
+            mean: 0.0,
+            change: f64::INFINITY,
+            converged: false,
+            done: false,
+        })
+    }
+
+    /// The index of the increment to evaluate next, `None` once the sampling ended.
+    #[must_use]
+    pub fn next(&self) -> Option<usize> {
+        (!self.done).then_some(self.increments)
+    }
+
+    /// The number of evaluations so far.
+    #[must_use]
+    pub fn evaluations(&self) -> usize {
+        self.errors.len()
+    }
+
+    /// The relative change of the mean with the last increment.
+    #[must_use]
+    pub fn change(&self) -> f64 {
+        self.change
+    }
+
+    /// Takes the evaluations of the next increment.
+    ///
+    /// # Errors
+    ///
+    /// After the end of the sampling, or for evaluations which are not the ones of an
+    /// increment.
+    pub fn push(&mut self, errors: &[f64]) -> Result<(), Error> {
+        if self.done {
+            return Err(Error::invalid("the sampling ended"));
+        }
+        if errors.len() != self.options.increment || errors.iter().any(|e| !e.is_finite()) {
+            return Err(Error::invalid(format!(
+                "an increment is {} evaluations",
+                self.options.increment
+            )));
+        }
+        self.errors.extend_from_slice(errors);
+        self.increments += 1;
+        let mean = self.errors.iter().sum::<f64>() / self.errors.len() as f64;
+        if mean == 0.0 {
+            // equal halves, whatever the halves: nothing to converge
+            (self.change, self.converged, self.done) = (0.0, true, true);
+        } else if self.increments > 1 {
+            self.change = (mean - self.mean).abs() / self.mean;
+            self.converged = self.change < self.options.tolerance;
+            self.done = self.converged;
+        }
+        self.mean = mean;
+        if self.errors.len() >= self.options.max_evaluations {
+            self.done = true;
+        }
+        Ok(())
+    }
+
+    /// Ends the sampling: its evaluations.
+    ///
+    /// # Errors
+    ///
+    /// Without an increment.
+    pub fn finish(self) -> Result<ErrorSample, Error> {
+        if self.errors.is_empty() {
+            return Err(Error::invalid("a sampling without evaluations"));
+        }
+        Ok(ErrorSample::new(
+            self.size,
+            self.errors,
+            self.change,
+            self.converged,
+        ))
+    }
+}
+
 /// Samples the EFECT error of `sample` in the test for reproducibility.
 ///
 /// # Errors
@@ -247,41 +394,14 @@ pub fn sample_error_with(
     options: &SamplingOptions,
     progress: &mut dyn FnMut(usize) -> bool,
 ) -> Result<ErrorSample, Error> {
-    check(sample, options)?;
-    let n = sample.size();
-    let mut stream = Stream::new(options.seed);
-    let mut scratch = Vec::new();
-    let mut increment = |errors: &mut Vec<f64>| {
-        let halves: Vec<Vec<u32>> = (0..options.increment)
-            .map(|_| stream.subset(n, n / 2, &mut scratch))
-            .collect();
-        errors.extend(errors_of(sample, &halves, &options.ecf));
-    };
-    let mean = |errors: &[f64]| errors.iter().sum::<f64>() / errors.len() as f64;
-    let mut errors = Vec::new();
-    increment(&mut errors);
-    let mut current = mean(&errors);
-    let mut change = f64::INFINITY;
-    let mut converged = false;
-    while progress(errors.len()) {
-        if current == 0.0 {
-            // equal halves, whatever the halves: nothing to converge
-            (change, converged) = (0.0, true);
-            break;
-        }
-        if errors.len() >= options.max_evaluations {
-            break;
-        }
-        increment(&mut errors);
-        let next = mean(&errors);
-        change = (next - current).abs() / current;
-        current = next;
-        if change < options.tolerance {
-            converged = true;
+    let mut sampler = Sampler::new(sample.size(), options)?;
+    while let Some(increment) = sampler.next() {
+        sampler.push(&increment_errors(sample, options, increment)?)?;
+        if !progress(sampler.evaluations()) {
             break;
         }
     }
-    Ok(ErrorSample::new(n, errors, change, converged))
+    sampler.finish()
 }
 
 /// The EFECT error of two samples of the same variables and times: the largest distance of

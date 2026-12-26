@@ -76,25 +76,63 @@ pub fn p_value(mean: f64, stdev: f64, error: f64, n: usize) -> f64 {
     }
 }
 
-/// Tests whether `sample`, the curator's sample of twice the reported size at least, reproduces
-/// `report`.
-///
-/// The first `2 * sample_size` replicates are rounded to the significant figures of the
-/// report and tested for reproducibility, then a random half of them is compared with the
+/// The largest distance of the ECFs of a random half of a curator's sample to the ECFs of a
 /// report.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Distance {
+    /// The EFECT error: the largest distance over the times and the variables.
+    pub error: f64,
+    /// The time of the largest distance.
+    pub time: f64,
+    /// The variable of the largest distance.
+    pub variable: String,
+    /// The largest distance of every variable of the report.
+    pub variable_errors: Vec<f64>,
+}
+
+impl Distance {
+    /// The distance of two parts of a report: of the same variables and other times.
+    #[must_use]
+    pub fn merge(mut self, other: Self) -> Self {
+        for (a, b) in self.variable_errors.iter_mut().zip(&other.variable_errors) {
+            *a = a.max(*b);
+        }
+        if other.error > self.error {
+            (self.error, self.time, self.variable) = (other.error, other.time, other.variable);
+        }
+        self
+    }
+}
+
+fn check_alpha(alpha: f64) -> Result<(), Error> {
+    if !(alpha > 0.0 && alpha < 1.0) {
+        return Err(Error::invalid("a significance level is between 0 and 1"));
+    }
+    Ok(())
+}
+
+/// The sampling of the test for reproducibility of a curator: the ECF evaluations are the
+/// ones of the report.
+#[must_use]
+pub fn sampling(report: &EfectReport, options: &CuratorOptions) -> SamplingOptions {
+    SamplingOptions {
+        ecf: crate::EcfOptions {
+            count: report.ecf_nval.max(2),
+            ..options.sampling.ecf
+        },
+        ..options.sampling
+    }
+}
+
+/// The sample of a curator as the test takes it: the variables and times of `report` in its
+/// order, the first replicates up to twice the reported sample size, rounded to the
+/// significant figures of the report.
 ///
 /// # Errors
 ///
 /// If the sample has other variables or times than the report or is too small.
-pub fn compare(
-    report: &EfectReport,
-    sample: &Sample,
-    options: &CuratorOptions,
-) -> Result<Comparison, Error> {
+pub fn prepare(report: &EfectReport, sample: &Sample) -> Result<Sample, Error> {
     report.validate()?;
-    if !(options.alpha > 0.0 && options.alpha < 1.0) {
-        return Err(Error::invalid("a significance level is between 0 and 1"));
-    }
     let variables: Vec<usize> = report
         .variable_names
         .iter()
@@ -125,7 +163,6 @@ pub fn compare(
             sample.size()
         )));
     }
-    // the cells of the report, in its order
     let mut own = Sample::new(
         report.variable_names.clone(),
         report.simulation_times.clone(),
@@ -143,22 +180,34 @@ pub fn compare(
         own.push(&row)?;
     }
     own.round(report.sig_figs);
-    let sampling = SamplingOptions {
-        ecf: crate::EcfOptions {
-            count: report.ecf_nval.max(2),
-            ..options.sampling.ecf
-        },
-        ..options.sampling
-    };
-    let reproducibility = reproducibility::sample_error(&own, &sampling)?;
+    Ok(own)
+}
+
+/// The distance of a random half of `own`, a sample of [`prepare`], to `report`: the ECFs of
+/// the half on the domains of the report against the reported ones. The half depends on the
+/// size of the sample and the seed only, so the parts of a sample draw the same half.
+///
+/// # Errors
+///
+/// For a sample which is not the one of [`prepare`].
+pub fn distance(report: &EfectReport, own: &Sample, seed: u64) -> Result<Distance, Error> {
+    let size = 2 * report.sample_size;
+    if own.size() != size
+        || own.variables() != report.variable_names
+        || own.times() != report.simulation_times
+    {
+        return Err(Error::invalid(
+            "the sample is not the prepared sample of the report",
+        ));
+    }
     // a random half, from a stream of its own so the halves of the test do not repeat
-    let mut stream = Stream::new(options.sampling.seed ^ 0x4375_7261_746f_7221);
+    let mut stream = Stream::new(seed ^ 0x4375_7261_746f_7221);
     let half = stream.subset(size, report.sample_size, &mut Vec::new());
     let half = own.select(&half);
     let mut error = 0.0f64;
     let mut worst = (0, 0);
-    let mut variable_errors = vec![0.0f64; variables.len()];
-    for t in 0..times.len() {
+    let mut variable_errors = vec![0.0f64; report.variable_names.len()];
+    for t in 0..report.simulation_times.len() {
         for (v, variable_error) in variable_errors.iter_mut().enumerate() {
             let own = ecf::ecf(half.cell(t, v), report.final_value(t, v), report.ecf_nval);
             let distance = ecf::compare(&own, report.ecf(t, v));
@@ -169,22 +218,64 @@ pub fn compare(
             }
         }
     }
-    let p_value = p_value(
-        reproducibility.mean,
-        reproducibility.sample_stdev(),
-        error,
-        reproducibility.errors.len(),
-    );
-    Ok(Comparison {
+    Ok(Distance {
         error,
         time: report.simulation_times[worst.0],
         variable: report.variable_names[worst.1].clone(),
         variable_errors,
+    })
+}
+
+/// The result of the test of a curator from its parts: the distance to the report and the
+/// test for reproducibility of the curator's sample.
+///
+/// # Errors
+///
+/// For a significance level outside of 0 to 1.
+pub fn decide(
+    distance: Distance,
+    reproducibility: ErrorSample,
+    alpha: f64,
+) -> Result<Comparison, Error> {
+    check_alpha(alpha)?;
+    let p_value = p_value(
+        reproducibility.mean,
+        reproducibility.sample_stdev(),
+        distance.error,
+        reproducibility.errors.len(),
+    );
+    Ok(Comparison {
+        error: distance.error,
+        time: distance.time,
+        variable: distance.variable,
+        variable_errors: distance.variable_errors,
         p_value,
-        alpha: options.alpha,
-        reproduced: p_value >= options.alpha,
+        alpha,
+        reproduced: p_value >= alpha,
         reproducibility,
     })
+}
+
+/// Tests whether `sample`, the curator's sample of twice the reported size at least, reproduces
+/// `report`.
+///
+/// The first `2 * sample_size` replicates are rounded to the significant figures of the
+/// report and tested for reproducibility, then a random half of them is compared with the
+/// report.
+///
+/// # Errors
+///
+/// If the sample has other variables or times than the report or is too small.
+pub fn compare(
+    report: &EfectReport,
+    sample: &Sample,
+    options: &CuratorOptions,
+) -> Result<Comparison, Error> {
+    check_alpha(options.alpha)?;
+    let own = prepare(report, sample)?;
+    let reproducibility = reproducibility::sample_error(&own, &sampling(report, options))?;
+    let distance = distance(report, &own, options.sampling.seed)?;
+    decide(distance, reproducibility, options.alpha)
 }
 
 #[cfg(test)]
@@ -251,5 +342,43 @@ mod tests {
         assert!((p_value(0.05, 0.006, 0.056, 300) - 1.0).abs() < 1e-12);
         assert!((p_value(0.05, 0.006, 0.08, 300) - 13.0 / 301.0).abs() < 1e-12);
         assert!((p_value(0.05, 0.006, 0.5, 300) - 1.0 / 301.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_parts_of_a_sample_give_the_test_of_the_whole() {
+        let report = report(1);
+        let sample = normal(2000, 2, 3.0);
+        let options = CuratorOptions::default();
+        let whole = compare(&report, &sample, &options).unwrap();
+
+        // the report and the sample by their times, as the workers of a page hold them
+        let parts: Vec<(EfectReport, Sample)> = (0..2)
+            .map(|t| {
+                let part = report.part(t..t + 1);
+                let own = prepare(&part, &sample.part(t..t + 1)).unwrap();
+                (part, own)
+            })
+            .collect();
+        let sampling = sampling(&report, &options);
+        let mut sampler = reproducibility::Sampler::new(2000, &sampling).unwrap();
+        while let Some(increment) = sampler.next() {
+            let errors = parts
+                .iter()
+                .map(|(_, own)| {
+                    reproducibility::increment_errors(own, &sampling, increment).unwrap()
+                })
+                .reduce(|a, b| a.iter().zip(&b).map(|(a, b)| a.max(*b)).collect())
+                .unwrap();
+            sampler.push(&errors).unwrap();
+        }
+        let distance = parts
+            .iter()
+            .map(|(part, own)| distance(part, own, options.sampling.seed).unwrap())
+            .reduce(Distance::merge)
+            .unwrap();
+        let merged = decide(distance, sampler.finish().unwrap(), options.alpha).unwrap();
+        assert_eq!(merged, whole);
+        let reports: Vec<EfectReport> = parts.into_iter().map(|(part, _)| part).collect();
+        assert_eq!(EfectReport::merge(&reports).unwrap(), report);
     }
 }
