@@ -127,24 +127,40 @@ impl Tile {
         }
         self.0 = sum;
     }
+
+    /// Adds every row times its factor, in the order of the rows. A product and a sum, never
+    /// a fused one: the numbers are the same with and without the vectors of a processor.
+    #[inline(always)]
+    fn add_times(&mut self, rows: &[Self], factors: &[f64]) {
+        let mut sum = self.0;
+        for (row, factor) in rows.iter().zip(factors) {
+            let row = row.0;
+            for (sum, value) in sum.iter_mut().zip(row) {
+                *sum += factor * value;
+            }
+        }
+        self.0 = sum;
+    }
 }
 
 /// Halves of the replicates of a sample (each with the rest of the replicates as its other
 /// half), as the evaluation reads them: in groups, with the halves of a group which hold a
 /// replicate as the bits of one byte.
 #[derive(Debug, Clone)]
-struct Halves {
+struct Halves<'a> {
     /// The replicates of the sample.
     replicates: usize,
+    /// The replicates of every half, as their indices.
+    indices: &'a [Vec<u32>],
     /// The replicates of every half.
     sizes: Vec<usize>,
     /// For every group the byte of every replicate.
     masks: Vec<u8>,
 }
 
-impl Halves {
+impl<'a> Halves<'a> {
     /// The halves `halves` (indices of replicates) of a sample of `replicates` replicates.
-    fn new(replicates: usize, halves: &[Vec<u32>]) -> Self {
+    fn new(replicates: usize, halves: &'a [Vec<u32>]) -> Self {
         let mut masks = vec![0u8; halves.len().div_ceil(GROUP) * replicates];
         for (h, half) in halves.iter().enumerate() {
             let group = &mut masks[(h / GROUP) * replicates..][..replicates];
@@ -154,6 +170,7 @@ impl Halves {
         }
         Self {
             replicates,
+            indices: halves,
             sizes: halves.iter().map(Vec::len).collect(),
             masks,
         }
@@ -169,26 +186,26 @@ impl Halves {
 }
 
 /// The error of every half of `halves` for the values of one cell.
-fn cell_errors(values: &[f64], halves: &Halves, options: &EcfOptions) -> Vec<f64> {
+fn cell_errors(values: &[f64], halves: &Halves<'_>, options: &EcfOptions) -> Vec<f64> {
     ecf::dispatch!(cell_errors_wide(values, halves, options), cell_errors_plain)
 }
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
-fn cell_errors_wide(values: &[f64], halves: &Halves, options: &EcfOptions) -> Vec<f64> {
+fn cell_errors_wide(values: &[f64], halves: &Halves<'_>, options: &EcfOptions) -> Vec<f64> {
     cell_errors_inline(values, halves, options, |powers, first, rows| {
         powers.advance_wide(first, rows);
     })
 }
 
-fn cell_errors_plain(values: &[f64], halves: &Halves, options: &EcfOptions) -> Vec<f64> {
+fn cell_errors_plain(values: &[f64], halves: &Halves<'_>, options: &EcfOptions) -> Vec<f64> {
     cell_errors_inline(values, halves, options, ecf::Powers::advance)
 }
 
 #[inline(always)]
 fn cell_errors_inline(
     values: &[f64],
-    halves: &Halves,
+    halves: &Halves<'_>,
     options: &EcfOptions,
     advance: impl Fn(&mut ecf::Powers, usize, &mut [[f64; TILE]]),
 ) -> Vec<f64> {
@@ -200,6 +217,24 @@ fn cell_errors_inline(
     let n = values.len();
     debug_assert_eq!(n, halves.replicates);
     let step = ecf::step(ecf::final_value(stdev, options.periods), options.count);
+    match Distinct::of(values) {
+        Some(distinct) => distinct_errors(&distinct, halves, step, options, advance),
+        None => bucket_errors(values, halves, step, options, advance),
+    }
+}
+
+/// The error of every half of `halves` for the values of one cell, whose evaluations have
+/// the step `step`: the evaluations of every replicate are summed in the buckets of its
+/// halves.
+#[inline(always)]
+fn bucket_errors(
+    values: &[f64],
+    halves: &Halves<'_>,
+    step: f64,
+    options: &EcfOptions,
+    advance: impl Fn(&mut ecf::Powers, usize, &mut [[f64; TILE]]),
+) -> Vec<f64> {
+    let n = values.len();
     // the evaluations of a replicate are the powers of exp(i x step): its rotation, and the
     // power the next tile begins with
     let mut powers = ecf::Powers::new(values, step);
@@ -250,6 +285,131 @@ fn cell_errors_inline(
                 }
             }
             table.fill(Tile::ZERO);
+        }
+        done += pairs;
+    }
+    largest.into_iter().map(f64::sqrt).collect()
+}
+
+/// The replicates of a cell per distinct value at least, for the cell to be summed by its
+/// distinct values: with fewer, the sums of the buckets of all replicates are as fast or
+/// faster (the two take the same time at 4 replicates per value).
+const REPEATS: usize = 8;
+
+/// The distinct values of a cell whose replicates repeat few values, as the counts of a
+/// stochastic simulation do: the evaluations of a replicate depend on its value only, so
+/// they are computed once per value, and a half is the sum of the evaluations of the values
+/// times the number of its replicates with each.
+#[derive(Debug, Clone)]
+struct Distinct {
+    /// The distinct values, ascending.
+    values: Vec<f64>,
+    /// For every replicate the index of its value.
+    of: Vec<u32>,
+}
+
+impl Distinct {
+    /// The distinct values of `values`, `None` for a cell with fewer than [`REPEATS`]
+    /// replicates per distinct value: it depends on the values only.
+    fn of(values: &[f64]) -> Option<Self> {
+        let most = values.len() / REPEATS;
+        if most == 0 {
+            return None;
+        }
+        // a table of the values seen, by their bits: a cell of many values is left as soon
+        // as it has one too many, after a few of its replicates
+        let size = (4 * most).next_power_of_two();
+        let shift = 64 - size.trailing_zeros();
+        const EMPTY: u32 = u32::MAX;
+        let mut table = vec![EMPTY; size];
+        let mut found: Vec<f64> = Vec::with_capacity(most);
+        let mut of = Vec::with_capacity(values.len());
+        for value in values {
+            let bits = value.to_bits();
+            let mut at = (bits.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> shift) as usize;
+            let index = loop {
+                let index = table[at];
+                if index == EMPTY {
+                    if found.len() == most {
+                        return None;
+                    }
+                    table[at] = found.len() as u32;
+                    found.push(*value);
+                    break found.len() as u32 - 1;
+                }
+                if found[index as usize].to_bits() == bits {
+                    break index;
+                }
+                at = (at + 1) & (size - 1);
+            };
+            of.push(index);
+        }
+        // in the order of the values, so the sums do not depend on the order of the replicates
+        let mut order: Vec<u32> = (0..found.len() as u32).collect();
+        order.sort_unstable_by(|a, b| found[*a as usize].total_cmp(&found[*b as usize]));
+        let mut rank = vec![0u32; found.len()];
+        for (rank_of, index) in order.iter().enumerate() {
+            rank[*index as usize] = rank_of as u32;
+        }
+        for index in &mut of {
+            *index = rank[*index as usize];
+        }
+        Some(Self {
+            values: order.iter().map(|index| found[*index as usize]).collect(),
+            of,
+        })
+    }
+}
+
+/// The error of every half of `halves` for a cell of the distinct values `distinct`, whose
+/// evaluations have the step `step`.
+#[inline(always)]
+fn distinct_errors(
+    distinct: &Distinct,
+    halves: &Halves<'_>,
+    step: f64,
+    options: &EcfOptions,
+    advance: impl Fn(&mut ecf::Powers, usize, &mut [[f64; TILE]]),
+) -> Vec<f64> {
+    let (n, d) = (distinct.of.len(), distinct.values.len());
+    // the replicates of every value: in the sample, and in every half
+    let mut all = vec![0.0f64; d];
+    for index in &distinct.of {
+        all[*index as usize] += 1.0;
+    }
+    let mut counts = vec![0.0f64; halves.len() * d];
+    for (half, counts) in halves.indices.iter().zip(counts.chunks_exact_mut(d)) {
+        for replicate in half {
+            counts[distinct.of[*replicate as usize] as usize] += 1.0;
+        }
+    }
+    let mut powers = ecf::Powers::new(&distinct.values, step);
+    let mut rows = vec![Tile::ZERO; CHUNK.min(d)];
+    let mut sums = vec![Tile::ZERO; halves.len()];
+    let mut largest = vec![0.0f64; halves.len()];
+    let mut done = 0;
+    while done < options.count {
+        // the last tile may reach beyond the evaluations, as the one of the buckets
+        let pairs = (options.count - done).min(TILE / 2);
+        let mut total = Tile::ZERO;
+        for first in (0..d).step_by(CHUNK) {
+            let rows = &mut rows[..CHUNK.min(d - first)];
+            advance(&mut powers, first, Tile::numbers(rows));
+            total.add_times(rows, &all[first..]);
+            for (sum, counts) in sums.iter_mut().zip(counts.chunks_exact(d)) {
+                sum.add_times(rows, &counts[first..]);
+            }
+        }
+        for (h, sum) in sums.iter_mut().enumerate() {
+            let n1 = halves.sizes[h] as f64;
+            let n2 = (n - halves.sizes[h]) as f64;
+            let evaluations = (sum.0.as_chunks::<2>().0.iter()).zip(total.0.as_chunks::<2>().0);
+            for (sum, total) in evaluations.take(pairs) {
+                let re = sum[0] / n1 - (total[0] - sum[0]) / n2;
+                let im = sum[1] / n1 - (total[1] - sum[1]) / n2;
+                largest[h] = largest[h].max(re * re + im * im);
+            }
+            *sum = Tile::ZERO;
         }
         done += pairs;
     }
@@ -589,17 +749,83 @@ mod tests {
         }
     }
 
+    /// A sample of `n` replicates of one variable at two times, as a stochastic simulation
+    /// counts: whole numbers which repeat, around 40 and around 400.
+    fn counts(n: usize, seed: u64) -> Sample {
+        let mut stream = Stream::new(seed);
+        let mut sample = Sample::new(vec!["x".into()], vec![0.0, 1.0]).unwrap();
+        for _ in 0..n {
+            let (a, b) = (stream.normal(), stream.normal());
+            sample
+                .push(&[(40.0 + 6.0 * a).round(), (400.0 + 20.0 * b).round()])
+                .unwrap();
+        }
+        sample
+    }
+
+    #[test]
+    fn the_distinct_values_of_a_cell_are_found_where_they_repeat() {
+        let values = [
+            3.0, -1.0, 3.0, 0.5, -1.0, 3.0, 0.5, 3.0, 3.0, -1.0, 0.5, 3.0,
+        ];
+        let mut cell = values.repeat(2);
+        let distinct = Distinct::of(&cell).unwrap();
+        assert_eq!(distinct.values, [-1.0, 0.5, 3.0]);
+        for (value, index) in cell.iter().zip(&distinct.of) {
+            assert_eq!(distinct.values[*index as usize], *value);
+        }
+        // one value more than an eighth of the replicates
+        cell[0] = 7.0;
+        assert!(Distinct::of(&cell).is_none());
+        assert!(Distinct::of(&values[..7]).is_none());
+        assert!(Distinct::of(&normal(611, 1, 0.0).cells()[0]).is_none());
+    }
+
+    #[test]
+    fn the_errors_of_repeated_values_agree_with_their_definition() {
+        // an odd number of replicates, more values than a chunk in the second cell, and
+        // halves which leave a tile of fewer evaluations
+        let sample = counts(1201, 8);
+        assert!(
+            sample
+                .cells()
+                .iter()
+                .all(|cell| Distinct::of(cell).is_some())
+        );
+        for (increment, count) in [(100, 100), (13, 100), (1, 100), (7, 37)] {
+            let options = SamplingOptions {
+                increment,
+                ecf: EcfOptions {
+                    count,
+                    ..EcfOptions::default()
+                },
+                ..SamplingOptions::default()
+            };
+            let halves = halves_of(1201, &options, 1);
+            let errors = increment_errors(&sample, &options, 1).unwrap();
+            assert_eq!(errors.len(), increment);
+            for (half, fast) in halves.iter().zip(errors) {
+                let slow = direct(&sample, half, &options.ecf);
+                assert!((fast - slow).abs() < 1e-12, "{fast} {slow}");
+            }
+        }
+    }
+
     #[test]
     fn the_errors_do_not_depend_on_the_vectors_of_the_processor() {
-        let sample = normal(611, 6, 0.0);
         let options = SamplingOptions::default();
-        let halves = Halves::new(611, &halves_of(611, &options, 3));
-        for cell in sample.cells() {
-            let bits = |errors: Vec<f64>| errors.into_iter().map(f64::to_bits).collect::<Vec<_>>();
-            assert_eq!(
-                bits(cell_errors(cell, &halves, &options.ecf)),
-                bits(cell_errors_plain(cell, &halves, &options.ecf))
-            );
+        // cells summed by their replicates, and cells summed by their distinct values
+        for sample in [normal(611, 6, 0.0), counts(611, 6)] {
+            let drawn = halves_of(611, &options, 3);
+            let halves = Halves::new(611, &drawn);
+            for cell in sample.cells() {
+                let bits =
+                    |errors: Vec<f64>| errors.into_iter().map(f64::to_bits).collect::<Vec<_>>();
+                assert_eq!(
+                    bits(cell_errors(cell, &halves, &options.ecf)),
+                    bits(cell_errors_plain(cell, &halves, &options.ecf))
+                );
+            }
         }
     }
 
