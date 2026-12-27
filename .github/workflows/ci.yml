@@ -33,15 +33,25 @@ jobs:
 
   # 3.12 is the oldest Python of the package. The example examples/sde and the page on
   # external simulators need sde-core, which has wheels for 3.13 and newer: their tests
-  # run there and are skipped on 3.12
+  # run there and are skipped on 3.12. On 3.13 the examples of the documentation, which
+  # simulate the most, run beside the other tests
   python:
+    name: python (${{ matrix.python }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.13"]
+        include:
+          - python: "3.12"
+          - python: "3.13"
+            part: tests
+            tests: --ignore=python/tests/test_docs.py
+          - python: "3.13"
+            part: documentation
+            tests: python/tests/test_docs.py
     env:
       UV_PYTHON: ${{ matrix.python }}
+      TESTS: ${{ matrix.tests }}
     steps:
       - uses: actions/checkout@v6
       - uses: Swatinem/rust-cache@v2
@@ -50,7 +60,9 @@ jobs:
       - run: uv run --no-sync ruff check
       - run: uv run --no-sync ruff format --check
       # -rs lists the skipped tests with their reason; the tests run on every core
-      - run: uv run --no-sync pytest -q -rs -n auto --durations=5
+      - run: |
+          # shellcheck disable=SC2086 # the arguments of the part
+          uv run --no-sync pytest -q -rs -n auto --durations=5 $TESTS
       - name: The tests of sde-core ran
         if: matrix.python == '3.13'
         run: uv run --no-sync python -c "import sde; print('sde-core', sde.__version__)"

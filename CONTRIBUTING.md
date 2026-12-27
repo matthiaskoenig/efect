@@ -193,7 +193,7 @@ No token is stored in the repository: both registries trust the OIDC token of th
 | Job | What it runs |
 | --- | --- |
 | `rust` | `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and the crates of `THIRD_PARTY.md` are the ones of `Cargo.lock` (`scripts/third_party.py --check`) |
-| `python` | `ruff check`, `ruff format --check` and `pytest` against the package built in place, on Python 3.12, the oldest of the package, and on 3.13, where the tests of the example `examples/sde` and of the page on external simulators run with sde-core (they are skipped on 3.12, which sde-core does not support) |
+| `python` | `ruff check`, `ruff format --check` and `pytest` against the package built in place, on Python 3.12, the oldest of the package, and on 3.13, where the tests of the example `examples/sde` and of the page on external simulators run with sde-core (they are skipped on 3.12, which sde-core does not support). On 3.13 the examples of the documentation run as a job of their own beside the other tests |
 | `js` | the build of `js/efect.wasm` and the tests of `js/` |
 | `docs` | the page of the examples is the one `scripts/examples_doc.py` writes and the tables of the performance page the ones `scripts/performance_doc.py` writes, the tables of the pages on the tests the ones `scripts/methods_doc.py` writes, every figure of these pages exists, and the strict build of the documentation |
 | `web` | lint, type check and unit tests of the web application |

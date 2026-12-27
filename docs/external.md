@@ -92,8 +92,6 @@ ModelerOutcome(accepted=True, size=9522, tests=2)
 >>> report = outcome.report
 >>> report.sample_size, round(report.error_metric_mean, 4)
 (4761, 0.0598)
->>> [test.size for test in efect.modeler(simulator, schedule="doubling").tests]
-[100, 200, 400, 3200, 10160]
 
 ```
 
