@@ -10,7 +10,7 @@
 The data are `docs/data/scaling.json` (`scripts/scaling_study.py`: the EFECT error over
 the sample size), `docs/data/validation.json` (`scripts/validation_study.py`: agreement,
 calibration, power and cost of the tests) and the accepted sizes of the examples
-(`examples/*/tests.json`). The pages are `docs/methods.md` and `docs/validation.md`. A table
+(`examples/*/tests.json`). The pages are `docs/ks.md` and `docs/validation.md`. A table
 of a page is the text between `<!-- table: name -->` and `<!-- /table -->`, which this
 script writes. The figures are `docs/images/methods/*.svg`.
 
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCALING = ROOT / "docs" / "data" / "scaling.json"
 VALIDATION = ROOT / "docs" / "data" / "validation.json"
 EXAMPLES = ROOT / "examples"
-PAGES = [ROOT / "docs" / "methods.md", ROOT / "docs" / "validation.md"]
+PAGES = [ROOT / "docs" / "ks.md", ROOT / "docs" / "validation.md"]
 FIGURES = ROOT / "docs" / "images" / "methods"
 
 #: The figures of the page.

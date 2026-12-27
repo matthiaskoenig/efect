@@ -1,6 +1,39 @@
 # Contributing
 
-How a release of `efect` is made and what the continuous integration runs. The toolchain and the checks of a change are in [Install](docs/install.md); the documentation is at <https://matthiaskoenig.github.io/efect/docs/>.
+The layout of the repository, how the documentation is built, how a release of `efect` is made and what the continuous integration runs. The toolchain and the checks of a change are in [Install](docs/install.md); the documentation is at <https://matthiaskoenig.github.io/efect/docs/>.
+
+## Repository
+
+| path | content |
+|---|---|
+| `crates/core` | the analysis: the tests `efect`, `ks` and `joint` |
+| `crates/sim` | replicates of SBML models with sbmlsim-core |
+| `crates/cli` | the command line `efect` |
+| `crates/python`, `python/` | the Python package |
+| `crates/wasm`, `js/` | the WebAssembly module and its wrapper, the npm package `efect-core` |
+| `web/` | the web application |
+| `examples/` | the models of the publication, its three cases of BioModels and two models of our own, with their reports |
+| `docs/`, `zensical.toml` | the documentation site |
+| `dev/` | the design and the developer notes |
+| `release-notes/` | the notes of the releases |
+| `scripts/` | the build of the site, the studies and the generated pages, tables and figures of the documentation, the crates of `THIRD_PARTY.md`, the check of a release |
+
+## Documentation
+
+The documentation is built with [zensical](https://zensical.org): `uvx zensical serve` shows it while it is written, `uvx zensical build --clean --strict` builds it into `site/`. `scripts/site.sh` builds the web application and the documentation into one directory, as they are served.
+
+Parts of the documentation are generated. Change the source and run the script; do not edit the result.
+
+| what | written by |
+|---|---|
+| `docs/examples.md` | `python3 scripts/examples_doc.py` from `examples/` |
+| the figures of the examples, `docs/images/examples/` | `uv run scripts/examples_figures.py --efect target/release/efect`, which simulates every example |
+| the reports of the examples | `examples/reports.sh target/release/efect` |
+| the tables of `docs/performance.md` and its figures, `docs/images/performance/` | `uv run scripts/performance_doc.py` from the measurements in `docs/data/performance.json` (`scripts/performance_study.py`) |
+| the tables of `docs/ks.md` and `docs/validation.md` and their figures, `docs/images/methods/` | `uv run scripts/methods_doc.py` from the studies in `docs/data/scaling.json` (`scripts/scaling_study.py`) and `docs/data/validation.json` (`scripts/validation_study.py`) |
+| the images of `docs/in-the-browser.md` | `web/scripts/doc-screenshots.mjs` |
+
+`--check` of the three `*_doc.py` scripts, which the continuous integration runs, fails on a stale page or table and on a missing figure.
 
 ## Release
 

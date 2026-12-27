@@ -20,15 +20,21 @@ extra_javascript = [
 ]
 
 nav = [
-  { "efect" = "index.md" },
+  { "Overview" = "index.md" },
   { "Install" = "install.md" },
-  { "The EFECT method" = "efect.md" },
-  { "The three tests" = "methods.md" },
-  { "Validation" = "validation.md" },
-  { "The web application" = "in-the-browser.md" },
-  { "Command line" = "cli.md" },
-  { "Python" = "python.md" },
-  { "JavaScript" = "javascript.md" },
+  { "Run EFECT" = [
+    { "Web application" = "in-the-browser.md" },
+    { "Command line" = "cli.md" },
+    { "Python" = "python.md" },
+    { "JavaScript" = "javascript.md" },
+  ] },
+  { "Method" = [
+    { "The three tests" = "methods.md" },
+    { "EFECT" = "efect.md" },
+    { "Distribution functions" = "ks.md" },
+    { "Whole trajectories" = "joint.md" },
+    { "Validation" = "validation.md" },
+  ] },
   { "Examples" = "examples.md" },
   { "Performance" = "performance.md" },
 ]

@@ -1,41 +1,38 @@
 # Install
 
-## Nothing to install: the web application
+This page lists what to install for each way to run EFECT, and how to build everything from
+the repository.
 
-<https://matthiaskoenig.github.io/efect/> runs the modeler and the curator in a browser, see
-[The web application](in-the-browser.md). It needs a current browser (WebAssembly with its
-fixed width vectors: Chrome 91, Firefox 89, Safari 16.4 or newer) and no account.
+| Interface | Install |
+| --- | --- |
+| [Web application](in-the-browser.md) | nothing: open <https://matthiaskoenig.github.io/efect/> |
+| [Command line](cli.md) | the binary of your platform from the [releases](https://github.com/matthiaskoenig/efect/releases) |
+| [Python](python.md) | `pip install efect` |
+| [JavaScript](javascript.md) | `npm install efect-core` |
 
-## The packages
+The web application needs a current browser (Chrome 91, Firefox 89, Safari 16.4 or newer) and
+no account.
 
-```bash
-pip install efect          # the Python package, Python 3.12 or newer
-npm install efect-core     # the JavaScript module
-```
+The command line is a single binary. The releases hold one archive per platform, with their
+`SHA256SUMS`.
 
-[efect on PyPI](https://pypi.org/project/efect/) has one wheel per platform (Linux x86_64 and
-aarch64, macOS arm64 and x86_64, Windows x86_64) and the source distribution; see
-[Python](python.md). [efect-core on npm](https://www.npmjs.com/package/efect-core) is the
-analysis as a WebAssembly module; see [JavaScript](javascript.md).
+[efect on PyPI](https://pypi.org/project/efect/) needs Python 3.12 or newer. It has a wheel
+for Linux (x86_64 and aarch64), macOS (arm64 and x86_64) and Windows (x86_64), and the
+source distribution.
 
-The command line is a single binary per platform in the archives of the
-[releases](https://github.com/matthiaskoenig/efect/releases) of the repository, with their
-`SHA256SUMS`; see [Command line](cli.md).
-
-The schedule `pilot` and the tests `ks` and `joint` ([The three tests](methods.md)) are part
-of the version 0.2.0 and newer; the version 0.1.1 has the test `efect` with the schedule
-`doubling`.
+[efect-core on npm](https://www.npmjs.com/package/efect-core) is the analysis as a
+WebAssembly module.
 
 ## From the repository
 
-A developer builds everything from the repository, which needs
+The build needs
 
-- the Rust toolchain ([rustup](https://rustup.rs); the repository pins its version in
-  `rust-toolchain.toml`),
-- a C compiler, which compiles the solvers of the simulation engine of sbmlsim-core (on
-  Windows the `clang` of [LLVM](https://releases.llvm.org/) on the path; the `cl` of MSVC
-  cannot compile them),
-- for the JavaScript module and the web application, Node 24.
+- the Rust toolchain ([rustup](https://rustup.rs) installs the version which
+  `rust-toolchain.toml` pins),
+- a C compiler for the solvers of the simulation engine (on Windows the `clang` of
+  [LLVM](https://releases.llvm.org/) on the path; the `cl` of MSVC cannot compile them),
+- [uv](https://docs.astral.sh/uv/) for the Python package,
+- Node 24 for the JavaScript module and the web application.
 
 ```bash
 git clone https://github.com/matthiaskoenig/efect.git
@@ -49,22 +46,17 @@ cargo build --release -p efect-cli
 target/release/efect --help
 ```
 
-or `cargo install --path crates/cli`, which puts `efect` on the path. See
-[Command line](cli.md).
+`cargo install --path crates/cli` puts `efect` on the path instead.
 
 ### The Python package
 
-The package is built with [maturin](https://www.maturin.rs) for Python 3.12 or newer; numpy
-is its only dependency.
-
 ```bash
-uv venv --python 3.12 .venv && source .venv/bin/activate
-uv pip install maturin numpy
-maturin develop --release
-python -c "import efect; print(efect.__version__)"
+uv sync
+uv run python -c "import efect; print(efect.__version__)"
 ```
 
-See [Python](python.md).
+`uv sync` builds the package with [maturin](https://www.maturin.rs) and installs it with
+numpy and the tools of the checks in `.venv`.
 
 ### The JavaScript module
 
@@ -73,10 +65,9 @@ node js/build.mjs        # builds js/efect.wasm
 cd js && npm test
 ```
 
-`js/` is then the npm package `efect-core`: `efect.mjs`, `efect.wasm` and its `README.md`. See
-[JavaScript](javascript.md).
+`js/` is then the npm package `efect-core`.
 
-### The web application
+### Web application
 
 ```bash
 node js/build.mjs
@@ -87,10 +78,25 @@ See [the notes on its development](https://github.com/matthiaskoenig/efect/blob/
 
 ## The checks
 
+The continuous integration runs these checks on every change:
+
 ```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+uv run ruff check && uv run ruff format --check
+uv run pytest
 node js/build.mjs && (cd js && npm test)
-pytest
 ```
+
+## License
+
+`efect` has the MIT license. The wheels and the command line link the simulation engine of
+sbmlsim-core statically, with SUNDIALS and a port of AMD of SuiteSparse (BSD-3-Clause).
+[THIRD_PARTY.md](https://github.com/matthiaskoenig/efect/blob/main/THIRD_PARTY.md) has the
+notices and license texts of the third-party code; the wheels, the source distribution and
+the archives of the command line carry it. The npm package `efect-core` is the analysis
+alone and contains none of it.
+
+[CONTRIBUTING.md](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md)
+describes the repository, the generated parts of the documentation and a release.
