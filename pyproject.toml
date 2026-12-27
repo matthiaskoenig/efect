@@ -39,7 +39,8 @@ classifiers = [
 Repository = "https://github.com/matthiaskoenig/efect"
 
 [dependency-groups]
-dev = ["pytest>=9.2,<10", "ruff==0.17.4"]
+# scipy is the reference of the statistics of the tests `ks` and `joint`
+dev = ["pytest>=9.2,<10", "ruff==0.17.4", "scipy>=1.18,<2"]
 
 [tool.maturin]
 manifest-path = "crates/python/Cargo.toml"

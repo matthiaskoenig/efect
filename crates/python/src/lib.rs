@@ -15,10 +15,12 @@
 
 use std::path::PathBuf;
 
+mod distribution;
+
 use efect_core::fit::PowerLaw;
 use efect_core::{
-    CuratorOptions, EcfOptions, EfectReport, ErrorSample, Modeler, ModelerOptions, Sample,
-    SamplingOptions, SizeTest, ecf, reproducibility,
+    CuratorOptions, EcfOptions, EfectReport, ErrorSample, JointOptions, Modeler, ModelerOptions,
+    Sample, SamplingOptions, Schedule, SizeTest, ecf, reproducibility,
 };
 use efect_sim::{Method, NegativePropensity, Setup, Simulator};
 use numpy::ndarray::{Array2, Array3, Array4};
@@ -936,7 +938,10 @@ impl PyModelerOutcome {
         self.errors.clone_ref(py)
     }
 
-    /// The power law of the statistic over the sizes, with three sizes at least.
+    /// The power law of the statistic over the sizes.
+    ///
+    /// Of the schedule `"pilot"` it is the law `n**-0.5` through the last test. Of the
+    /// schedule `"doubling"` it is the fit of the sizes tested, with three sizes at least.
     #[getter]
     fn power_law(&self, py: Python<'_>) -> Option<Py<PyPowerLaw>> {
         self.power_law.as_ref().map(|law| law.clone_ref(py))
@@ -1430,19 +1435,30 @@ fn p_value(mean: f64, stdev: f64, error: f64, n: usize) -> f64 {
 
 /// The test of a curator: whether an independent sample reproduces a report.
 ///
-/// The first `2 * report.sample_size` replicates of the sample are rounded to the
-/// significant figures of the report and tested for reproducibility, then a random half
-/// of them is compared with the report. The report is reproduced when the probability
-/// that the EFECT error of this comparison is drawn from the distribution of the EFECT
-/// error of the test is not below the significance level.
+/// The test is the one of the report.
+///
+/// For an `EfectReport` the first `2 * report.sample_size` replicates of the sample are
+/// rounded to the significant figures of the report and tested for reproducibility, then
+/// a random half of them is compared with the report. The report is reproduced when the
+/// probability that the EFECT error of this comparison is drawn from the distribution of
+/// the EFECT error of the test is not below the significance level.
+///
+/// For a `KsReport` the first `report.sample_size` replicates are rounded and the
+/// distribution function of every cell is compared with the reported one by the statistic
+/// of Kolmogorov and Smirnov. For a `JointReport` the replicates are projected on the
+/// directions of the report and the distribution functions of the projections are
+/// compared. In both the exact p-values are adjusted by the procedure of Holm, and the
+/// report is reproduced when no adjusted p-value is below the significance level.
 ///
 /// Args:
 ///     report: The report of the modeler.
-///     sample: The curator's sample, of twice the reported size at least and with the
-///         variables and the times of the report.
+///     sample: The curator's sample, with the variables and the times of the report: of
+///         twice the reported size at least for an `EfectReport`, of the reported size at
+///         least for a `KsReport` or a `JointReport`.
 ///     alpha: The significance level.
 ///     periods: The number of periods of the domain of every ECF of the curator's test
-///         for reproducibility. The number of evaluations is the one of the report.
+///         for reproducibility. The number of evaluations is the one of the report. Of an
+///         `EfectReport` only, as the four options which follow.
 ///     increment: The number of evaluations of the error between two checks of the
 ///         convergence.
 ///     tolerance: The relative change of the mean of the evaluations below which the
@@ -1451,11 +1467,13 @@ fn p_value(mean: f64, stdev: f64, error: f64, n: usize) -> f64 {
 ///     seed: The seed of the halves.
 ///
 /// Returns:
-///     The EFECT error of the comparison, its probability and the verdict.
+///     The result of the test of the report: a `Comparison`, a `KsComparison` or a
+///     `JointComparison`, each with the p-value and the verdict `reproduced`.
 ///
 /// Raises:
 ///     ValueError: If the sample has other variables or times than the report or is too
 ///         small.
+///     TypeError: If the report is no report.
 #[pyfunction]
 #[pyo3(signature = (
     report,
@@ -1471,7 +1489,7 @@ fn p_value(mean: f64, stdev: f64, error: f64, n: usize) -> f64 {
 #[expect(clippy::too_many_arguments, reason = "the options as keywords")]
 fn compare(
     py: Python<'_>,
-    report: &PyEfectReport,
+    report: &Bound<'_, PyAny>,
     sample: &PySample,
     alpha: f64,
     periods: f64,
@@ -1479,10 +1497,31 @@ fn compare(
     tolerance: f64,
     max_evaluations: usize,
     seed: u64,
-) -> PyResult<PyComparison> {
+) -> PyResult<Py<PyAny>> {
+    let sample = &sample.inner;
+    if let Ok(report) = report.cast::<distribution::PyKsReport>() {
+        let report = &report.get().inner;
+        let inner = py
+            .detach(|| efect_core::ks::compare(report, sample, alpha))
+            .map_err(analysis_error)?;
+        return Ok(Py::new(py, distribution::PyKsComparison { inner })?.into_any());
+    }
+    if let Ok(report) = report.cast::<distribution::PyJointReport>() {
+        let report = &report.get().inner;
+        let inner = py
+            .detach(|| efect_core::joint::compare(report, sample, alpha))
+            .map_err(analysis_error)?;
+        return Ok(Py::new(py, distribution::PyJointComparison { inner })?.into_any());
+    }
+    let Ok(report) = report.cast::<PyEfectReport>() else {
+        return Err(PyTypeError::new_err(
+            "the report is an EfectReport, a KsReport or a JointReport",
+        ));
+    };
+    let report = &report.get().inner;
     let options = CuratorOptions {
         sampling: sampling_options(
-            report.inner.ecf_nval,
+            report.ecf_nval,
             periods,
             increment,
             tolerance,
@@ -1491,10 +1530,10 @@ fn compare(
         )?,
         alpha,
     };
-    let (report, sample) = (&report.inner, &sample.inner);
-    py.detach(|| efect_core::compare(report, sample, &options))
-        .map(|inner| PyComparison { inner })
-        .map_err(analysis_error)
+    let inner = py
+        .detach(|| efect_core::compare(report, sample, &options))
+        .map_err(analysis_error)?;
+    Ok(Py::new(py, PyComparison { inner })?.into_any())
 }
 
 /// The source of the replicates of the workflow of a modeler.
@@ -1538,13 +1577,24 @@ impl Source<'_, '_> {
     }
 }
 
-/// The workflow of a modeler: grows a sample until it is reproducible and writes its report.
+/// The workflow of a modeler: simulates a reproducible sample and writes its report.
 ///
-/// The sample is tested for reproducibility at increasing sizes. A size is accepted at
-/// the EFECT convergence point: the mean of the EFECT error plus `deviations` standard
-/// deviations is below `threshold`. The next size follows from the power law of the error
-/// over the sizes tested so far. The report holds the ECFs of the first half of the last
-/// sample.
+/// `test` chooses how samples are compared.
+///
+/// With `"efect"` the sample is tested for reproducibility at increasing sizes. A size is
+/// accepted at the EFECT convergence point: the mean of the EFECT error plus `deviations`
+/// standard deviations is below `threshold`. The sizes follow `schedule`: `"pilot"` tests
+/// a pilot sample of `pilot_size` replicates, predicts the size from the statistic of that
+/// test, which falls as the inverse square root of the size, and confirms it with one
+/// test; `"doubling"` doubles `initial_size` and then fits a power law to the sizes tested
+/// so far. The report holds the ECFs of the first half of the last sample.
+///
+/// With `"ks"` the sample has the size at which two independent samples differ by at most
+/// `ks_tolerance` in the distribution function of every cell with the probability
+/// `1 - alpha` at least (`sample_size`), and the report holds the distribution function of
+/// every cell. With `"joint"` the first `calibration` replicates give the mean and the
+/// standard deviation of every cell, and the report holds the distribution functions of
+/// the projections of the replicates after them on `directions` directions.
 ///
 /// Args:
 ///     source: The source of the replicates: a `Simulator`, or a callable
@@ -1558,11 +1608,18 @@ impl Source<'_, '_> {
 ///         own.
 ///     sample: The first replicates of the source, if they exist already. The sample is
 ///         not changed.
+///     test: `"efect"`, `"ks"` or `"joint"`.
 ///     threshold: The threshold of the EFECT convergence point.
 ///     deviations: The number of standard deviations of the EFECT convergence point.
-///     initial_size: The first size of the sample, 4 at least.
-///     max_size: The largest size of the sample.
-///     growth: The factor of the next size while no power law predicts one.
+///     schedule: `"pilot"` or `"doubling"`, of the test `"efect"`.
+///     pilot_size: The size of the pilot sample of the schedule `"pilot"`, 4 at least.
+///     margin: The factor of the size the schedule `"pilot"` predicts, 1 at least: the
+///         scatter of the statistic between two tests.
+///     initial_size: The first size of the sample of the schedule `"doubling"`, 4 at
+///         least.
+///     max_size: The largest size of the sample of the test `"efect"`.
+///     growth: The factor of the next size of the schedule `"doubling"` while no power
+///         law predicts one.
 ///     sig_figs: The significant figures the results are rounded to.
 ///     count: The number of evaluations of every ECF, two at least.
 ///     periods: The number of periods of the domain of every ECF.
@@ -1572,10 +1629,22 @@ impl Source<'_, '_> {
 ///         sampling of a test ends.
 ///     max_evaluations: The largest number of evaluations of a test.
 ///     seed: The seed of the halves.
-///     progress: A callable which receives the `SizeTest` of every size after its test.
+///     ks_tolerance: The tolerance of the tests `"ks"` and `"joint"`: the largest
+///         difference of two distribution functions, a probability.
+///     alpha: The level of the tests `"ks"` and `"joint"`: the probability with which
+///         two samples of the model may differ by more than the tolerance.
+///     knots: The largest number of values of a distribution function of a report; 0
+///         stores every one exactly.
+///     directions: The number of directions of the test `"joint"`.
+///     calibration: The number of calibration replicates of the test `"joint"`.
+///     projection_seed: The seed of the directions of the test `"joint"`.
+///     progress: A callable which receives the `SizeTest` of every size after its test,
+///         of the test `"efect"`.
 ///
 /// Returns:
-///     The tests of the sizes, the report and the sample of the last size.
+///     Of the test `"efect"` a `ModelerOutcome`: the tests of the sizes, the report and
+///     the sample of the last size. Of the tests `"ks"` and `"joint"` a
+///     `DistributionOutcome`: the report and the sample.
 ///
 /// Raises:
 ///     ValueError: If the options are not usable, or the values of the source do not
@@ -1590,8 +1659,12 @@ impl Source<'_, '_> {
     variables=None,
     times=None,
     sample=None,
+    test="efect",
     threshold=0.075,
     deviations=3.0,
+    schedule="pilot",
+    pilot_size=1000,
+    margin=efect_core::modeler::PILOT_MARGIN,
     initial_size=100,
     max_size=100_000,
     growth=2.0,
@@ -1602,6 +1675,12 @@ impl Source<'_, '_> {
     tolerance=1e-3,
     max_evaluations=10_000,
     seed=0,
+    ks_tolerance=0.05,
+    alpha=0.05,
+    knots=200,
+    directions=64,
+    calibration=1000,
+    projection_seed=0,
     progress=None,
 ))]
 #[expect(clippy::too_many_arguments, reason = "the options as keywords")]
@@ -1611,8 +1690,12 @@ fn modeler<'py>(
     variables: Option<Vec<String>>,
     times: Option<Values1<'py>>,
     sample: Option<&PySample>,
+    test: &str,
     threshold: f64,
     deviations: f64,
+    schedule: &str,
+    pilot_size: usize,
+    margin: f64,
     initial_size: usize,
     max_size: usize,
     growth: f64,
@@ -1623,16 +1706,47 @@ fn modeler<'py>(
     tolerance: f64,
     max_evaluations: usize,
     seed: u64,
+    ks_tolerance: f64,
+    alpha: f64,
+    knots: usize,
+    directions: usize,
+    calibration: usize,
+    projection_seed: u64,
     progress: Option<&Bound<'py, PyAny>>,
-) -> PyResult<PyModelerOutcome> {
+) -> PyResult<Py<PyAny>> {
+    if !matches!(test, "efect" | "ks" | "joint") {
+        return Err(PyValueError::new_err(format!(
+            "the test {test} is not known: \"efect\", \"ks\" or \"joint\""
+        )));
+    }
     let options = ModelerOptions {
         sampling: sampling_options(count, periods, increment, tolerance, max_evaluations, seed)?,
         threshold,
         deviations,
+        schedule: match schedule {
+            "pilot" => Schedule::Pilot,
+            "doubling" => Schedule::Doubling,
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "the schedule {other} is not known: \"pilot\" or \"doubling\""
+                )));
+            }
+        },
+        pilot_size,
+        margin,
         initial_size,
         growth,
         max_size,
         sig_figs,
+    };
+    let distribution = JointOptions {
+        tolerance: ks_tolerance,
+        alpha,
+        knots,
+        sig_figs,
+        directions,
+        calibration,
+        seed: projection_seed,
     };
     let simulator = source.cast::<PySimulator>().ok();
     let (source, empty) = match &simulator {
@@ -1674,6 +1788,9 @@ fn modeler<'py>(
         None => empty,
     };
 
+    if test != "efect" {
+        return distribution_modeler(py, &source, grown, test == "ks", &distribution);
+    }
     let mut modeler = Modeler::new(options).map_err(analysis_error)?;
     grown.round(sig_figs);
     while let Some(size) = modeler.next_size() {
@@ -1698,7 +1815,7 @@ fn modeler<'py>(
         .power_law()
         .map(|inner| Py::new(py, PyPowerLaw { inner }))
         .transpose()?;
-    Ok(PyModelerOutcome {
+    let outcome = PyModelerOutcome {
         accepted: modeler.accepted(),
         tests: modeler
             .tests()
@@ -1716,7 +1833,74 @@ fn modeler<'py>(
         sample: Py::new(py, PySample { inner: grown })?,
         errors: Py::new(py, PyErrorSample { inner: errors })?,
         power_law,
-    })
+    };
+    Ok(Py::new(py, outcome)?.into_any())
+}
+
+/// A source of Python as the source of the analysis, which keeps the exception of a
+/// failure.
+struct Replicates<'a, 'b, 'py> {
+    py: Python<'py>,
+    source: &'a Source<'b, 'py>,
+    error: Option<PyErr>,
+}
+
+impl efect_core::Source for Replicates<'_, '_, '_> {
+    fn extend(&mut self, sample: &mut Sample, count: usize) -> Result<(), efect_core::Error> {
+        let size = sample.size() + count;
+        self.py
+            .check_signals()
+            .and_then(|()| self.source.extend(self.py, sample, size))
+            .map_err(|error| {
+                let message = error.to_string();
+                self.error = Some(error);
+                efect_core::Error::Source(message)
+            })
+    }
+}
+
+/// The workflow of a modeler of the tests `ks` and `joint`.
+fn distribution_modeler(
+    py: Python<'_>,
+    source: &Source<'_, '_>,
+    mut grown: Sample,
+    ks: bool,
+    options: &JointOptions,
+) -> PyResult<Py<PyAny>> {
+    let mut replicates = Replicates {
+        py,
+        source,
+        error: None,
+    };
+    let (report, consistent) = if ks {
+        efect_core::ks::run(&mut replicates, &mut grown, &options.ks()).map(|inner| {
+            let consistent = inner.halves.p_value >= inner.alpha;
+            (
+                Py::new(py, distribution::PyKsReport { inner }).map(Py::into_any),
+                consistent,
+            )
+        })
+    } else {
+        efect_core::joint::run(&mut replicates, &mut grown, options).map(|inner| {
+            let consistent = inner.halves.p_value >= inner.alpha;
+            (
+                Py::new(py, distribution::PyJointReport { inner }).map(Py::into_any),
+                consistent,
+            )
+        })
+    }
+    .map_err(|error| {
+        replicates
+            .error
+            .take()
+            .unwrap_or_else(|| analysis_error(error))
+    })?;
+    let outcome = distribution::PyDistributionOutcome {
+        report: report?,
+        sample: Py::new(py, PySample { inner: grown })?,
+        consistent,
+    };
+    Ok(Py::new(py, outcome)?.into_any())
 }
 
 #[pymodule]
@@ -1740,5 +1924,18 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(p_value, m)?)?;
     m.add_function(wrap_pyfunction!(compare, m)?)?;
     m.add_function(wrap_pyfunction!(modeler, m)?)?;
+    m.add_class::<distribution::PyEdf>()?;
+    m.add_class::<distribution::PyKsReport>()?;
+    m.add_class::<distribution::PyJointReport>()?;
+    m.add_class::<distribution::PyKsComparison>()?;
+    m.add_class::<distribution::PyJointComparison>()?;
+    m.add_class::<distribution::PyDistributionOutcome>()?;
+    m.add_function(wrap_pyfunction!(distribution::ks_statistic, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution::ks_p_value, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution::energy_distance, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution::holm, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution::sample_size, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution::compare_samples, m)?)?;
+    m.add_function(wrap_pyfunction!(distribution::read_report, m)?)?;
     Ok(())
 }

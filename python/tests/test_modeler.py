@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 from conftest import TIMES, VARIABLES, normal_values
@@ -24,7 +26,12 @@ def test_the_workflow_grows_a_sample_until_it_is_reproducible() -> None:
         return source(start, stop)
 
     outcome = efect.modeler(
-        counted, variables=VARIABLES, times=TIMES, threshold=0.2, progress=seen.append
+        counted,
+        variables=VARIABLES,
+        times=TIMES,
+        threshold=0.2,
+        schedule="doubling",
+        progress=seen.append,
     )
     assert outcome.accepted
     tests = outcome.tests
@@ -73,7 +80,12 @@ def test_the_workflow_grows_a_sample_until_it_is_reproducible() -> None:
 
 def test_the_workflow_ends_at_the_largest_size() -> None:
     outcome = efect.modeler(
-        source, variables=VARIABLES, times=TIMES, threshold=0.01, max_size=350
+        source,
+        variables=VARIABLES,
+        times=TIMES,
+        threshold=0.01,
+        max_size=350,
+        schedule="doubling",
     )
     assert not outcome.accepted
     assert [test.size for test in outcome.tests] == [100, 200, 350]
@@ -89,6 +101,7 @@ def test_the_workflow_follows_its_options() -> None:
         times=TIMES,
         threshold=0.5,
         deviations=1.0,
+        schedule="doubling",
         initial_size=51,
         max_size=3000,
         growth=3.0,
@@ -123,7 +136,12 @@ def test_the_workflow_goes_on_from_a_sample() -> None:
 
     first = efect.Sample.from_array(RESULTS[:150], VARIABLES, TIMES)
     outcome = efect.modeler(
-        counted, variables=VARIABLES, times=TIMES, sample=first, threshold=0.2
+        counted,
+        variables=VARIABLES,
+        times=TIMES,
+        sample=first,
+        threshold=0.2,
+        schedule="doubling",
     )
     assert calls[0][0] == 150
     assert outcome.tests[0].size == 150
@@ -144,7 +162,9 @@ def test_a_source_which_does_not_fit_is_refused() -> None:
         efect.modeler(source)
     with pytest.raises(TypeError, match="needs the variables and the times"):
         efect.modeler(source, variables=VARIABLES)
-    with pytest.raises(ValueError, match=r"100 replicates were asked .* 99 were given"):
+    with pytest.raises(
+        ValueError, match=r"1000 replicates were asked .* 999 were given"
+    ):
         efect.modeler(lambda start, stop: RESULTS[start : stop - 1], **options)
     with pytest.raises(ValueError, match=r"\(replicates, times, variables\)"):
         efect.modeler(lambda start, stop: RESULTS[start:stop, :2], **options)
@@ -153,7 +173,15 @@ def test_a_source_which_does_not_fit_is_refused() -> None:
     with pytest.raises(ValueError, match="not finite"):
         efect.modeler(lambda start, stop: RESULTS[start:stop] * np.nan, **options)
     with pytest.raises(ValueError, match="first size is 4 at least"):
-        efect.modeler(source, initial_size=2, **options)
+        efect.modeler(source, initial_size=2, schedule="doubling", **options)
+    with pytest.raises(ValueError, match="first size is 4 at least"):
+        efect.modeler(source, pilot_size=2, **options)
+    with pytest.raises(ValueError, match="margin"):
+        efect.modeler(source, margin=0.5, **options)
+    with pytest.raises(ValueError, match="schedule other is not known"):
+        efect.modeler(source, schedule="other", **options)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="test other is not known"):
+        efect.modeler(source, test="other", **options)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="threshold"):
         efect.modeler(source, threshold=0.0, **options)
 
@@ -170,4 +198,36 @@ def test_an_error_of_a_callable_is_the_one_of_the_caller() -> None:
 
     with pytest.raises(StopIteration) as stopped:
         efect.modeler(source, variables=VARIABLES, times=TIMES, progress=stopping)
-    assert stopped.value.value == 100
+    assert stopped.value.value == 1000
+
+
+def test_a_pilot_predicts_the_size_and_a_test_confirms_it() -> None:
+    calls: list[tuple[int, int]] = []
+
+    def counted(start: int, stop: int) -> np.ndarray:
+        calls.append((start, stop))
+        return source(start, stop)
+
+    outcome = efect.modeler(counted, variables=VARIABLES, times=TIMES, threshold=0.15)
+    assert outcome.accepted
+    pilot, last = outcome.tests[0], outcome.tests[-1]
+    assert pilot.size == 1000 and not pilot.accepted
+    # the size the pilot predicts: its statistic falls as the inverse root of the size
+    predicted = math.ceil(1.06 * 1000 * (pilot.statistic / 0.15) ** 2)
+    assert outcome.tests[1].size == predicted + predicted % 2
+    assert len(outcome.tests) <= 3 and len(calls) == len(outcome.tests)
+    law = outcome.power_law
+    assert law is not None and law.b == -0.5
+    assert law.a == last.statistic * math.sqrt(last.size)
+    # the report is the one of any EFECT result
+    expected = efect.Sample.from_array(RESULTS[: last.size], VARIABLES, TIMES)
+    expected.round(6)
+    assert outcome.report == efect.EfectReport.from_sample(
+        expected.subsample(0, last.size // 2),
+        error_metric_mean=last.mean,
+        error_metric_stdev=last.stdev,
+    )
+    other = efect.modeler(
+        source, variables=VARIABLES, times=TIMES, threshold=0.15, pilot_size=500
+    )
+    assert other.tests[0].size == 500 and other.accepted

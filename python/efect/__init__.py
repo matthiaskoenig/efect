@@ -10,6 +10,10 @@ of the ECFs over the transform variable, the simulation times and the variables.
 - `test_reproducibility` samples the EFECT error of random halves of one sample.
 - `modeler` grows a sample until it is reproducible and gives its `EfectReport`.
 - `compare` tests whether an independent sample reproduces a report.
+- `modeler(..., test="ks")` and `modeler(..., test="joint")` compare the empirical
+  distribution functions of every cell, or of projections of whole replicates, in place
+  of the ECFs: their reports are a `KsReport` and a `JointReport`, which `compare` takes
+  as well.
 - `Simulator` simulates the replicates of an SBML model with sbmlsim-core.
 
 The analysis works on numbers, whatever produced them: the results of any simulator are
@@ -32,21 +36,34 @@ from efect._core import (
     EFECT_LEVEL,
     EFECT_VERSION,
     Comparison,
+    DistributionOutcome,
+    Edf,
     EfectReport,
     ErrorSample,
+    JointComparison,
+    JointReport,
+    KsComparison,
+    KsReport,
     ModelerOutcome,
     PowerLaw,
     Sample,
     Simulator,
     SizeTest,
     compare,
+    compare_samples,
     ecf,
     ecf_compare,
     efect_error,
+    energy_distance,
     final_value,
     halves_error,
+    holm,
+    ks_p_value,
+    ks_statistic,
     modeler,
     p_value,
+    read_report,
+    sample_size,
     test_reproducibility,
 )
 
@@ -54,8 +71,14 @@ __all__ = [
     "EFECT_LEVEL",
     "EFECT_VERSION",
     "Comparison",
+    "DistributionOutcome",
+    "Edf",
     "EfectReport",
     "ErrorSample",
+    "JointComparison",
+    "JointReport",
+    "KsComparison",
+    "KsReport",
     "ModelerOutcome",
     "PowerLaw",
     "Sample",
@@ -63,13 +86,20 @@ __all__ = [
     "SizeTest",
     "__version__",
     "compare",
+    "compare_samples",
     "ecf",
     "ecf_compare",
     "efect_error",
+    "energy_distance",
     "final_value",
     "halves_error",
+    "holm",
+    "ks_p_value",
+    "ks_statistic",
     "modeler",
     "p_value",
+    "read_report",
+    "sample_size",
     "test_reproducibility",
 ]
 
