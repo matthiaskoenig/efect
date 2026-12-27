@@ -4,7 +4,8 @@
 
 Run with the python of an environment the wheel or the source distribution is installed
 in, from a directory outside the checkout: the package is the installed one, of the
-expected version, and a modeler simulates the model until its results are reproducible.
+expected version, a modeler simulates the model until its results are reproducible, and
+the modelers of the tests `ks` and `joint` write reports which read back as written.
 """
 
 import sys
@@ -36,6 +37,15 @@ def main(version: str, model: str) -> None:
         raise SystemExit(
             f"the EFECT error {report.error_metric_mean} is not below 0.075"
         )
+
+    # the tests of distribution functions: the size follows from the tolerance, and the
+    # report survives its JSON. No curator decides here, since a test at the level 0.05
+    # rejects a reproducible model now and then.
+    for test in ("ks", "joint"):
+        report = efect.modeler(simulator, test=test).report
+        print(report)
+        if type(report).from_json(report.to_json()) != report:
+            raise SystemExit(f"the report of the test {test} does not survive its JSON")
 
 
 if __name__ == "__main__":

@@ -205,6 +205,11 @@ jobs:
           "$efect" modeler "$MODEL" --end 50 --steps 10 --report efect_report.json
           "$efect" validate efect_report.json
           "$efect" curator efect_report.json "$MODEL" --seed 1
+          # the tests of distribution functions: their reports are written and valid
+          "$efect" modeler "$MODEL" --end 50 --steps 10 --test ks
+          "$efect" validate ks_report.json
+          "$efect" modeler "$MODEL" --end 50 --steps 10 --test joint
+          "$efect" validate joint_report.json
       - name: The archive of the command line
         env:
           BINARY: ${{ steps.cli.outputs.binary }}
