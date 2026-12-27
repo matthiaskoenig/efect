@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The stochastic epidemic model with quarantine of Din et al. 2020
+     (https://doi.org/10.1016/j.chaos.2020.110036) with the parameters of the case
+     "extinction" of Sego et al. 2026 (https://doi.org/10.1038/s44260-026-00094-y).
+     Every reaction is the change of one of S, I and Q: the drift and one Wiener process,
+     in the annotation of sde-core (https://github.com/matthiaskoenig/sde). N is a
+     product of each reaction, so it is the sum of S, I and Q. -->
+<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core" level="3" version="2">
+  <model id="din2020" name="Epidemic with quarantine (Din 2020)">
+    <listOfCompartments><compartment id="population" size="1" spatialDimensions="3" constant="true"/></listOfCompartments>
+    <listOfSpecies>
+      <species id="S" name="susceptible" compartment="population" initialAmount="0.9" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="I" name="infected" compartment="population" initialAmount="0.7" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="Q" name="quarantined" compartment="population" initialAmount="0.5" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+      <species id="N" name="total population" compartment="population" initialAmount="2.1" hasOnlySubstanceUnits="true" boundaryCondition="false" constant="false"/>
+    </listOfSpecies>
+    <listOfParameters>
+      <parameter id="lam" name="recruitment" value="0.3" constant="true"/>
+      <parameter id="beta" name="transmission rate" value="0.5" constant="true"/>
+      <parameter id="mu0" name="natural death rate" value="0.2" constant="true"/>
+      <parameter id="mu1" name="death rate of the disease" value="0.2" constant="true"/>
+      <parameter id="gam" name="quarantine rate" value="0.3" constant="true"/>
+      <parameter id="sig" name="release from quarantine" value="0.2" constant="true"/>
+      <parameter id="mu" name="death rate in quarantine" value="0.1" constant="true"/>
+      <parameter id="noise_S" name="noise of S" value="0.5" constant="true"/>
+      <parameter id="noise_I" name="noise of I" value="0.4" constant="true"/>
+      <parameter id="noise_Q" name="noise of Q" value="0.2" constant="true"/>
+    </listOfParameters>
+    <listOfReactions>
+      <reaction id="change_S" name="change of S" reversible="true">
+        <listOfProducts>
+          <speciesReference species="S" stoichiometry="1" constant="true"/>
+          <speciesReference species="N" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <annotation>
+            <sde:stochastic xmlns:sde="urn:sbmlsim:sde:0" integral="ito">
+              <sde:driftTerm><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><apply><minus/><ci>lam</ci><apply><divide/><apply><times/><ci>beta</ci><ci>S</ci><ci>I</ci></apply><ci>N</ci></apply></apply><apply><times/><ci>mu0</ci><ci>S</ci></apply></apply></math></sde:driftTerm>
+              <sde:diffusionTerm><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>noise_S</ci><ci>S</ci></apply></math></sde:diffusionTerm>
+            </sde:stochastic>
+          </annotation>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><apply><minus/><ci>lam</ci><apply><divide/><apply><times/><ci>beta</ci><ci>S</ci><ci>I</ci></apply><ci>N</ci></apply></apply><apply><times/><ci>mu0</ci><ci>S</ci></apply></apply></math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="change_I" name="change of I" reversible="true">
+        <listOfProducts>
+          <speciesReference species="I" stoichiometry="1" constant="true"/>
+          <speciesReference species="N" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <annotation>
+            <sde:stochastic xmlns:sde="urn:sbmlsim:sde:0" integral="ito">
+              <sde:driftTerm><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><plus/><apply><minus/><apply><divide/><apply><times/><ci>beta</ci><ci>S</ci><ci>I</ci></apply><ci>N</ci></apply><apply><times/><apply><plus/><ci>gam</ci><ci>mu1</ci><ci>mu0</ci></apply><ci>I</ci></apply></apply><apply><times/><ci>sig</ci><ci>Q</ci></apply></apply></math></sde:driftTerm>
+              <sde:diffusionTerm><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>noise_I</ci><ci>I</ci></apply></math></sde:diffusionTerm>
+            </sde:stochastic>
+          </annotation>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><plus/><apply><minus/><apply><divide/><apply><times/><ci>beta</ci><ci>S</ci><ci>I</ci></apply><ci>N</ci></apply><apply><times/><apply><plus/><ci>gam</ci><ci>mu1</ci><ci>mu0</ci></apply><ci>I</ci></apply></apply><apply><times/><ci>sig</ci><ci>Q</ci></apply></apply></math>
+        </kineticLaw>
+      </reaction>
+      <reaction id="change_Q" name="change of Q" reversible="true">
+        <listOfProducts>
+          <speciesReference species="Q" stoichiometry="1" constant="true"/>
+          <speciesReference species="N" stoichiometry="1" constant="true"/>
+        </listOfProducts>
+        <kineticLaw>
+          <annotation>
+            <sde:stochastic xmlns:sde="urn:sbmlsim:sde:0" integral="ito">
+              <sde:driftTerm><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><apply><times/><ci>gam</ci><ci>I</ci></apply><apply><times/><apply><plus/><ci>mu0</ci><ci>mu</ci><ci>sig</ci></apply><ci>Q</ci></apply></apply></math></sde:driftTerm>
+              <sde:diffusionTerm><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><times/><ci>noise_Q</ci><ci>Q</ci></apply></math></sde:diffusionTerm>
+            </sde:stochastic>
+          </annotation>
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><apply><minus/><apply><times/><ci>gam</ci><ci>I</ci></apply><apply><times/><apply><plus/><ci>mu0</ci><ci>mu</ci><ci>sig</ci></apply><ci>Q</ci></apply></apply></math>
+        </kineticLaw>
+      </reaction>
+    </listOfReactions>
+  </model>
+</sbml>

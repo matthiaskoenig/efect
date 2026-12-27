@@ -1,17 +1,17 @@
 # /// script
-# requires-python = ">=3.12"
-# dependencies = ["matplotlib==3.11.2", "numpy==2.4.4"]
+# requires-python = ">=3.13"
+# dependencies = ["matplotlib==3.11.2", "numpy==2.4.4", "sde-core>=0.1.3"]
 # ///
 """Draws the figures of the external simulator of `docs/external.md`.
 
-    python examples/external/run.py
+    python examples/sde/run.py
     uv run scripts/external_figures.py
 
-Two figures of the example `examples/external` are written to `docs/images/external/`:
+Two figures of the example `examples/sde` are written to `docs/images/external/`:
 
 - `din2020-trajectories.svg`: the first 1000 replicates of the stochastic differential
-  equation, simulated here with the generator of the example: per variable the median,
-  the band from the 5 % to the 95 % quantile and three single replicates.
+  equation, simulated here with sde-core: per variable the median, the band from the
+  5 % to the 95 % quantile and three single replicates.
 - `din2020-error.svg`: the EFECT error over the sample size as `results.json` of the
   example holds it, beside the one the publication prints.
 """
@@ -27,26 +27,41 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import figure_style as style
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE = ROOT / "examples" / "external"
+EXAMPLE = ROOT / "examples" / "sde"
 FIGURES = ROOT / "docs" / "images" / "external"
 
 #: The replicates of the figure of the trajectories.
 REPLICATES = 1000
 #: The single replicates it shows.
 SINGLE = 3
+#: The variables, the step and the number of steps of the example.
+VARIABLES = ["S", "I", "Q", "N"]
+DT = 0.01
+STEPS = 1000
 
 
 def trajectories(plt: Any) -> Any:
     """The replicates of every variable over the time."""
+    from itertools import accumulate
+
     import numpy as np
+    import sde
 
-    sys.path.insert(0, str(EXAMPLE))
-    from din2020 import DT, STEPS, VARIABLES, generate
-
-    # the block 0 of the seed 0, as the external simulator draws it, at every tenth step
-    rng = np.random.default_rng(np.random.SeedSequence(0, spawn_key=(0,)))
-    values = generate(rng, REPLICATES, every=10)
-    times = np.arange(0, STEPS + 1, 10) * DT
+    # the replicates 0 up to 1000 of the seed 0, as the example simulates them, at every
+    # step: the times are the sums of the steps
+    times = np.array(list(accumulate([DT] * STEPS, initial=0.0)))
+    values = np.asarray(
+        sde.simulate_array(
+            (EXAMPLE / "din2020.xml").read_text(encoding="utf-8"),
+            times=times,
+            variables=VARIABLES,
+            trajectories=REPLICATES,
+            seed=0,
+            dt=DT,
+        )
+    ).transpose(0, 2, 1)
+    # every tenth step is drawn
+    times, values = times[::10], values[:, ::10]
     figure, axes = plt.subplots(
         len(VARIABLES),
         1,

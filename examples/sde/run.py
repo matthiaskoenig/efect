@@ -1,8 +1,8 @@
-"""Runs the example of an external simulator and writes its reports and results.
+"""Runs the example of sde-core as an external simulator and writes its reports.
 
-    python examples/external/run.py
+    python examples/sde/run.py
 
-A modeler runs the three tests on the model of `din2020.py` and writes
+A modeler runs the three tests on the model of `din2020_sde.py` and writes
 `efect_report.json`, `ks_report.json` and `joint_report.json` beside this file. A
 curator tests each report with the seed 1, once with the model and once with the model
 of the transmission rate `beta` of 0.6 in place of 0.5. `results.json` holds the sample
@@ -13,17 +13,20 @@ publication at every step of the simulation, which `scripts/external_figures.py`
 from __future__ import annotations
 
 import json
-from functools import partial
+from itertools import accumulate
 from pathlib import Path
 
 import numpy as np
-from din2020 import DT, STEPS, TIMES, VARIABLES, generate
+import sde
+from din2020_sde import DT, simulator
 
 import efect
 
 HERE = Path(__file__).resolve().parent
 #: The transmission rate of the model which a curator must not accept.
 CHANGED = 0.6
+#: The number of steps of the method up to the time 10.
+STEPS = 1000
 #: The EFECT error of the publication: the mean and the standard deviation of the case
 #: "extinction" by sample size, as printed in `notebooks/pandemic_din2020.ipynb` of
 #: https://github.com/tjsego/ssr_project_2024. The size is the one of a half: the test
@@ -48,14 +51,12 @@ def curator(report: object, simulator: efect.ExternalSimulator) -> dict:
 
 def main() -> None:
     """Writes the reports and `results.json`."""
-    model = efect.ExternalSimulator(generate, variables=VARIABLES, times=TIMES)
-    own = efect.ExternalSimulator(generate, variables=VARIABLES, times=TIMES, seed=1)
-    changed = efect.ExternalSimulator(
-        partial(generate, beta=CHANGED), variables=VARIABLES, times=TIMES, seed=1
-    )
+    model = simulator()
+    own = simulator(seed=1)
+    changed = simulator(seed=1, beta=CHANGED)
     tests = {}
     for test in ("efect", "ks", "joint"):
-        outcome = model.modeler(test=test)
+        outcome = efect.modeler(model, test=test)
         report = outcome.report
         report.write(HERE / f"{test}_report.json")
         tests[test] = {
@@ -71,10 +72,9 @@ def main() -> None:
                 for t in outcome.tests
             ]
 
-    # the publication tests the values of every step
-    steps = efect.ExternalSimulator(
-        partial(generate, every=1), variables=VARIABLES, times=np.arange(STEPS + 1) * DT
-    )
+    # the publication tests the values of every step. The times are the sums of the
+    # steps, so that sde-core takes exactly one step from one time to the next
+    steps = simulator(times=np.array(list(accumulate([DT] * STEPS, initial=0.0))))
     errors = []
     for size, (mean, stdev) in PUBLICATION.items():
         sample = efect.test_reproducibility(steps.sample(2 * size))
@@ -87,7 +87,12 @@ def main() -> None:
                 "publication_stdev": stdev,
             }
         )
-    results = {"changed": {"beta": CHANGED}, "tests": tests, "errors": errors}
+    results = {
+        "simulator": f"sde-core {sde.__version__}",
+        "changed": {"beta": CHANGED},
+        "tests": tests,
+        "errors": errors,
+    }
     (HERE / "results.json").write_text(json.dumps(results, indent=1) + "\n")
 
 

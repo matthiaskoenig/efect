@@ -12,7 +12,12 @@ of our own (`immigration_death` and `dosing`).
 | [`banerjee2008`](banerjee2008/README.md), [`liu2012`](liu2012/README.md), [`lo2005`](lo2005/README.md) | the firings of reactions of a model of rate equations of BioModels, run as a model of particles with a system size; `liu2012` fires its net rates in reverse | `gillespie` |
 | `chain_parameter`, `sir`, `bistable`, `bistable_threshold`, `oscillator`, `pendulum_*`, `lorenz`, `coinfection` | a parameter or initial value from a distribution (SBML distrib) | `deterministic` |
 
-Each directory holds `model.xml`, the report `efect_report.json` and `tests.json`, the
+Two more directories hold a model which efect does not simulate itself, a stochastic
+differential equation of the publication: [`sde`](sde/README.md) simulates it with the
+package sde-core and holds its reports, and [`external`](external/README.md) has it as a
+generator in numpy.
+
+Each directory of the table holds `model.xml`, the report `efect_report.json` and `tests.json`, the
 sample sizes tested on the way to it. `index.json` lists the examples with their setup: the
 method, the variables, the times, the seed and the settings of the method of Gillespie which
 are not the default, `negative_propensity` (`reverse`) and `system_size`. The reports, the

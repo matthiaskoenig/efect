@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_the_examples_of_the_documentation(
     page: str, examples: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    if page == "external.md":
+        # the page simulates with sde-core, which has wheels for Python 3.13 and newer
+        pytest.importorskip(
+            "sde",
+            reason="the examples of docs/external.md need the package sde-core, "
+            "which needs Python 3.13 or newer",
+        )
     # the examples run from the root of the repository and write beside it: here into
     # a directory of their own, with the models of the repository
     for directory in ("examples", "crates"):

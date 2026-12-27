@@ -1,6 +1,10 @@
 version = 1
 revision = 5
 requires-python = ">=3.12"
+resolution-markers = [
+    "python_full_version >= '3.13'",
+    "python_full_version < '3.13'",
+]
 
 [[package]]
 name = "colorama"
@@ -14,6 +18,7 @@ wheels = [
 [[package]]
 name = "efect"
 source = { editable = "." }
+default-groups = ["dev", "examples"]
 dependencies = [
     { name = "numpy" },
 ]
@@ -23,6 +28,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
     { name = "scipy" },
+]
+examples = [
+    { name = "sde-core", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.metadata]
@@ -34,6 +42,7 @@ dev = [
     { name = "ruff", specifier = "==0.17.4" },
     { name = "scipy", specifier = ">=1.18,<2" },
 ]
+examples = [{ name = "sde-core", marker = "python_full_version >= '3.13'", specifier = ">=0.1.3" }]
 
 [[package]]
 name = "iniconfig"
@@ -254,4 +263,17 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/cf/d9/135be205d9de8783193aff9cc3bf483a03a38e4b29432c954e8cb66ac14e/scipy-1.18.1-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:179ce34a8d0fe273d8883ba59e17e052247d08973dfcb743ca52bb1cce2d60b0", size = 37521946, upload-time = "2026-08-21T23:28:35.245Z" },
     { url = "https://files.pythonhosted.org/packages/5c/a2/5b7d5270621ab7cfa3f7766067bf95dc360b5efb6394694e8143b4156e2b/scipy-1.18.1-cp315-cp315t-win_amd64.whl", hash = "sha256:5632e3ae3d09197c446310cd5187de63e28448ce22f0f67b2b93d97503c0c230", size = 37408295, upload-time = "2026-08-21T23:28:40.724Z" },
     { url = "https://files.pythonhosted.org/packages/63/ad/741c19fcb66755ff953daf9243af8480e4bf3d7fbe57583c178c7d2b6b51/scipy-1.18.1-cp315-cp315t-win_arm64.whl", hash = "sha256:eda632a7981f69730d6281f451db9c1c370993a2c0d7ddb43e2a809a2862b83a", size = 25319710, upload-time = "2026-08-21T23:28:45.713Z" },
+]
+
+[[package]]
+name = "sde-core"
+version = "0.1.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/3c/ac/43b1cb0c633157052fb7ab66c715b6030a67254223e2ce9d22e8f87367f9/sde_core-0.1.3.tar.gz", hash = "sha256:2bd96c884faf4c6f7461288aba52237542e4b75a3f1e6a13bc8655df292fd6ac", size = 202843, upload-time = "2026-12-27T12:37:02.102Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/89/8f/249f23c0eabd170dddb637bc0136c03b3d99232dbc9988c4b2b1c7f001b3/sde_core-0.1.3-cp313-abi3-macosx_10_12_x86_64.whl", hash = "sha256:e3769b7d0f200634f19fec53ee2a58269b23ed4d4c715e2d22f111a7a46c2205", size = 533429, upload-time = "2026-12-27T12:36:54.89Z" },
+    { url = "https://files.pythonhosted.org/packages/63/10/3762d3046a84c24c06ab2b431afa29dd438d904d6627c4ee25bf86781c45/sde_core-0.1.3-cp313-abi3-macosx_11_0_arm64.whl", hash = "sha256:c08e02c9b5bc48b195dc707712a957c4ee2c6d97b2805f19f96b6cc658f520bf", size = 517083, upload-time = "2026-12-27T12:36:56.555Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/9a/ffdff87853c02556ee241c160262708d497dfc8c2f16d93092910ff06e26/sde_core-0.1.3-cp313-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:fdb93caf039ae352ee754c4015deb96bc83654194787613aedf095e81dba6390", size = 561350, upload-time = "2026-12-27T12:36:57.856Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/80/0e97598132bbdd7585567931ef53530e65e2d9d8b6d9e5593e7c216c5a46/sde_core-0.1.3-cp313-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:773b83d8da11c66ab023fffb4f18b0d4019253cc37568127bcbcae0f0d7c805a", size = 573614, upload-time = "2026-12-27T12:36:59.238Z" },
+    { url = "https://files.pythonhosted.org/packages/97/d2/507511425a5c47c8ce875939c9b436057266797eee7e4ab35e0f8b5d5248/sde_core-0.1.3-cp313-abi3-win_amd64.whl", hash = "sha256:d7195d436cd71bb0d915ca14c9307c23ace3a6afd5bd0f53712fc04d0747c36a", size = 435714, upload-time = "2026-12-27T12:37:00.668Z" },
 ]
