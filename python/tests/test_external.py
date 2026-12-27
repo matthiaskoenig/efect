@@ -87,6 +87,93 @@ def test_seeds_and_blocks_are_different_replicates() -> None:
     assert np.array_equal(source.replicates(0, 10), simulator().replicates(0, 10))
 
 
+def streams(first: int, size: int, seed: int) -> np.ndarray:
+    """The random walk with a stream of random numbers per replicate index."""
+    values = np.empty((size, len(TIMES), 2))
+    for index in range(size):
+        rng = np.random.default_rng([seed, first + index])
+        values[index] = np.cumsum(rng.normal(size=(len(TIMES), 2)) * [1.0, 0.5], axis=0)
+    return values
+
+
+def indexed(generate=streams, **options) -> efect.ExternalSimulator:
+    return efect.ExternalSimulator.indexed(
+        generate, variables=["A", "B"], times=TIMES, **options
+    )
+
+
+def test_an_indexed_generator_is_given_the_first_index_and_the_seed() -> None:
+    calls = []
+
+    def generate(first: int, size: int, seed: int) -> np.ndarray:
+        calls.append((first, size, seed))
+        return streams(first, size, seed)
+
+    source = indexed(generate, seed=4, block=100)
+    assert isinstance(source, efect.ExternalSimulator)
+    values = source.replicates(150, 320)
+    assert calls == [(100, 100, 4), (200, 100, 4), (300, 100, 4)]
+    assert np.array_equal(values, streams(150, 170, 4))
+    # the block generated last is not generated again
+    source.replicates(310, 400)
+    assert calls[3:] == []
+    assert source.throughput["replicates"] == 300
+
+
+@pytest.mark.parametrize("block", [1, 7, 1000])
+def test_the_replicates_of_an_indexed_generator_depend_on_no_split(block: int) -> None:
+    whole = streams(0, 300, 2)
+    source = indexed(seed=2, block=block)
+    assert np.array_equal(source.replicates(0, 300), whole)
+    parts = [source.replicates(a, b) for a, b in [(0, 7), (7, 130), (130, 300)]]
+    assert np.array_equal(np.concatenate(parts), whole)
+    assert np.array_equal(source.replicates(250, 260), whole[250:260])
+    assert source.sample(300) == efect.Sample.from_array(whole, ["A", "B"], TIMES)
+    assert not np.array_equal(indexed(seed=3).replicates(0, 300), whole)
+
+
+def test_an_indexed_generator_runs_the_modeler_and_the_curator() -> None:
+    for options in ({"threshold": 0.15}, {"test": "ks"}, {"test": "joint"}):
+        outcome = indexed().modeler(**options)
+        direct = efect.modeler(
+            lambda start, stop: streams(start, stop - start, 0),
+            variables=["A", "B"],
+            times=TIMES,
+            **options,
+        )
+        assert outcome.accepted
+        assert outcome.report == direct.report
+        report = outcome.report
+        size = report.sample_size * (2 if "test" not in options else 1)
+        assert efect.compare(report, indexed(seed=1).sample(size)).reproduced
+
+
+def test_an_indexed_generator_is_checked_as_every_generator() -> None:
+    with pytest.raises(TypeError, match=r"a callable \(first, size, seed\)"):
+        efect.ExternalSimulator.indexed(None, variables=["A", "B"], times=TIMES)
+    with pytest.raises(ValueError, match="the seed -1 is negative"):
+        indexed(seed=-1)
+    short = indexed(lambda first, size, seed: streams(first, size - 1, seed), block=10)
+    with pytest.raises(
+        ValueError, match=r"the shape \(9, 5, 2\), expected \(10, 5, 2\)"
+    ):
+        short.replicates(0, 10)
+
+    def broken(first: int, size: int, seed: int) -> np.ndarray:
+        values = streams(first, size, seed)
+        values[3, 0, 0] = np.inf
+        return values
+
+    message = "the value inf of the variable A at the time 0.0 in the replicate 23"
+    with pytest.raises(ValueError, match=message):
+        indexed(broken, block=10).replicates(25, 30)
+    # the two forms are not mixed up: each is called with its own arguments
+    with pytest.raises(TypeError):
+        indexed(walk).replicates(0, 1)
+    with pytest.raises(TypeError):
+        simulator(streams).replicates(0, 1)
+
+
 def test_the_simulator_describes_itself() -> None:
     source = simulator(seed=3, block=200)
     assert repr(source) == "ExternalSimulator(times=5, variables=['A', 'B'])"

@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Self
 
 import numpy as np
 import numpy.typing as npt
@@ -31,6 +31,10 @@ class ExternalSimulator:
     requested before it and however a request is split, and the blocks and the seeds
     are independent streams of random numbers. The replicates depend on `seed`, on
     `block` and on the order in which the generator draws.
+
+    An engine which has a stream of random numbers of its own for every replicate takes
+    the index of the first replicate and the seed in place of `rng`:
+    `ExternalSimulator.indexed`.
 
     Args:
         generate: The generator `(rng, size)`: it returns `size` replicates as an array
@@ -65,7 +69,8 @@ class ExternalSimulator:
             raise ValueError(f"the seed {seed} is negative")
         if block < 1:
             raise ValueError(f"the block of {block} replicates is below 1")
-        self._generate = generate
+        self._generate: Callable[..., npt.ArrayLike] = generate
+        self._indexed = False
         self._variables: list[str] = empty.variables
         self._times: npt.NDArray[np.float64] = empty.times
         self._seed = int(seed)
@@ -76,6 +81,55 @@ class ExternalSimulator:
         self._cached: tuple[int, npt.NDArray[np.float64]] | None = None
         self._generated = 0
         self._seconds = 0.0
+
+    @classmethod
+    def indexed(
+        cls,
+        generate: Callable[[int, int, int], npt.ArrayLike],
+        *,
+        variables: list[str],
+        times: npt.ArrayLike,
+        seed: int = 0,
+        block: int = 1000,
+    ) -> Self:
+        """A simulator of a generator which is given replicates by their index.
+
+        It is for an engine with a stream of random numbers of its own per replicate,
+        which needs no `numpy.random.Generator`. The generator is called once per block
+        as `generate(first, size, seed)`, with the index `first` of the first replicate
+        of the block, the size `block` and the seed of the simulator. The generator
+        gives the replicate of an index and a seed the same values in every call,
+        whatever `first` and `size` are: then the replicates do not depend on the
+        requests and not on `block`.
+
+        Args:
+            generate: The generator `(first, size, seed)`: it returns the replicates
+                `first` up to `first + size` of the seed as an array of the shape
+                (size, times, variables). The three arguments are passed by position.
+            variables: The names of the variables, each once.
+            times: The simulation times.
+            seed: The seed of the replicates, not negative.
+            block: The number of replicates of one call of the generator.
+
+        Returns:
+            The simulator.
+
+        Raises:
+            TypeError: If `generate` is not callable.
+            ValueError: Without variables or times, with a repeated variable, a time
+                which is not finite, a negative seed or a block below 1.
+        """
+        if not callable(generate):
+            raise TypeError("the generator is a callable (first, size, seed)")
+        simulator = cls(
+            generate,  # type: ignore[arg-type]
+            variables=variables,
+            times=times,
+            seed=seed,
+            block=block,
+        )
+        simulator._indexed = True
+        return simulator
 
     def __repr__(self) -> str:
         """The simulator with the number of its times and its variables."""
@@ -124,9 +178,12 @@ class ExternalSimulator:
         """The checked values of a block, of the shape (block, times, variables)."""
         if self._cached is not None and self._cached[0] == block:
             return self._cached[1]
-        sequence = np.random.SeedSequence(self._seed, spawn_key=(block,))
         started = time.perf_counter()
-        result = self._generate(np.random.default_rng(sequence), self._block)
+        if self._indexed:
+            result = self._generate(block * self._block, self._block, self._seed)
+        else:
+            sequence = np.random.SeedSequence(self._seed, spawn_key=(block,))
+            result = self._generate(np.random.default_rng(sequence), self._block)
         seconds = time.perf_counter() - started
         values = self._checked(result, block * self._block)
         self._cached = (block, values)

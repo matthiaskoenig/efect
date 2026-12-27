@@ -134,6 +134,37 @@ dict of the replicates generated so far, their values and the time spent in the 
 An `ExternalSimulator` has no `method`, `threads` or `values`: these belong to the
 generator.
 
+## An engine with its own streams
+
+Some engines keep a stream of random numbers per replicate and need no generator of numpy.
+For such an engine the callable has the form `(first, size, seed)`. It returns the
+replicates `first` up to `first + size` of the seed, again as an array of the shape
+`(size, times, variables)`. `ExternalSimulator.indexed` builds the simulator. Here numpy
+stands in for the engine, with one stream per replicate index:
+
+```python
+>>> def engine(first, size, seed):
+...     values = np.empty((size, len(times), 1))
+...     for index in range(size):
+...         rng = np.random.default_rng([seed, first + index])
+...         steps = rng.normal(scale=np.sqrt(np.diff(times, prepend=0.0)))
+...         values[index, :, 0] = np.cumsum(steps)
+...     return values
+>>> indexed = efect.ExternalSimulator.indexed(engine, variables=["W"], times=times)
+>>> outcome = indexed.modeler(threshold=0.1)
+>>> outcome.accepted, [test.size for test in outcome.tests]
+(True, [1000, 4256])
+>>> np.array_equal(indexed.replicates(40, 42), engine(40, 2, 0))
+True
+
+```
+
+The simulator calls the engine once per block with the index of its first replicate, the
+size `block` and its seed. Here the contract is the one of the engine: the replicate of an
+index and a seed has the same values in every call. Then the replicates do not depend on
+the requests and not on `block`. The values are checked in the same way, and `modeler`,
+`sample` and `replicates` are the same.
+
 ## What a curator needs
 
 A curator needs the report and the model: the equations, the parameters and the initial
@@ -167,8 +198,10 @@ dQ &= (\gamma I - (\mu_0 + \mu + \sigma) Q)\,dt + \sigma_Q Q\,dW_3
 \end{aligned}
 \]
 
-`examples/external/din2020.py` holds the generator: the method of Euler and Maruyama with
-the step 0.01 up to the time 10, for all replicates of a block at once. The parameters, the
+`examples/external/din2020.py` holds the generator. It is a minimal illustration written
+in numpy, without a package for stochastic differential equations. It uses the method of
+Euler and Maruyama with the step 0.01 up to the time 10, for all replicates of a block at
+once. The parameters, the
 initial values \(S = 0.9\), \(I = 0.7\), \(Q = 0.5\) and the step are the ones of the case
 "extinction" of the notebook `notebooks/pandemic_din2020.ipynb` of that repository. A
 replicate holds the four variables at 21 times from 0 to 10.
