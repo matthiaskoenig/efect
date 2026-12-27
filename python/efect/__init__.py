@@ -15,6 +15,7 @@ of the ECFs over the transform variable, the simulation times and the variables.
   of the ECFs: their reports are a `KsReport` and a `JointReport`, which `compare` takes
   as well.
 - `Simulator` simulates the replicates of an SBML model with sbmlsim-core.
+- `ExternalSimulator` does the same for a generator of replicates written in Python.
 
 The analysis works on numbers, whatever produced them: the results of any simulator are
 analysed from numpy arrays of the shape (replicates, times, variables).
@@ -66,6 +67,7 @@ from efect._core import (
     sample_size,
     test_reproducibility,
 )
+from efect._external import ExternalSimulator
 
 __all__ = [
     "EFECT_LEVEL",
@@ -75,6 +77,7 @@ __all__ = [
     "Edf",
     "EfectReport",
     "ErrorSample",
+    "ExternalSimulator",
     "JointComparison",
     "JointReport",
     "KsComparison",

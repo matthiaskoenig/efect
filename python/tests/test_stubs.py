@@ -85,7 +85,8 @@ def test_the_stub_declares_the_module() -> None:
 
 def test_the_package_exports_the_module() -> None:
     public = {name for name in vars(_core) if not name.startswith("_")}
-    assert set(efect.__all__) == public | {"__version__"}
+    # `ExternalSimulator` is the one name written in Python (`efect/_external.py`)
+    assert set(efect.__all__) == public | {"__version__", "ExternalSimulator"}
     for name in public:
         assert getattr(efect, name) is getattr(_core, name)
     assert efect.__version__ == "0.2.0"
