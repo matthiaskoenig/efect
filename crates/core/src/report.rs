@@ -389,6 +389,71 @@ impl EfectReport {
     }
 }
 
+/// A report of any test: the one of EFECT, which is the report of `libSSR`, or one of the
+/// tests `ks` and `joint`, which name their test in the field `test`.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Report {
+    /// The report of the test `efect`.
+    Efect(EfectReport),
+    /// The report of the test `ks`.
+    Ks(crate::KsReport),
+    /// The report of the test `joint`.
+    Joint(crate::JointReport),
+}
+
+impl Report {
+    /// The name of the test of the report: `efect`, `ks` or `joint`.
+    #[must_use]
+    pub fn test(&self) -> &'static str {
+        match self {
+            Self::Efect(_) => "efect",
+            Self::Ks(_) => "ks",
+            Self::Joint(_) => "joint",
+        }
+    }
+
+    /// Reads the JSON value of a report, of the test its content names.
+    ///
+    /// # Errors
+    ///
+    /// For a value which is no complete and consistent report of a known test.
+    pub fn from_value(value: &Value) -> Result<Self, Error> {
+        match value.get("test") {
+            None => EfectReport::from_value(value).map(Self::Efect),
+            Some(Value::String(test)) if test == "ks" => {
+                crate::KsReport::from_value(value).map(Self::Ks)
+            }
+            Some(Value::String(test)) if test == "joint" => {
+                crate::JointReport::from_value(value).map(Self::Joint)
+            }
+            Some(test) => Err(Error::report(format!(
+                "the test {test} of the report is not known: a report is one of EFECT \
+                 (without the field), ks or joint"
+            ))),
+        }
+    }
+
+    /// Reads the JSON text of a report, of the test its content names.
+    ///
+    /// # Errors
+    ///
+    /// For a text which is no complete and consistent report of a known test.
+    pub fn from_json(text: &str) -> Result<Self, Error> {
+        let value: Value = serde_json::from_str(text).map_err(|e| Error::report(e.to_string()))?;
+        Self::from_value(&value)
+    }
+
+    /// The JSON text of the report.
+    #[must_use]
+    pub fn to_json(&self) -> String {
+        match self {
+            Self::Efect(report) => report.to_json(),
+            Self::Ks(report) => report.to_json(),
+            Self::Joint(report) => report.to_json(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

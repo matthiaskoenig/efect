@@ -5,7 +5,7 @@ pub enum Error {
     #[error("invalid data: {0}")]
     Invalid(String),
     /// A report does not parse or is not consistent.
-    #[error("invalid EFECT report: {0}")]
+    #[error("invalid report: {0}")]
     Report(String),
     /// The source of a sample failed.
     #[error("the sample source failed: {0}")]

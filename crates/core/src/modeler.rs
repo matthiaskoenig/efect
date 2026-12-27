@@ -3,8 +3,14 @@
 //! The sample is tested for reproducibility at increasing sizes. A size is accepted at the
 //! EFECT convergence point: the mean of the EFECT error plus a number of standard deviations
 //! is below a threshold (three standard deviations below 0.075 in the publication). The
-//! next size follows from the power law of the error over the sizes tested so far. The
 //! report holds the ECFs of the first half of the accepted sample.
+//!
+//! The sizes follow a [`Schedule`]. The statistic of the convergence point falls as the
+//! inverse square root of the size, whatever the model: the difference of the ECFs of two
+//! random halves is a mean of terms with random signs. The schedule `Pilot` tests a pilot
+//! sample, predicts the size from that law and confirms it with one test. The schedule
+//! `Doubling` doubles a small first size and fits the exponent of the law to the sizes
+//! tested so far.
 
 use crate::fit::PowerLaw;
 use crate::reproducibility::{self, ErrorSample, SamplingOptions};
@@ -21,6 +27,20 @@ pub trait Source {
     fn extend(&mut self, sample: &mut Sample, count: usize) -> Result<(), Error>;
 }
 
+/// How the workflow of a modeler finds its sample size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Schedule {
+    /// A pilot sample, the size which the statistic of its test predicts with the law
+    /// `n^(-1/2)` and a margin, and a test which confirms it; a test which does not
+    /// confirm predicts the next size in the same way.
+    #[default]
+    Pilot,
+    /// A small first size which doubles, then the size a power law fitted to the sizes
+    /// tested so far predicts.
+    Doubling,
+}
+
 /// The options of the workflow of a modeler.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -31,9 +51,17 @@ pub struct ModelerOptions {
     pub threshold: f64,
     /// The number of standard deviations of the EFECT convergence point.
     pub deviations: f64,
-    /// The first size of the sample.
+    /// The schedule of the sizes.
+    pub schedule: Schedule,
+    /// The size of the pilot sample of the schedule `Pilot`.
+    pub pilot_size: usize,
+    /// The margin of the schedule `Pilot`: the factor of the predicted size, for the
+    /// scatter of the statistic between two tests.
+    pub margin: f64,
+    /// The first size of the sample of the schedule `Doubling`.
     pub initial_size: usize,
-    /// The factor of the next size while no power law predicts one.
+    /// The factor of the next size of the schedule `Doubling` while no power law predicts
+    /// one.
     pub growth: f64,
     /// The largest size of the sample.
     pub max_size: usize,
@@ -47,6 +75,9 @@ impl Default for ModelerOptions {
             sampling: SamplingOptions::default(),
             threshold: 0.075,
             deviations: 3.0,
+            schedule: Schedule::Pilot,
+            pilot_size: 1000,
+            margin: PILOT_MARGIN,
             initial_size: 100,
             growth: 2.0,
             max_size: 100_000,
@@ -54,6 +85,11 @@ impl Default for ModelerOptions {
         }
     }
 }
+
+/// The margin of the schedule `Pilot` by default (see `docs/validation.md`: the square of the
+/// 95 % quantile of the ratio of the statistic times the square root of the size between
+/// the confirming test and the pilot, measured on the examples).
+pub const PILOT_MARGIN: f64 = 1.06;
 
 /// The test for reproducibility of one size of the sample.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -103,9 +139,18 @@ impl Modeler {
         if !(options.deviations >= 0.0 && options.deviations.is_finite()) {
             return Err(Error::invalid("the standard deviations are not negative"));
         }
-        if options.initial_size < 4 || options.max_size < options.initial_size {
+        let first = match options.schedule {
+            Schedule::Pilot => options.pilot_size,
+            Schedule::Doubling => options.initial_size,
+        };
+        if first < 4 || options.max_size < first {
             return Err(Error::invalid(
                 "the first size is 4 at least and the largest size not below it",
+            ));
+        }
+        if !(options.margin >= 1.0 && options.margin.is_finite()) {
+            return Err(Error::invalid(
+                "the margin of the predicted size is 1 at least",
             ));
         }
         if !(options.growth > 1.0 && options.growth.is_finite()) {
@@ -139,19 +184,32 @@ impl Modeler {
         self.tests.last().is_some_and(|test| test.accepted)
     }
 
-    /// The power law of the statistic over the sizes tested so far, with three sizes at
-    /// least.
+    /// The power law of the statistic over the sizes. Of the schedule `Pilot` it is the law
+    /// `n^(-1/2)` through the last test; of the schedule `Doubling` the fit of the sizes
+    /// tested so far, with three sizes at least.
     #[must_use]
     pub fn power_law(&self) -> Option<PowerLaw> {
-        if self.tests.len() < 3 {
-            return None;
+        match self.options.schedule {
+            Schedule::Pilot => {
+                let last = self.tests.last()?;
+                let law = PowerLaw {
+                    a: last.statistic * (last.size as f64).sqrt(),
+                    b: -0.5,
+                };
+                (law.a > 0.0 && law.a.is_finite()).then_some(law)
+            }
+            Schedule::Doubling => {
+                if self.tests.len() < 3 {
+                    return None;
+                }
+                let points: Vec<(f64, f64)> = self
+                    .tests
+                    .iter()
+                    .map(|test| (test.size as f64, test.statistic))
+                    .collect();
+                PowerLaw::fit(&points)
+            }
         }
-        let points: Vec<(f64, f64)> = self
-            .tests
-            .iter()
-            .map(|test| (test.size as f64, test.statistic))
-            .collect();
-        PowerLaw::fit(&points)
     }
 
     /// The size to test next: `None` once a size is accepted or the largest size was tested.
@@ -159,19 +217,37 @@ impl Modeler {
     pub fn next_size(&self) -> Option<usize> {
         let max = even(self.options.max_size);
         let Some(last) = self.tests.last() else {
-            return Some(even(self.options.initial_size).min(max));
+            let first = match self.options.schedule {
+                Schedule::Pilot => self.options.pilot_size,
+                Schedule::Doubling => self.options.initial_size,
+            };
+            return Some(even(first).min(max));
         };
         if last.accepted || last.size >= max {
             return None;
         }
-        let grown = last.size as f64 * self.options.growth;
-        // the size the power law predicts, with a margin for the scatter of the statistic,
-        // within a step which neither stalls nor overshoots
+        let size = last.size as f64;
         let predicted = self
             .power_law()
-            .and_then(|law| law.size_for(self.options.threshold))
-            .map(|size| (1.1 * size).clamp(1.25 * last.size as f64, 8.0 * last.size as f64));
-        let next = predicted.unwrap_or(grown).ceil() as usize;
+            .and_then(|law| law.size_for(self.options.threshold));
+        let next = match self.options.schedule {
+            // the size the law predicts from the last test, with the margin; a test which
+            // did not confirm its size is followed by a larger one
+            Schedule::Pilot => predicted.map_or(2.0 * size, |predicted| {
+                (self.options.margin * predicted).max(1.05 * size)
+            }),
+            // the size the fitted law predicts, with a margin for the scatter of the
+            // statistic, within a step which neither stalls nor overshoots
+            Schedule::Doubling => predicted.map_or(size * self.options.growth, |predicted| {
+                (1.1 * predicted).clamp(1.25 * size, 8.0 * size)
+            }),
+        };
+        // a size beyond every sample is the largest one
+        let next = if next.is_finite() {
+            next.ceil().min(max as f64) as usize
+        } else {
+            max
+        };
         Some(even(next).clamp(last.size + 2, max))
     }
 
@@ -322,12 +398,13 @@ mod tests {
         let mut source = Normal { calls: 0 };
         let mut sample = sample();
         let mut seen = Vec::new();
-        let outcome = run(
-            &mut source,
-            &mut sample,
-            &ModelerOptions::default(),
-            &mut |test| seen.push(test.size),
-        )
+        let options = ModelerOptions {
+            schedule: Schedule::Doubling,
+            ..ModelerOptions::default()
+        };
+        let outcome = run(&mut source, &mut sample, &options, &mut |test| {
+            seen.push(test.size);
+        })
         .unwrap();
         assert!(outcome.accepted);
         let last = outcome.tests.last().unwrap();
@@ -353,11 +430,56 @@ mod tests {
     }
 
     #[test]
+    fn a_pilot_predicts_the_size_and_one_test_confirms_it() {
+        let mut source = Normal { calls: 0 };
+        let mut sample = sample();
+        let options = ModelerOptions::default();
+        assert_eq!(options.schedule, Schedule::Pilot);
+        let outcome = run(&mut source, &mut sample, &options, &mut |_| {}).unwrap();
+        assert!(outcome.accepted);
+        let (pilot, last) = (&outcome.tests[0], outcome.tests.last().unwrap());
+        assert_eq!(pilot.size, 1000);
+        assert!(!pilot.accepted && last.statistic < 0.075);
+        // the predicted size: the pilot size by the square of the statistic over the
+        // threshold, with the margin
+        let predicted = options.margin * 1000.0 * (pilot.statistic / 0.075).powi(2);
+        assert_eq!(outcome.tests[1].size, even(predicted.ceil() as usize));
+        assert!(outcome.tests.len() <= 3 && source.calls == outcome.tests.len());
+        let law = outcome.power_law.unwrap();
+        assert_eq!(law.b, -0.5);
+        assert_eq!(law.a, last.statistic * (last.size as f64).sqrt());
+        // the statistic of the confirmed size is close to the one the law predicts
+        let expected = pilot.statistic * (1000.0 / outcome.tests[1].size as f64).sqrt();
+        assert!((outcome.tests[1].statistic / expected - 1.0).abs() < 0.15);
+        // a pilot which is reproducible is accepted
+        let options = ModelerOptions {
+            threshold: 0.5,
+            ..options
+        };
+        let outcome = run(
+            &mut Normal { calls: 0 },
+            &mut self::sample(),
+            &options,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert!(outcome.accepted && outcome.tests.len() == 1);
+        assert!(
+            Modeler::new(ModelerOptions {
+                margin: 0.9,
+                ..options
+            })
+            .is_err()
+        );
+    }
+
+    #[test]
     fn the_largest_size_ends_the_workflow() {
         let mut source = Normal { calls: 0 };
         let mut sample = sample();
         let options = ModelerOptions {
             max_size: 300,
+            schedule: Schedule::Doubling,
             ..ModelerOptions::default()
         };
         let outcome = run(&mut source, &mut sample, &options, &mut |_| {}).unwrap();

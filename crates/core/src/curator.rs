@@ -9,6 +9,7 @@
 //! significance level.
 
 use crate::ecf;
+use crate::edf::check_alpha;
 use crate::reproducibility::{self, ErrorSample, SamplingOptions};
 use crate::rng::Stream;
 use crate::{EfectReport, Error, Sample};
@@ -104,13 +105,6 @@ impl Distance {
     }
 }
 
-fn check_alpha(alpha: f64) -> Result<(), Error> {
-    if !(alpha > 0.0 && alpha < 1.0) {
-        return Err(Error::invalid("a significance level is between 0 and 1"));
-    }
-    Ok(())
-}
-
 /// The sampling of the test for reproducibility of a curator: the ECF evaluations are the
 /// ones of the report.
 #[must_use]
@@ -133,8 +127,28 @@ pub fn sampling(report: &EfectReport, options: &CuratorOptions) -> SamplingOptio
 /// If the sample has other variables or times than the report or is too small.
 pub fn prepare(report: &EfectReport, sample: &Sample) -> Result<Sample, Error> {
     report.validate()?;
-    let variables: Vec<usize> = report
-        .variable_names
+    select(
+        &report.variable_names,
+        &report.simulation_times,
+        2 * report.sample_size,
+        report.sig_figs,
+        "twice the reported sample size",
+        sample,
+    )
+}
+
+/// The first `size` replicates of `sample` at the variables `names` and the times `times`,
+/// in their order, rounded to `sig_figs` significant figures: the sample a report of these
+/// variables and times is compared with. `needs` says in an error what the size is.
+pub(crate) fn select(
+    names: &[String],
+    times: &[f64],
+    size: usize,
+    sig_figs: u32,
+    needs: &str,
+    sample: &Sample,
+) -> Result<Sample, Error> {
+    let variables: Vec<usize> = names
         .iter()
         .map(|name| {
             sample
@@ -144,8 +158,7 @@ pub fn prepare(report: &EfectReport, sample: &Sample) -> Result<Sample, Error> {
                 .ok_or_else(|| Error::invalid(format!("the sample has no variable {name}")))
         })
         .collect::<Result<_, _>>()?;
-    let times: Vec<usize> = report
-        .simulation_times
+    let at: Vec<usize> = times
         .iter()
         .map(|time| {
             let scale = time.abs().max(1.0);
@@ -156,30 +169,26 @@ pub fn prepare(report: &EfectReport, sample: &Sample) -> Result<Sample, Error> {
                 .ok_or_else(|| Error::invalid(format!("the sample has no time {time}")))
         })
         .collect::<Result<_, _>>()?;
-    let size = 2 * report.sample_size;
     if sample.size() < size {
         return Err(Error::invalid(format!(
-            "the sample has {} replicates, the test needs {size}: twice the reported sample size",
+            "the sample has {} replicates, the test needs {size}: {needs}",
             sample.size()
         )));
     }
-    let mut own = Sample::new(
-        report.variable_names.clone(),
-        report.simulation_times.clone(),
-    )?;
-    let mut row = vec![0.0; times.len() * variables.len()];
+    let mut own = Sample::new(names.to_vec(), times.to_vec())?;
+    let mut row = vec![0.0; at.len() * variables.len()];
     own.reserve(size);
     for replicate in 0..size {
-        let mut at = 0;
-        for &t in &times {
+        let mut next = 0;
+        for &t in &at {
             for &v in &variables {
-                row[at] = sample.cell(t, v)[replicate];
-                at += 1;
+                row[next] = sample.cell(t, v)[replicate];
+                next += 1;
             }
         }
         own.push(&row)?;
     }
-    own.round(report.sig_figs);
+    own.round(sig_figs);
     Ok(own)
 }
 

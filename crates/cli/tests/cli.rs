@@ -292,3 +292,209 @@ fn a_system_size_runs_a_model_of_rate_equations() {
     let curator = efect(&["curator", report, RATE_EQUATION, "--system-size", "40"]);
     assert_eq!(curator.status.code(), Some(1), "{}", text(&curator.stderr));
 }
+
+#[test]
+fn the_schedules_of_the_modeler_end_at_an_accepted_size() {
+    let directory = scratch("schedules");
+    let report = directory.join("report.json");
+    let report = report.to_str().unwrap();
+    let run = |schedule: &str| -> serde_json::Value {
+        let run = efect(&[
+            "modeler",
+            MODEL,
+            "--end",
+            "50",
+            "--steps",
+            "10",
+            "--schedule",
+            schedule,
+            "--report",
+            report,
+            "--json",
+        ]);
+        assert!(run.status.success(), "{}", text(&run.stderr));
+        serde_json::from_slice(&run.stdout).unwrap()
+    };
+    // the pilot, which is the default: the pilot sample and the size it predicts
+    let pilot = run("pilot");
+    let tests = pilot["tests"].as_array().unwrap();
+    assert_eq!(tests[0]["size"], 1000);
+    assert!(tests.len() <= 3 && pilot["accepted"] == true);
+    assert_eq!(pilot["power_law"]["b"], -0.5);
+    let doubling = run("doubling");
+    let sizes: Vec<u64> = doubling["tests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|test| test["size"].as_u64().unwrap())
+        .collect();
+    assert_eq!(sizes[..3], [100, 200, 400]);
+    assert!(doubling["accepted"] == true && sizes.len() > tests.len());
+    // both end near one size: the criterion is the same
+    let (a, b) = (
+        pilot["efect_sample_size"].as_f64().unwrap(),
+        doubling["efect_sample_size"].as_f64().unwrap(),
+    );
+    assert!((a / b - 1.0).abs() < 0.5, "{a} {b}");
+}
+
+#[test]
+fn the_tests_of_distribution_functions_write_reports_which_a_curator_tests() {
+    let directory = scratch("distribution");
+    for (test, hypotheses) in [("ks", 11), ("joint", 65)] {
+        let report = directory.join(format!("{test}.json"));
+        let report = report.to_str().unwrap();
+        let run = efect(&[
+            "modeler", MODEL, "--end", "50", "--steps", "10", "--test", test, "--report", report,
+            "--json",
+        ]);
+        assert!(run.status.success(), "{}", text(&run.stderr));
+        let result: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+        assert_eq!(result["test"], test);
+        assert_eq!(result["hypotheses"], hypotheses);
+        let size = result["sample_size"].as_u64().unwrap();
+        // ln(2 hypotheses / 0.05) / 0.05^2, made even
+        let expected = ((2.0 * hypotheses as f64 / 0.05).ln() / 0.0025).ceil() as u64;
+        assert_eq!(size, expected + expected % 2);
+        let calibration = result["calibration_size"].as_u64().unwrap();
+        assert_eq!(calibration, if test == "joint" { 1000 } else { 0 });
+        assert_eq!(
+            result["throughput"]["replicates"].as_u64().unwrap(),
+            size + calibration
+        );
+        assert!(result["halves"]["p_value"].as_f64().unwrap() >= 0.05);
+        let written: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(report).unwrap()).unwrap();
+        assert_eq!(written["test"], test);
+        assert_eq!(written["version"], 1);
+        assert_eq!(written["sampleSize"].as_u64().unwrap(), size);
+
+        let valid = efect(&["validate", report]);
+        assert!(valid.status.success());
+        assert!(text(&valid.stdout).starts_with(&format!("valid: test {test}, 1 variables")));
+
+        // a curator needs no choice of the test: the report names it
+        let same = efect(&["curator", report, MODEL]);
+        assert_eq!(same.status.code(), Some(0), "{}", text(&same.stdout));
+        assert!(text(&same.stdout).ends_with("\nreproduced\n"));
+        assert!(text(&same.stdout).contains("within the tolerance 0.05"));
+        let other = efect(&["curator", report, MODEL, "--set", "k1=11", "--json"]);
+        assert_eq!(other.status.code(), Some(1), "{}", text(&other.stderr));
+        let result: serde_json::Value = serde_json::from_slice(&other.stdout).unwrap();
+        assert_eq!(result["test"], test);
+        assert_eq!(result["reproduced"], false);
+        assert!(result["p_value"].as_f64().unwrap() < 0.05);
+        assert!(result["rejected"].as_u64().unwrap() >= 1);
+        // a tenth more of the production is far above the tolerance, for certain
+        assert_eq!(result["exceeds_tolerance"], true);
+        assert_eq!(result["within_tolerance"], false);
+        // a p-value far below the six decimals is printed with its power of ten, not as zero
+        let other = efect(&["curator", report, MODEL, "--set", "k1=11"]);
+        let lines = text(&other.stdout);
+        let line = lines.lines().find(|l| l.starts_with("p-value:")).unwrap();
+        assert!(
+            line.contains("e-") && !line.contains(" 0.000000 "),
+            "{line}"
+        );
+        assert!(lines.contains("above the tolerance 0.05"), "{lines}");
+        // a sample which is too small for the tolerance of a report is refused
+        let small = directory.join(format!("{test}.small.csv"));
+        let small = small.to_str().unwrap();
+        let few = efect(&[
+            "simulate", MODEL, "--end", "50", "--steps", "10", "-n", "1400", "--sample", small,
+        ]);
+        assert!(few.status.success(), "{}", text(&few.stderr));
+        let refused = efect(&["test", small, "--test", test]);
+        assert_eq!(refused.status.code(), Some(2));
+        assert!(
+            text(&refused.stderr).contains("is below the"),
+            "{}",
+            text(&refused.stderr)
+        );
+
+        // the sample of another simulator, as a file: tested by itself and against the report
+        let sample = directory.join(format!("{test}.csv"));
+        let sample = sample.to_str().unwrap();
+        let count = (size + calibration).to_string();
+        let simulated = efect(&[
+            "simulate", MODEL, "--end", "50", "--steps", "10", "--seed", "7", "-n", &count,
+            "--sample", sample,
+        ]);
+        assert!(simulated.status.success(), "{}", text(&simulated.stderr));
+        let from_file = efect(&["curator", report, "--sample", sample]);
+        assert_eq!(
+            from_file.status.code(),
+            Some(0),
+            "{}",
+            text(&from_file.stderr)
+        );
+        let own = directory.join(format!("{test}.own.json"));
+        let tested = efect(&[
+            "test",
+            sample,
+            "--test",
+            test,
+            "--report",
+            own.to_str().unwrap(),
+            "--json",
+        ]);
+        assert_eq!(tested.status.code(), Some(0), "{}", text(&tested.stderr));
+        let result: serde_json::Value = serde_json::from_slice(&tested.stdout).unwrap();
+        assert_eq!(result["accepted"], true);
+        assert_eq!(
+            result["size"].as_u64().unwrap(),
+            if test == "ks" {
+                size + calibration
+            } else {
+                size
+            }
+        );
+        assert!(efect(&["validate", own.to_str().unwrap()]).status.success());
+        let compared = efect(&["compare", sample, sample, "--test", test, "--json"]);
+        assert!(compared.status.success(), "{}", text(&compared.stderr));
+        let result: serde_json::Value = serde_json::from_slice(&compared.stdout).unwrap();
+        assert_eq!(result["statistic"], 0.0);
+        assert_eq!(result["p_value"], 1.0);
+        assert_eq!(result["p_value_method"], "exact");
+    }
+    // a report of a test which is not known is refused
+    let unknown = directory.join("unknown.json");
+    std::fs::write(&unknown, r#"{"test": "other"}"#).unwrap();
+    let refused = efect(&["validate", unknown.to_str().unwrap()]);
+    assert_eq!(refused.status.code(), Some(2));
+    assert!(text(&refused.stderr).contains("is not known"));
+}
+
+#[test]
+fn the_report_of_a_modeler_is_named_after_its_test() {
+    let directory = scratch("names");
+    for test in ["efect", "ks", "joint"] {
+        let name = format!("{test}_report.json");
+        let _ = std::fs::remove_file(directory.join(&name));
+        let run = Command::new(env!("CARGO_BIN_EXE_efect"))
+            .args([
+                "modeler", MODEL, "--end", "5", "--steps", "2", "--test", test,
+            ])
+            .args(["--max-size", "1000", "--calibration", "200"])
+            .current_dir(&directory)
+            .output()
+            .expect("the command line runs");
+        // the pilot of the test `efect` is no reproducible sample: its report is written too
+        assert!(
+            run.status.code().is_some_and(|code| code < 2),
+            "{}",
+            text(&run.stderr)
+        );
+        assert!(text(&run.stdout).contains(&format!("report: {name}")) || test == "efect");
+        let written: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(directory.join(&name)).unwrap()).unwrap();
+        // an EFECT report is the one of libSSR, which names no test
+        if test == "efect" {
+            assert!(written.get("test").is_none());
+        } else {
+            assert_eq!(written["test"], test);
+        }
+        let valid = efect(&["validate", directory.join(&name).to_str().unwrap()]);
+        assert!(valid.status.success(), "{}", text(&valid.stderr));
+    }
+}

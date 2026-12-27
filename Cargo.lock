@@ -411,6 +411,7 @@ dependencies = [
 name = "efect-core"
 version = "0.2.0"
 dependencies = [
+ "libm",
  "rayon",
  "serde",
  "serde_json",

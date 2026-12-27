@@ -20,8 +20,11 @@
 mod csv;
 pub mod curator;
 pub mod ecf;
+pub mod edf;
 mod error;
 pub mod fit;
+pub mod joint;
+pub mod ks;
 pub mod modeler;
 pub mod report;
 pub mod reproducibility;
@@ -30,9 +33,12 @@ pub mod sample;
 
 pub use curator::{Comparison, CuratorOptions, Distance, compare, p_value};
 pub use ecf::EcfOptions;
+pub use edf::Edf;
 pub use error::Error;
-pub use modeler::{Modeler, ModelerOptions, ModelerOutcome, SizeTest, Source};
-pub use report::EfectReport;
+pub use joint::{JointComparison, JointOptions, JointReport, Projector};
+pub use ks::{KsComparison, KsOptions, KsReport};
+pub use modeler::{Modeler, ModelerOptions, ModelerOutcome, Schedule, SizeTest, Source};
+pub use report::{EfectReport, Report};
 pub use reproducibility::{ErrorSample, Sampler, SamplingOptions};
 pub use sample::Sample;
 

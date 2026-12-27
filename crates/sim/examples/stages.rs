@@ -6,13 +6,14 @@
 //! each: the report is the one of the command line (the benchmark fails if it is not).
 //! `--threads n` limits the threads of the simulation and the analysis, `--repeat r` takes
 //! the fastest of `r` runs, `--unchecked` measures a change of the analysis which changes the
-//! last bits of a report. See `docs/performance.md`.
+//! last bits of a report, and `--schedule doubling` measures the schedule of the version
+//! 0.1, whose report is not the committed one and is not checked. See `docs/performance.md`.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use efect_core::reproducibility::{self, Sampler};
-use efect_core::{Modeler, ModelerOptions, ecf};
+use efect_core::{Modeler, ModelerOptions, Schedule, ecf};
 use efect_sim::{Method, Setup, Simulator, uniform_times};
 use rayon::prelude::*;
 
@@ -78,9 +79,17 @@ struct Run {
     report: String,
 }
 
-fn run(sbml: &str, setup: &Setup, directory: &Path) -> Result<Run, Box<dyn std::error::Error>> {
+fn run(
+    sbml: &str,
+    setup: &Setup,
+    schedule: Schedule,
+    directory: &Path,
+) -> Result<Run, Box<dyn std::error::Error>> {
     let mut stages = Stages::default();
-    let options = ModelerOptions::default();
+    let options = ModelerOptions {
+        schedule,
+        ..ModelerOptions::default()
+    };
     let simulator = timed(&mut stages.compile, || Simulator::new(sbml, setup))?;
     let mut sample = simulator.sample();
     let mut modeler = Modeler::new(options)?;
@@ -141,6 +150,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut threads = None;
     let mut repeat = 3;
     let mut checked = true;
+    let mut schedule = Schedule::Pilot;
     let mut positional = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -148,12 +158,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--threads" => threads = Some(args.next().ok_or("--threads n")?.parse()?),
             "--repeat" => repeat = args.next().ok_or("--repeat r")?.parse()?,
             "--unchecked" => checked = false,
+            "--schedule" => {
+                schedule = match args.next().as_deref() {
+                    Some("pilot") => Schedule::Pilot,
+                    Some("doubling") => Schedule::Doubling,
+                    _ => return Err("--schedule pilot or doubling".into()),
+                };
+            }
             _ => positional.push(arg),
         }
     }
     let [examples, ids @ ..] = positional.as_slice() else {
         return Err(
-            "usage: stages [--threads n] [--repeat r] [--unchecked] <examples> <id>...".into(),
+            "usage: stages [--threads n] [--repeat r] [--unchecked] [--schedule s] <examples> <id>..."
+                .into(),
         );
     };
     let examples = PathBuf::from(examples);
@@ -190,7 +208,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sbml = std::fs::read_to_string(examples.join(id).join("model.xml"))?;
         let mut best: Option<Run> = None;
         for _ in 0..repeat {
-            let run = run(&sbml, &setup, &directory)?;
+            let run = run(&sbml, &setup, schedule, &directory)?;
             if best
                 .as_ref()
                 .is_none_or(|best| run.stages.total() < best.stages.total())
@@ -200,7 +218,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let best = best.ok_or("--repeat 1 at least")?;
         let committed = std::fs::read_to_string(examples.join(id).join("efect_report.json"))?;
-        if checked && best.report != committed {
+        // the committed report is the one of the default schedule
+        if checked && schedule == Schedule::Pilot && best.report != committed {
             return Err(format!("the report of {id} is not the one of examples/{id}").into());
         }
         runs.push((id, best));

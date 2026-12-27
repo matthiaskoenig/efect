@@ -19,3 +19,6 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 rayon = { workspace = true, optional = true }
+# the logarithm and the cosine of the directions of the test `joint`: the same bits on every
+# platform, where the ones of the system differ in their last bit
+libm = "0.2"
