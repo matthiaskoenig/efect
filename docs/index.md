@@ -30,6 +30,12 @@ these functions over every variable and every time.
 - A **curator** simulates a sample of their own, of twice the reported size, and tests whether
   it reproduces the report.
 
+EFECT is one of [three tests](methods.md). The test `ks` compares the distribution function
+of every variable at every time, with a sample size which follows from a tolerance and with
+exact p-values, and the test `joint` compares whole replicates and sees a difference in the
+dependence between times and variables. [Validation](validation.md) has the measurements of
+all three.
+
 `efect` does both in one step from a model: it simulates the replicates with
 [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core), with the stochastic simulation
 algorithm of Gillespie or with differential equations of a model which draws parameters or
@@ -52,12 +58,9 @@ sines and cosines only.
 $ efect modeler examples/immigration_death/model.xml --end 50 --steps 50
 examples/immigration_death/model.xml: 1 variables at 51 times
      size        mean       stdev   statistic   evals
-      100    0.577421    0.052923    0.736192     500
-      200    0.408787    0.035481    0.515229     400
-      400    0.291209    0.026235    0.369914     800
-     3200    0.102945    0.008526    0.128522     200
-    10320    0.056901    0.004742    0.071127     200  accepted
-reproducible: EFECT sample size 10320, EFECT error 0.056901 +- 0.004742 (0.1 s)
+     1000    0.183521    0.016280    0.232361     500
+    10176    0.058173    0.005572    0.074890     400  accepted
+reproducible: EFECT sample size 10176, EFECT error 0.058173 +- 0.005572 (0.2 s)
 report: efect_report.json
 ```
 

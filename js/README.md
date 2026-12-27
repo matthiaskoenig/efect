@@ -7,7 +7,9 @@ A stochastic simulation gives other numbers on every run, so its results are rep
 - A **modeler** grows a sample until two halves of it agree (EFECT error: mean plus three standard deviations below 0.075) and publishes an **EFECT report**.
 - A **curator** simulates a sample of their own and tests it against the report.
 
-`efect-core` is that analysis as one WebAssembly module (`efect.wasm`, about 0.6 MiB) with one JavaScript wrapper (`efect.mjs`). It has no dependencies and no generated glue, and the module declares no imports, so it reaches no network, no file and no clock. The simulations are not part of it: a caller pushes the values of replicates from any simulator into a sample. The reports are the JSON of [libSSR](https://github.com/tjsego/libSSR), the reference implementation.
+Beside EFECT the package has two tests of empirical distribution functions with reports of their own: `ks`, the test of Kolmogorov and Smirnov of every variable at every time, and `joint`, a test of whole trajectories through random projections, which also sees how times and variables depend on each other.
+
+`efect-core` is that analysis as one WebAssembly module (`efect.wasm`, about 0.9 MiB) with one JavaScript wrapper (`efect.mjs`). It has no dependencies and no generated glue, and the module declares no imports, so it reaches no network, no file and no clock. The simulations are not part of it: a caller pushes the values of replicates from any simulator into a sample. The reports are the JSON of [libSSR](https://github.com/tjsego/libSSR), the reference implementation.
 
 - **Documentation**: <https://matthiaskoenig.github.io/efect/docs/javascript/>
 - **Web application**: <https://matthiaskoenig.github.io/efect/> runs the modeler and the curator of SBML models in the browser on this package, with the JavaScript package of [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core) as its simulator.
@@ -38,7 +40,7 @@ function replicates(count) {
   return Float64Array.from({ length: 2 * count }, (_, i) => (i % 2 === 0 ? 5 : 10) + normal());
 }
 
-// the modeler: grow the sample until two halves of it agree
+// the modeler: a pilot sample, then the size its test predicts, until two halves agree
 const sample = efect.createSample(["x"], [0, 1]);
 const modeler = efect.createModeler();
 while (modeler.nextSize !== null) {
@@ -59,12 +61,9 @@ console.log("reproduced", reproduced, "p-value", p_value.toFixed(3));
 A run prints the test of every size, the size of the report and the answer of the curator. The numbers differ from run to run, since the example draws from `Math.random`:
 
 ```text
-100 0.620 false
-200 0.439 false
-400 0.311 false
-3200 0.107 false
-7092 0.069 true
-EFECT sample size 3546
+1000 0.195 false
+7160 0.072 true
+EFECT sample size 3580
 reproduced true p-value 1.000
 ```
 
@@ -117,15 +116,19 @@ A call of the module is synchronous and takes as long as its analysis, which is 
 | `sample.ecf(time, variable, options)` | the ECF of a cell with its final value |
 | `efect.test(sample, sampling)` | the test for reproducibility: the evaluations of the EFECT error, their mean and standard deviation |
 | `efect.createModeler(options)` | a `Modeler`: `nextSize`, `test(sample)`, `accepted`, `tests`, `powerLaw`, `report(sample)` |
-| `efect.compare(report, sample, options)` | the test of a curator: `error`, `p_value`, `reproduced`, the worst variable and time |
-| `efect.validateReport(report)` | the summary of a report, or an `EfectError` with the reason |
+| `efect.sampleSize(hypotheses, { tolerance, alpha })` | the sample size of the tests `ks` and `joint` |
+| `efect.ksReport(sample, options)` | the report of the test `ks` |
+| `sample.calibrate()`, `efect.jointProjector(variables, constants, options)`, `efect.jointReport(calibration, sample, options)` | the constants, the plan with its sample size and the report of the test `joint` |
+| `efect.compare(report, sample, options)` | the test of a curator for a report of any test: `p_value`, `reproduced`, the worst variable and time or direction |
+| `efect.compareSamples(a, b, { test })` | the test `ks` or `joint` of two samples without a report |
+| `efect.validateReport(report)` | the summary of a report of any test, or an `EfectError` with the reason |
 | `efect.about()` | the versions of the module and of EFECT |
 
 A sample, a modeler and a sampler live in the memory of the module behind a handle; `free()` gives the memory back. A request the module refuses throws an `EfectError` whose message is the reason.
 
-A page has no shared memory without cross origin isolation, so one module cannot use several cores. The test is therefore also offered in parts, for several modules in workers which each hold the same replicates and a part of the times: `efect.createSampler`, `sample.testIncrement`, `sampler.push`, `modeler.record`, `sample.report`, `efect.mergeReports`, and `efect.reportPart`, `efect.curatorPrepare`, `efect.curatorDistance` and `efect.curatorDecide` for the curator. The numbers are the ones of the test of the whole sample, whatever the number of parts.
+A page has no shared memory without cross origin isolation, so one module cannot use several cores. The test is therefore also offered in parts, for several modules in workers which each hold the same replicates and a part of the times: `efect.createSampler`, `sample.testIncrement`, `sampler.push`, `modeler.record`, `sample.report`, `efect.mergeReports`, and `efect.reportPart`, `efect.curatorPrepare`, `efect.curatorDistance` and `efect.curatorDecide` for the curator; `sample.ksCells`, `efect.ksReportOfCells`, `efect.ksDistances` and `efect.ksDecide` for the test `ks`; `sample.project`, `addProjections`, `efect.jointReportOfParts`, `efect.jointDistances` and `efect.jointDecide` for the test `joint`. The numbers are the ones of the test of the whole sample, whatever the number of parts.
 
-Every method is documented in `efect.mjs` with its types (JSDoc), and the [documentation](https://matthiaskoenig.github.io/efect/docs/javascript/) has the method and the fields of a report.
+Every method is documented in `efect.mjs` with its types (JSDoc), and the [documentation](https://matthiaskoenig.github.io/efect/docs/javascript/) has the methods and the fields of the reports.
 
 ## License
 

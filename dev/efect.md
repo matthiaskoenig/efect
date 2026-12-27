@@ -128,11 +128,14 @@ optimizations.
 ### Modeler
 
 `Modeler` is a state machine which does no simulation: it names the next size, tests a
-sample of that size and decides. Sizes start at 100 and double. With three sizes the
-statistic `mean + 3 stdev` is fitted by a power law `a n^b`, and the next size is the one
-the law predicts for the threshold with a margin of 10 %, between 1.25 and 8 times the last
-size, so the search ends close above the smallest reproducible size in few tests. A
-sample is accepted when the statistic is below 0.075. The same state machine runs native
+sample of that size and decides. A sample is accepted when the statistic `mean + 3 stdev`
+is below 0.075. The sizes are the ones of a schedule. `pilot`, the default since 0.2.0:
+a pilot of 1000 replicates, then the size which the law `n^(-1/2)` through its statistic
+predicts for the threshold, with a margin of 6 %; a size which is not confirmed is followed
+by the prediction of its own test. `doubling`, the schedule of 0.1: sizes start at 100 and
+double; with three sizes the statistic is fitted by a power law `a n^b`, and the next size
+is the one the law predicts for the threshold with a margin of 10 %, between 1.25 and 8
+times the last size. `dev/methods.md` has the reasons. The same state machine runs native
 (`modeler::run` with a `Source`) and in the browser (the page simulates between tests).
 
 Results are rounded to 6 significant figures before the analysis, which makes a report
@@ -152,6 +155,15 @@ runs its own test for reproducibility, draws a random half, evaluates its ECFs o
 of the report and takes the largest distance to the reported ECFs. The p-value is the bound
 of Chebyshev for an unknown mean and variance, as `pvals` of libSSR; the report is
 reproduced when it is not below the significance level 0.05.
+
+### Tests of distribution functions
+
+Since 0.2.0 there are two more tests beside EFECT, with reports of their own: `ks`
+(`ks.rs`, Kolmogorov and Smirnov per cell) and `joint` (`joint.rs`, random projections of
+whole replicates), both on the empirical distribution functions of `edf.rs`. `Report` is
+the report of any test, and `curator::select` the sample a curator of any test takes.
+Their design is `dev/methods.md`, their documentation `docs/methods.md`, their validation
+`docs/validation.md` (`scripts/validation_study.py`).
 
 ### Simulation
 

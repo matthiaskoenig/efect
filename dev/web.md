@@ -123,6 +123,19 @@ reproducibility of the prepared sample is sampled over the parts as above, and
 by its times in the page (`splitCsv`); one whose times are not the ones of the report goes to
 one worker whole, where the module says what is wrong with it.
 
+The tests of distribution functions (`ModelerRun.ks`, `ModelerRun.joint`) have no loop of
+sizes: the size is asked of the module (`sample_size`, `joint_projector`) and simulated into
+the same parts. For the test `ks` every worker answers with the cells of its part (`ks_cells`:
+the distribution function and the statistic of the halves of every cell) and the first worker
+makes the report of all cells (`ks_report`). For the test `joint` the calibration replicates
+are simulated first; every worker answers with the constants of its part (`joint_calibrate`)
+and sets the sample aside, the first worker plans the projection from all constants
+(`joint_projector`), and every worker projects its part of the sample (`joint_project`). The
+projections of the parts are sums of numbers on a grid, which add up exactly in any order
+(`mergeProjections`), so the report (`joint_report`) is the one of the whole sample. A
+curator dispatches on the test of the report (`reportTest`): `ks_distances` per part and
+`ks_decide`, or `joint_distances` of the projections of the parts and `joint_decide`.
+
 A run measures itself (`engine/metrics.ts`): a `Meter` holds the stage the run is in (load,
 simulation, analysis) and adds the time between two changes to that stage, read from
 `performance.now()`, so the stages sum to the time of the run. The compile worker measures

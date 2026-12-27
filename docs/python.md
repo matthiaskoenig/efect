@@ -72,20 +72,29 @@ Simulator(times=11, variables=['X'])
 
 `modeler` tests the sample for reproducibility at increasing sizes. A size is accepted at
 the EFECT convergence point: the mean of the EFECT error plus three standard deviations is
-below 0.075. `progress` receives the test of every size.
+below 0.075. The first size is a pilot of 1000 replicates, whose test predicts the size to
+test next ([the schedule `pilot`](efect.md#the-schedule-pilot)). `progress` receives the test
+of every size.
 
 ```python
 >>> def progress(test):
 ...     print(test.size, round(test.statistic, 4), test.accepted)
 >>> outcome = efect.modeler(simulator, progress=progress)
-100 0.6778 False
-200 0.4806 False
-400 0.3461 False
-3200 0.1205 False
-9198 0.0704 True
+1000 0.2131 False
+8558 0.0738 True
 >>> outcome
-ModelerOutcome(accepted=True, size=9198, tests=5)
->>> round(outcome.power_law.b, 2)
+ModelerOutcome(accepted=True, size=8558, tests=2)
+
+```
+
+`schedule="doubling"` is the schedule of the first release: the sizes 100, 200 and 400, then
+the ones a fitted power law predicts.
+
+```python
+>>> doubling = efect.modeler(simulator, schedule="doubling")
+>>> [test.size for test in doubling.tests]
+[100, 200, 400, 3200, 9198]
+>>> round(doubling.power_law.b, 2)
 -0.5
 
 ```
@@ -96,15 +105,15 @@ standard deviation of the EFECT error of its test. Its JSON is the one of libSSR
 ```python
 >>> report = outcome.report
 >>> report.sample_size, report.ecf_evals.shape, report.ecf_tval.shape
-(4599, (11, 1, 100, 2), (11, 1))
+(4279, (11, 1, 100, 2), (11, 1))
 >>> round(report.error_metric_mean, 4), round(report.error_metric_stdev, 4)
-(0.0531, 0.0058)
+(0.0562, 0.0059)
 >>> report.write("efect_report.json")
 
 ```
 
-The options are keywords: `threshold`, `deviations`, `initial_size`, `max_size` and
-`sig_figs` of the workflow, `count` and `periods` of the ECFs, and `increment`, `tolerance`,
+The options are keywords: `threshold`, `deviations`, `schedule`, `pilot_size`, `margin`,
+`initial_size`, `max_size` and `sig_figs` of the workflow, `count` and `periods` of the ECFs, and `increment`, `tolerance`,
 `max_evaluations` and `seed` of the sampling of the EFECT error. When no size up to
 `max_size` is accepted, `outcome.accepted` is false and the report is the one of the largest
 sample.
@@ -124,7 +133,7 @@ own, here the same model with another seed, and tests whether it reproduces the 
 ... )
 >>> result = efect.compare(report, curator.sample(2 * report.sample_size))
 >>> result.reproduced, round(result.error, 4), result.p_value
-(True, 0.049, 1.0)
+(True, 0.0499, 1.0)
 
 ```
 
@@ -139,14 +148,126 @@ A model with another rate of the immigration (10.5 for 10) does not reproduce it
 ... )
 >>> result = efect.compare(report, changed.sample(2 * report.sample_size))
 >>> result.reproduced, round(result.error, 4), round(result.p_value, 4)
-(False, 0.3008, 0.002)
+(False, 0.3043, 0.0033)
 >>> result.variable, result.time
-('X', 50.0)
+('X', 25.0)
 
 ```
 
 `result.reproducibility` is the curator's own test for reproducibility, and
 `result.variable_errors` the largest distance of the ECFs of every variable.
+
+## The tests of distribution functions
+
+`test="ks"` and `test="joint"` run the two other [tests](methods.md). Their sample size
+follows from the tolerance `ks_tolerance` (0.05), the level `alpha` (0.05) and the number of
+distribution functions, so nothing is searched:
+
+```python
+>>> efect.sample_size(11), efect.sample_size(11, tolerance=0.1), efect.sample_size(1734)
+(2436, 610, 4460)
+>>> outcome = efect.modeler(simulator, test="ks")
+>>> outcome
+DistributionOutcome(accepted=True, size=2436)
+>>> report = outcome.report
+>>> report
+KsReport(variables=['X'], times=11, sample_size=2436, tolerance=0.05)
+>>> report.write("ks_report.json")
+
+```
+
+The report holds the empirical distribution function of every variable at every time, an
+`Edf`: its values, their counts, and whether it is exact or compressed to `knots` (200)
+values. `outcome.accepted` is the [check on the halves](methods.md#the-check-on-the-halves)
+of the sample, whose numbers are `report.halves`.
+
+```python
+>>> edf = report.distribution(10, 0)
+>>> edf
+Edf(size=2436, knots=65, exact=True)
+>>> edf.values[:3].tolist(), edf.counts[:3].tolist()
+([64.0, 71.0, 72.0], [1, 1, 5])
+>>> round(report.halves["statistic"], 4), report.halves["p_value"]
+(0.0468, 1.0)
+
+```
+
+A curator simulates the reported sample size, not twice that size, and `compare` tests the
+report of any test. `efect.read_report` reads a report whatever its test is.
+
+```python
+>>> report = efect.read_report("ks_report.json")
+>>> result = efect.compare(report, curator.sample(report.sample_size))
+>>> result.reproduced, round(result.statistic, 4), result.p_value, result.within_tolerance
+(True, 0.0312, 1.0, True)
+>>> result = efect.compare(report, changed.sample(report.sample_size))
+>>> result.reproduced, round(result.statistic, 4), result.exceeds_tolerance, result.rejected
+(False, 0.2155, True, 10)
+>>> result.p_value < 1e-40, result.variable, result.time
+(True, 'X', 30.0)
+
+```
+
+`statistic` is the largest difference of two distribution functions and `p_value` the
+smallest p-value of the cells, adjusted for their number; `rejected` counts the cells which
+differ, and `result.statistics`, `result.p_values` and `result.adjusted` are arrays of the
+shape `(times, variables)`. `within_tolerance` and `exceeds_tolerance` compare the largest
+difference with the tolerance of the report
+([two statements](methods.md#two-statements-the-decision-and-the-tolerance)).
+
+The test `joint` simulates `calibration` (1000) replicates first, which scale the variables
+and are in no sample, and compares the projections of whole replicates on `directions` (64)
+random directions:
+
+```python
+>>> outcome = efect.modeler(simulator, test="joint")
+>>> report = outcome.report
+>>> report
+JointReport(variables=['X'], times=11, sample_size=3146, directions=64, tolerance=0.05)
+>>> report.calibration_size, report.dimension
+(1000, 10)
+>>> result = efect.compare(report, curator.sample(report.sample_size))
+>>> result.reproduced, round(result.p_value, 4), round(result.energy, 5)
+(True, 0.3331, 0.00325)
+
+```
+
+`dimension` is the number of cells which are projected: the 11 times without the first,
+whose value is the same in every replicate. `energy` is the joint energy distance of the two
+samples. The joint test sees what the test of every cell cannot: here the times of the
+curator's replicates are shuffled against each other, which keeps the distribution of every
+cell and destroys the dependence between the times.
+
+```python
+>>> own = curator.replicates(0, report.sample_size)
+>>> rng = np.random.default_rng(0)
+>>> shuffled = np.stack(
+...     [own[rng.permutation(len(own)), t] for t in range(own.shape[1])], axis=1
+... )
+>>> shuffled = efect.Sample.from_array(shuffled, ["X"], report.simulation_times)
+>>> efect.compare(efect.read_report("ks_report.json"), shuffled).reproduced
+True
+>>> result = efect.compare(report, shuffled)
+>>> result.reproduced, result.p_value < 1e-10, round(result.energy, 5)
+(False, True, 0.04032)
+
+```
+
+The statistics are functions of their own: `ks_statistic`, `ks_p_value` (exact for two
+samples of one size, asymptotic for two sizes), `energy_distance` (the square of the value
+of `scipy.stats.energy_distance`), `holm`, and `compare_samples` for two samples without a
+report.
+
+```python
+>>> a = np.random.default_rng(1).normal(size=300)
+>>> b = np.random.default_rng(2).normal(0.3, 1.0, size=300)
+>>> d = efect.ks_statistic(a, b)
+>>> round(d, 4), round(efect.ks_p_value(d, 300), 7), round(efect.energy_distance(a, b), 5)
+(0.1967, 1.73e-05, 0.08061)
+>>> efect.holm([0.01, 0.04, 0.03]).tolist()
+[0.03, 0.06, 0.06]
+
+```
 
 ## The results of another simulator
 
@@ -167,7 +288,7 @@ a Wiener process in numpy:
 ...     return values
 >>> outcome = efect.modeler(replicates, variables=["W"], times=times, threshold=0.1)
 >>> outcome.accepted, [test.size for test in outcome.tests]
-(True, [100, 200, 400, 3200, 4552])
+(True, [1000, 4508])
 
 ```
 

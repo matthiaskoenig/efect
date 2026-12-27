@@ -4,7 +4,8 @@
 
 The web application runs the two roles of EFECT in a browser: the **Modeler** tests whether the
 stochastic simulation of an SBML model is reproducible and writes its EFECT report, the
-**Curator** tests whether a sample of your own reproduces a report. There is no server.
+**Curator** tests whether a sample of your own reproduces a report. Both also run the two
+[tests of distribution functions](methods.md). There is no server.
 The model is compiled, simulated and analysed in the page, on all cores of your machine, and
 nothing you open leaves your browser.
 
@@ -59,19 +60,35 @@ An example opens with the setup its report was written with. For a model of your
 - **Seed.** The seed of the replicates. The same seed gives the same replicates and the same
   report, in the page and on the command line.
 
-*Advanced: the test* holds the options of the [method](efect.md): the threshold and the
-standard deviations of the convergence point, the significant figures, the first and the
-largest sample size and the evaluations and periods of the ECFs. The defaults are the ones of
-the publication and of libSSR.
+- **Test.** How samples are compared, one of the [three tests](methods.md). *EFECT* compares
+  the characteristic function of every variable and time and writes the report of libSSR.
+  *Distribution functions* compares the distribution function of every variable and time
+  with the test of Kolmogorov and Smirnov, with about a third of the replicates.
+  *Joint distribution* compares whole trajectories through random projections and also sees
+  how times and variables depend on each other.
+
+*Advanced: the test* holds the options of the chosen test. For [EFECT](efect.md): the
+threshold and the standard deviations of the convergence point, how the sample sizes are
+chosen (a pilot and the size it predicts, or the doubling sizes of the first release) with
+the pilot or the first size, the largest sample size, the evaluations and periods of the ECFs
+and the significant figures. The defaults of the criterion are the ones of the publication and
+of libSSR.
 
 ![The setup of the simulation with the advanced options of the test](images/modeler-setup.png)
+
+For the tests of distribution functions: the tolerance and the level, from which the sample
+size follows, the knots of a distribution function in the report, and for the joint test the
+number of directions and of calibration replicates.
+
+![The advanced options of the test of distribution functions](images/modeler-setup-ks.png)
 
 **Test the reproducibility** starts the run.
 
 ### 3. While it runs
 
-The page simulates replicates up to a sample size, tests the sample, and repeats with a larger
-size until a size is accepted. The progress shows the size it simulates towards, the
+With the test EFECT the page simulates replicates up to a sample size, tests the sample, and
+repeats with a larger size until a size is accepted: as a rule the pilot of 1000 replicates
+and the size its test predicts. The progress shows the size it simulates towards, the
 replicates simulated so far, their rate per second, the sizes tested and the time. During a
 test it shows the number of evaluations of the EFECT error. **Cancel** stops the run at once.
 
@@ -113,10 +130,11 @@ The buttons below the verdict download the results:
 Every point is one tested sample size on logarithmic axes: the mean of the EFECT error of
 random halves, with a bar of three standard deviations to each side. The upper end of the bar
 is the statistic which has to be below the dashed threshold. The error of a sample falls with
-its size about as \(1/\sqrt{n}\), a straight line on these axes. The orange line is the
-[fit](efect.md#the-search-for-the-sample-size) of the statistic through the tested sizes; where
-it crosses the threshold is the size the page tests next, with a margin of 10 %. The last point
-is the first one whose bar ends below the threshold.
+its size as \(1/\sqrt{n}\), a straight line on these axes. The orange line is this
+[law](efect.md#the-search-for-the-sample-size) through the statistic of the latest test; where
+the line through the pilot crosses the threshold is the size the page tests next, with a
+margin of 6 %. The last point is the first one whose bar ends below the threshold. With the
+doubling sizes the line is a fit through all tested sizes.
 
 The table lists the same tests in numbers, with the evaluations each took to converge:
 
@@ -160,17 +178,59 @@ simulation, the function repeats with the period \(2\pi\): the plot shows the se
 `S` at 6.28. When a function decays early, the plot opens on that part of its domain and
 offers *Show the whole domain*.
 
+### 9. The tests of distribution functions
+
+With the test *Distribution functions* or *Joint distribution* there is no search: the page
+states the sample size before it simulates, simulates it (for the joint test after the
+calibration replicates) and writes the report. This is the example `bistable` with the test
+*Distribution functions*:
+
+![The verdict of the test of distribution functions](images/ks-verdict.png)
+
+- **Sample size**: the replicates of the report, and the number a curator simulates. It
+  follows from the tolerance and the number of distribution functions
+  ([the formula](methods.md#the-sample-size-follows-from-a-tolerance)).
+- **Distribution functions**: one per variable and time; for the joint test one per direction
+  and one per cell without variance.
+- **Difference of the halves**: the largest difference of the distribution functions of the
+  first and the second half of the sample, with its p-value over all functions. It is a
+  [check of the simulation](methods.md#the-check-on-the-halves): halves of independent
+  replicates agree, and the verdict turns amber when they do not.
+
+The plot below the verdict shows the two halves where they differ most:
+
+![The distribution functions of the two halves where they differ most](images/ks-halves.png)
+
+The last plot is a distribution function of the report, the share of the replicates up to a
+value. Choose the variable and the time, or for the joint test the direction:
+
+![An empirical distribution function of the report](images/ks-edf.png)
+
+The joint test reports the same for its projections. A projection is one number per
+replicate, a weighted sum of all its variables and times, each scaled by the calibration
+replicates:
+
+![The verdict of the joint test](images/joint-verdict.png)
+
+The downloads are the report of the test (`ks_report.json`, `joint_report.json`) and the
+sample.
+
 ## The curator
 
 A curator has a report and wants to know whether their simulation reproduces it.
 
 ### 1. Provide the report
 
-Drop the EFECT report (the JSON of the modeler, or one of libSSR), or choose the report of an
-example. The page checks it and states its variables, times and sample size. *Test it as a
+Drop the report (the JSON of the modeler of any test, or an EFECT report of libSSR), or choose
+the report of an example. The page checks it and states its test, its variables, times and
+sample size, and how many replicates it will simulate. *Test it as a
 curator* on the Modeler page arrives here with the report of that run.
 
 ![The first step of the curator: the report](images/curator-report.png)
+
+A report of another test is named as such:
+
+![A report of the test of distribution functions in the first step of the curator](images/curator-report-ks.png)
 
 ### 2. Provide your sample
 
@@ -185,7 +245,8 @@ and the *System size* as the modeler did. An example and *Test it as a curator* 
 
 ![The second step of the curator: the model and its seed](images/curator-sample.png)
 
-**Test the report** simulates twice the reported sample size and tests it.
+**Test the report** simulates twice the sample size of an EFECT report, or the sample size
+of a report of the other tests, and tests it.
 
 ### 3. A report which is reproduced
 
@@ -223,6 +284,39 @@ A report is also not reproduced by another method, other initial values or a sim
 error. It is *not* a sign of a difference when the curator uses the same seed as the modeler
 and gets an error of exactly 0: that sample is the reported one.
 
+### 5. Reports of the tests of distribution functions
+
+The page recognises the test of a report and shows its results. For the test *Distribution
+functions*:
+
+![The results of a curator of the test of distribution functions](images/curator-ks-reproduced.png)
+
+- **Largest difference**: the largest difference of a distribution function of your sample
+  and of the report, a share of the replicates. Where the report holds a function in
+  compressed form it is a range, the bounds which the knots of the report allow.
+- **p-value**: the smallest p-value of the functions, adjusted for their number. The report is
+  reproduced when it is 0.05 or larger, which means that no function differs by more than
+  chance explains.
+- **Tolerance**: the tolerance of the report and whether the largest difference *kept* it,
+  *exceeded* it, or is so close to it that the knots of the report do *not resolve* it. This
+  describes the two samples and is not the decision
+  ([two statements](methods.md#two-statements-the-decision-and-the-tolerance)).
+- **Largest difference of every variable** and the two **distribution functions** where they
+  differ most: the report solid, your sample dashed.
+
+For the joint test the bars are the directions which differ most, with their adjusted
+p-values, and the verdict also states the joint energy distance, the effect size of the test:
+
+![The results of a curator of the joint test](images/curator-joint-reproduced.png)
+
+The report of the test *Distribution functions* of `immigration_death` against the model with
+the rate of the production 11 instead of 10:
+
+![The results of a curator of the test of distribution functions whose model is not the reported one](images/curator-ks-not-reproduced.png)
+
+Nearly every function is rejected, the largest difference is far above the tolerance, and the
+two functions lie apart: the dashed one of the curator is shifted to larger values.
+
 ## What runs where
 
 The page loads three WebAssembly modules: the compiler and the simulation engine of
@@ -230,4 +324,5 @@ The page loads three WebAssembly modules: the compiler and the simulation engine
 ([JavaScript](javascript.md)). They run in workers, so the page stays responsive. The numbers
 are the ones of the command line: the same seed gives the same replicates, the same halves,
 the same sample sizes and the same report, to the last bits of the sines and cosines of the
-two platforms. [The notes on its development](https://github.com/matthiaskoenig/efect/blob/main/dev/web.md) describe the data flow.
+two platforms. The reports of the tests of distribution functions are the same to the last
+bit. [The notes on its development](https://github.com/matthiaskoenig/efect/blob/main/dev/web.md) describe the data flow.

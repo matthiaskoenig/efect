@@ -7,7 +7,8 @@ implementation is the Python library [libSSR](https://github.com/tjsego/libSSR);
 the test cases of the publication are in
 [tjsego/ssr_project_2024](https://github.com/tjsego/ssr_project_2024).
 
-This page states the method as `efect` computes it. Every formula is the one of the code in
+EFECT is the default of the [three tests](methods.md) of `efect`. This page states the
+method as `efect` computes it. Every formula is the one of the code in
 [`crates/core/src`](https://github.com/matthiaskoenig/efect/tree/main/crates/core/src), and
 the last section lists where `efect` differs from libSSR and the publication.
 
@@ -170,12 +171,41 @@ threshold are options (`--deviations`, `--threshold`).
 
 The modeler tests the sample at increasing sizes and simulates only the replicates which are
 missing: the replicate \(i\) of a seed has the same values in every sample. The sizes are even.
+The search ends with the first accepted size, or at the largest size (100 000 by default,
+`--max-size`) with the answer "not reproducible at this size". Which sizes are tested is the
+*schedule* (`--schedule`). It changes the path to the EFECT sample size and nothing else: the
+criterion, the test, the report and the curator are the same.
 
-1. The first size is \(n_1 = 100\); while fewer than three sizes are tested, the next size is
-   twice the last one (100, 200, 400).
+### The schedule `pilot`
+
+The EFECT error of two halves is the largest modulus of means of \(n\) terms with random
+signs, so the statistic falls as \(c(n) \approx a / \sqrt{n}\), with nearly the same \(a\) for every model
+([measured](validation.md#what-the-efect-criterion-measures) on all examples). One test
+therefore predicts the size. This is the default.
+
+1. The first size is the *pilot*, \(n_0 = 1000\) (`--pilot-size`). Its test gives
+   \(c_0 = c(n_0)\); a pilot below the threshold is accepted.
+2. The law through the pilot reaches the threshold at \(n^{*} = n_0 \, (c_0 / 0.075)^2\).
+   The next size is \(n_1 = \lceil g \, n^{*} \rceil\) with the *margin* \(g = 1.06\)
+   (`--margin`), for the scatter of the statistic between the pilot and the larger sample.
+3. The test of \(n_1\) confirms the size, as a rule. If it does not, the size is predicted
+   again from the latest test alone, and is at least 1.05 times the last one:
+
+    \[
+    n_{k+1} = \left\lceil \max\left( g \, n_k \left( \frac{c_k}{0.075} \right)^2 ,\; 1.05 \, n_k \right) \right\rceil .
+    \]
+
+The accepted size is the predicted one with its margin, about \(g\) times the size at which
+the statistic meets the threshold. It is not claimed to be the smallest reproducible size.
+
+### The schedule `doubling`
+
+The schedule of the first release, which assumes no exponent.
+
+1. The first size is \(n_1 = 100\) (`--initial-size`); while fewer than three sizes are
+   tested, the next size is twice the last one (100, 200, 400).
 2. From three sizes on, the statistic is fitted by a power law \(c(n) \approx a \, n^{b}\): the
-   least squares line \(\ln c = \ln a + b \ln n\) through all sizes tested so far. The error of
-   a mean of \(n\) draws suggests \(b \approx -1/2\).
+   least squares line \(\ln c = \ln a + b \ln n\) through all sizes tested so far.
 3. The law predicts the size at which the statistic reaches the threshold,
    \(n^{*} = (0.075 / a)^{1/b}\). The next size is \(1.1 \, n^{*}\), a margin of 10 % for the
    scatter of the statistic, but at least 1.25 times and at most 8 times the last size:
@@ -185,8 +215,6 @@ missing: the replicate \(i\) of a seed has the same values in every sample. The 
     \]
 
     Without a usable law (\(b \ge 0\)) the size doubles.
-4. The search ends with the first accepted size, or at the largest size (100 000 by default,
-   `--max-size`) with the answer "not reproducible at this size".
 
 The results are rounded to 6 significant figures before the analysis (`--sig-figs`), the
 precision a simulator writes its results with, so a report does not depend on the last bits of
@@ -333,7 +361,9 @@ distances, p-values and reports agree to the rounding of doubles. It differs whe
   is large, and two correct evaluations of the ECF differ by about \(10^{-16} \, \tau x\). This
   bounds the agreement of any two implementations, also of `efect` and libSSR, and of a native
   build and the WebAssembly module, whose sines and cosines differ in their last bit.
-- **The size schedule.** The search for the sample size by the fit of a power law is the one of
-  `efect`. libSSR tests the sample a user gives it.
+- **The size schedule.** The search for the sample size, by a pilot or by the fit of a power
+  law, is the one of `efect`. libSSR tests the sample a user gives it.
+- **Other tests.** The tests of distribution functions, `ks` and `joint`, are the ones of
+  `efect`; see [The three tests](methods.md).
 - **The examples.** They are compared at 51 times instead of the 1001 of the publication, and
   some models are written differently; see [Examples](examples.md).

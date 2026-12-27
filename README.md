@@ -21,11 +21,17 @@ their distributions are. `efect` covers both sides of that:
   report**.
 - A **curator** simulates a sample of their own and tests it against the report.
 
+Beside EFECT, `efect` has two tests of empirical distribution functions with reports of their
+own (`--test`): `ks`, the test of Kolmogorov and Smirnov of every variable at every time, whose
+sample size follows from a tolerance and whose p-values are exact, and `joint`, a test of
+whole trajectories through random projections, which also sees how times and variables
+depend on each other.
+
 - **Web application**: <https://matthiaskoenig.github.io/efect/> runs both in the browser,
   with no server behind it.
-- **Documentation**: <https://matthiaskoenig.github.io/efect/docs/> has the method with its
-  mathematics, a walk through the web application, the command line, Python, JavaScript, the
-  examples and the performance.
+- **Documentation**: <https://matthiaskoenig.github.io/efect/docs/> has the tests with their
+  mathematics and their validation, a walk through the web application, the command line,
+  Python, JavaScript, the examples and the performance.
 
 The analysis is written in Rust. The replicates come from
 [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core): the stochastic simulation
@@ -42,26 +48,23 @@ which draw from distributions (SBML distrib). The reports are the JSON of
 $ efect modeler examples/seir/model.xml --end 100 --steps 50
 examples/seir/model.xml: 5 variables at 51 times
      size        mean       stdev   statistic   evals
-      100    0.627550    0.049035    0.774653     200
-      200    0.443922    0.034316    0.546871     400
-      400    0.313479    0.021842    0.379006     700
-     3200    0.111365    0.008022    0.135430     300
-    11294    0.059038    0.004227    0.071718     200  accepted
-reproducible: EFECT sample size 11294, EFECT error 0.059038 +- 0.004227 (4.2 s)
+     1000    0.198504    0.015470    0.244915     500
+    11304    0.059358    0.004604    0.073172     600  accepted
+reproducible: EFECT sample size 11304, EFECT error 0.059358 +- 0.004604 (4.4 s)
 report: efect_report.json
-simulated: 11,294 replicates, 3,054 per second on 20 threads, 2,879,970 values
-firings:   1,161,334,310, 314,055,016 per second
-time:      compile 0.00 s, simulation 3.70 s, analysis 0.54 s
+simulated: 11,304 replicates, 3,218 per second on 20 threads, 2,882,520 values
+firings:   1,162,364,543, 330,939,461 per second
+time:      compile 0.00 s, simulation 3.51 s, analysis 0.87 s
 
 $ efect curator efect_report.json examples/seir/model.xml
-reported:  sample size 5647, EFECT error 0.059038 +- 0.004227
-curator:   sample size 11294, EFECT error 0.059202 +- 0.004304 (500 evaluations)
-compared:  EFECT error 0.056666 (largest for E at the time 6)
-p-value:   1.000000 at the significance level 0.05
+reported:  sample size 5652, EFECT error 0.059358 +- 0.004604
+curator:   sample size 11304, EFECT error 0.059004 +- 0.004095 (300 evaluations)
+compared:  EFECT error 0.063761 (largest for V at the time 60)
+p-value:   0.744186 at the significance level 0.05
 reproduced
-simulated: 11,294 replicates, 2,861 per second on 20 threads, 2,879,970 values
-firings:   1,161,736,468, 294,320,105 per second
-time:      compile 0.00 s, simulation 3.95 s, analysis 0.75 s
+simulated: 11,304 replicates, 3,145 per second on 20 threads, 2,882,520 values
+firings:   1,162,761,005, 323,479,227 per second
+time:      compile 0.00 s, simulation 3.59 s, analysis 0.42 s
 ```
 
 `efect curator report.json --sample sample.csv` tests the results of another simulator,
@@ -135,9 +138,10 @@ directory, as they are served. The generated parts of the documentation:
 | `docs/examples.md` | `python3 scripts/examples_doc.py` from `examples/` |
 | the figures of the examples, `docs/images/examples/` | `uv run scripts/examples_figures.py --efect target/release/efect`, which simulates every example |
 | the tables of `docs/performance.md` and its figures, `docs/images/performance/` | `uv run scripts/performance_doc.py` from the measurements in `docs/data/performance.json` |
+| the tables of `docs/methods.md` and `docs/validation.md` and their figures, `docs/images/methods/` | `uv run scripts/methods_doc.py` from the studies in `docs/data/scaling.json` (`scripts/scaling_study.py`) and `docs/data/validation.json` (`scripts/validation_study.py`) |
 | the images of `docs/in-the-browser.md` | `web/scripts/doc-screenshots.mjs` |
 
-`--check` of the two `*_doc.py` scripts, which the CI runs, fails on a stale page or table and
+`--check` of the three `*_doc.py` scripts, which the CI runs, fails on a stale page or table and
 on a missing figure. [Performance](https://matthiaskoenig.github.io/efect/docs/performance/)
 says how the stages of a run are measured.
 
