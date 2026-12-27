@@ -74,7 +74,7 @@ report: efect_report.json
 
 Cite the method by its publication, [Sego et al. 2026](references.md#sego2026), and the software as:
 
-> König, M. efect: reproducibility of stochastic simulations, version 0.2.1,
+> König, M. efect: reproducibility of stochastic simulations, version 0.2.2,
 > <https://github.com/matthiaskoenig/efect>
 
 The repository has these data in the file

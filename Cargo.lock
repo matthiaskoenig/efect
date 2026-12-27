@@ -397,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "efect-cli"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -410,7 +410,7 @@ dependencies = [
 
 [[package]]
 name = "efect-core"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "libm",
  "rayon",
@@ -421,7 +421,7 @@ dependencies = [
 
 [[package]]
 name = "efect-python"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "efect-core",
  "efect-sim",
@@ -433,7 +433,7 @@ dependencies = [
 
 [[package]]
 name = "efect-sim"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "efect-core",
  "rayon",
@@ -447,7 +447,7 @@ dependencies = [
 
 [[package]]
 name = "efect-wasm"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "efect-core",
  "serde",

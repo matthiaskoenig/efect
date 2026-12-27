@@ -89,5 +89,5 @@ def test_the_package_exports_the_module() -> None:
     assert set(efect.__all__) == public | {"__version__", "ExternalSimulator"}
     for name in public:
         assert getattr(efect, name) is getattr(_core, name)
-    assert efect.__version__ == "0.2.1"
+    assert efect.__version__ == "0.2.2"
     assert (efect.EFECT_LEVEL, efect.EFECT_VERSION) == (0, 0)
