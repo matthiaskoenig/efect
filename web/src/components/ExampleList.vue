@@ -23,7 +23,7 @@ defineEmits<{ choose: [example: Example] }>();
         <span class="w-full truncate text-sm font-medium text-slate-800 dark:text-slate-100">
           {{ example.title }}
         </span>
-        <span class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+        <span class="mt-0.5 type-note">
           {{ example.method === "gillespie" ? "Gillespie" : "Distributions" }}
           &middot; {{ example.variables.length }}
           {{ example.variables.length === 1 ? "variable" : "variables" }}

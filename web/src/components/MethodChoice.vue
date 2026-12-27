@@ -19,7 +19,7 @@ const CHOICES: { value: Method; label: string; text: string }[] = [
 
 <template>
   <fieldset>
-    <legend class="text-sm font-medium text-slate-700 dark:text-slate-200">Method</legend>
+    <legend class="type-label">Method</legend>
     <div class="mt-1.5 grid gap-2 sm:grid-cols-2">
       <label
         v-for="choice in CHOICES"
@@ -43,7 +43,7 @@ const CHOICES: { value: Method; label: string; text: string }[] = [
           <span class="block font-medium text-slate-800 dark:text-slate-100">
             {{ choice.label }}
           </span>
-          <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
+          <span class="mt-0.5 block type-note">
             {{ choice.text }}
           </span>
         </span>

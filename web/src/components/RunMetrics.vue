@@ -124,7 +124,7 @@ const summary = computed(
   <div data-metrics class="min-w-0">
     <dl class="grid grid-cols-2 gap-x-6 gap-y-3 tabular-nums sm:grid-cols-4">
       <div v-for="fact in facts" :key="fact.key" class="min-w-0" :title="fact.title">
-        <dt class="text-xs text-slate-500 dark:text-slate-400">{{ fact.label }}</dt>
+        <dt class="type-note">{{ fact.label }}</dt>
         <dd
           :data-metric="fact.key"
           class="truncate text-base font-semibold text-slate-900 dark:text-slate-100"

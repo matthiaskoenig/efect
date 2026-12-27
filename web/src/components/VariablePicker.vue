@@ -34,7 +34,7 @@ function toggle(id: string): void {
 <template>
   <fieldset class="min-w-0">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <legend class="text-sm font-medium text-slate-700 dark:text-slate-200">
+      <legend class="type-label">
         Variables
         <span class="font-normal text-slate-500 dark:text-slate-400">
           &middot; {{ chosen.length }} of {{ variables.length }}
@@ -86,9 +86,7 @@ function toggle(id: string): void {
         />
         <span class="truncate">{{ variable.id }}</span>
       </label>
-      <p v-if="shown.length === 0" class="text-xs text-slate-500 dark:text-slate-400">
-        No variable matches.
-      </p>
+      <p v-if="shown.length === 0" class="type-note">No variable matches.</p>
     </div>
   </fieldset>
 </template>

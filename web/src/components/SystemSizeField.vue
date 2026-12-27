@@ -51,7 +51,7 @@ function onInput(event: Event): void {
         @input="onInput"
       />
     </div>
-    <div :id="`${id}-text`" class="mt-1.5 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+    <div :id="`${id}-text`" class="running-text type-body mt-1.5 space-y-1.5">
       <p>
         Not set, the amounts of the model are the particles. With a system size &omega;, a value x
         of the model stands for &omega;&nbsp;&middot;&nbsp;x particles: the propensity of a reaction

@@ -44,12 +44,7 @@ watch(
   <div>
     <div class="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
       <div class="min-w-0">
-        <label
-          :for="`${id}-variable`"
-          class="block text-xs font-medium text-slate-600 dark:text-slate-300"
-        >
-          Variable
-        </label>
+        <label :for="`${id}-variable`" class="type-label block"> Variable </label>
         <select
           :id="`${id}-variable`"
           v-model.number="variable"
@@ -60,10 +55,7 @@ watch(
         </select>
       </div>
       <div class="min-w-48 flex-1 sm:max-w-sm">
-        <label
-          :for="`${id}-time`"
-          class="flex justify-between text-xs font-medium text-slate-600 dark:text-slate-300"
-        >
+        <label :for="`${id}-time`" class="type-label flex justify-between">
           Time
           <span class="tabular-nums">{{ significant(times[time] ?? 0, 4) }}</span>
         </label>

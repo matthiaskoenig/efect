@@ -37,7 +37,7 @@ const id = useId();
       <label :for="id" class="block cursor-pointer font-medium text-slate-800 dark:text-slate-100">
         Fire a negative kinetic law in reverse
       </label>
-      <div :id="`${id}-text`" class="mt-1 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+      <div :id="`${id}-text`" class="running-text type-body mt-1 space-y-1.5">
         <p>
           Off, a kinetic law which becomes negative ends the run with an error. On, its reaction
           fires in the reverse direction with the absolute value of the law as its propensity, so a

@@ -28,7 +28,7 @@ const shown = computed(() => {
 
 const SELECT =
   "mt-1 block max-w-full rounded-md border border-slate-300 bg-white py-1.5 pr-8 pl-2.5 font-mono text-sm focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900";
-const LABEL = "text-xs font-medium text-slate-600 dark:text-slate-300";
+const LABEL = "type-label";
 </script>
 
 <template>
@@ -89,7 +89,7 @@ const LABEL = "text-xs font-medium text-slate-600 dark:text-slate-300";
       :series="[{ name: 'report', edf: shown.edf }]"
       :x-label="shown.axis"
     />
-    <p v-else class="text-sm text-slate-500 dark:text-slate-400">
+    <p v-else class="type-body">
       Every variable is constant in the calibration replicates: the report holds no projection.
     </p>
   </div>

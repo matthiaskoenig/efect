@@ -3,7 +3,7 @@ withDefaults(defineProps<{ step: number; active?: boolean }>(), { active: true }
 </script>
 
 <template>
-  <h2 class="flex items-center gap-2.5 text-lg font-semibold text-slate-900 dark:text-slate-100">
+  <h2 class="type-heading flex items-center gap-2.5">
     <span
       class="flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
       :class="

@@ -18,10 +18,8 @@ const LINK = "text-brand-700 hover:underline dark:text-brand-300";
 
 <template>
   <section class="mx-auto max-w-5xl px-6 py-12">
-    <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-      About EFECT
-    </h1>
-    <div class="running-text mt-4 max-w-prose space-y-4 text-slate-600 dark:text-slate-300">
+    <h1 class="type-title">About EFECT</h1>
+    <div class="running-text type-body mt-4 space-y-3">
       <p>
         EFECT, the Empirical characteristic Function Equality Convergence Test, measures whether the
         results of a stochastic simulation are reproducible. The EFECT error is the largest distance
@@ -39,14 +37,14 @@ const LINK = "text-brand-700 hover:underline dark:text-brand-300";
       </p>
     </div>
 
-    <h2 class="mt-10 text-lg font-semibold text-slate-900 dark:text-slate-100">How to cite</h2>
-    <p data-citation class="mt-2 max-w-prose text-sm text-slate-600 dark:text-slate-300">
+    <h2 class="type-heading mt-10">How to cite</h2>
+    <p data-citation class="type-body mt-2">
       {{ PAPER_CITATION }}
       <a :href="PAPER_URL" :class="LINK" class="break-words">{{ PAPER_URL }}</a>
     </p>
 
-    <h2 class="mt-10 text-lg font-semibold text-slate-900 dark:text-slate-100">How it runs</h2>
-    <div class="running-text mt-2 max-w-prose space-y-3 text-sm text-slate-600 dark:text-slate-300">
+    <h2 class="type-heading mt-10">How it runs</h2>
+    <div class="running-text type-body mt-2 space-y-3">
       <p>
         The page has no server. The replicates are simulated by
         <a :href="SBMLSIM_CORE_URL" :class="LINK">sbmlsim-core</a>, which compiles the SBML model to
@@ -62,10 +60,10 @@ const LINK = "text-brand-700 hover:underline dark:text-brand-300";
       </p>
     </div>
 
-    <h2 class="mt-10 text-lg font-semibold text-slate-900 dark:text-slate-100">Sources</h2>
+    <h2 class="type-heading mt-10">Sources</h2>
     <ul
       data-sources
-      class="mt-2 max-w-prose list-disc space-y-1.5 pl-5 text-sm text-slate-600 marker:text-slate-400 dark:text-slate-300 dark:marker:text-slate-600"
+      class="type-body mt-2 list-disc space-y-1 pl-5 marker:text-slate-400 dark:marker:text-slate-600"
     >
       <li>
         <a :href="DOCS_URL" :class="LINK">Documentation</a>: the method, this application and the
@@ -90,10 +88,10 @@ const LINK = "text-brand-700 hover:underline dark:text-brand-300";
       </li>
     </ul>
 
-    <h2 class="mt-10 text-lg font-semibold text-slate-900 dark:text-slate-100">Versions</h2>
+    <h2 class="type-heading mt-10">Versions</h2>
     <dl
       data-versions
-      class="mt-3 grid max-w-md grid-cols-[auto_1fr] gap-x-8 gap-y-1.5 text-sm text-slate-600 dark:text-slate-300 [&_dd]:font-mono [&_dd]:text-slate-900 dark:[&_dd]:text-slate-100"
+      class="type-body mt-2 grid grid-cols-[auto_1fr] gap-x-8 gap-y-1 [&_dd]:font-mono [&_dd]:text-slate-900 dark:[&_dd]:text-slate-100"
     >
       <dt>efect</dt>
       <dd>

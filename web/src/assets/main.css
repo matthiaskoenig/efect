@@ -43,6 +43,36 @@ html.dark {
   --time-load: #56657b;
 }
 
+/* The type scale of the application, defined here once: every text of a page takes one of
+   these six, and no page sets a size of its own for running text.
+
+   title       the heading of a page
+   heading     the heading of a step or a section
+   subheading  the heading of a block within a step
+   body        running text, wherever it stands: one size, over the full width of its element
+   label       the name of a control, at the size of the body
+   note        the secondary lines only: the hint of a field, the caption of an option, the
+               legend and the axis of a chart, the head of a table, the name of a number, the
+               footer */
+@utility type-title {
+  @apply text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100;
+}
+@utility type-heading {
+  @apply text-lg font-semibold text-slate-900 dark:text-slate-100;
+}
+@utility type-subheading {
+  @apply text-sm font-semibold text-slate-800 dark:text-slate-100;
+}
+@utility type-body {
+  @apply text-sm leading-6 text-slate-600 dark:text-slate-300;
+}
+@utility type-label {
+  @apply text-sm font-medium text-slate-700 dark:text-slate-200;
+}
+@utility type-note {
+  @apply text-xs text-slate-500 dark:text-slate-400;
+}
+
 /* Running text in justified lines, with hyphens (the document is English) so the spaces of a
    line stay even. A very narrow column has too few words in a line for that and is set
    ragged. */

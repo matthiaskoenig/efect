@@ -47,7 +47,7 @@ function onDrop(event: DragEvent): void {
     @dragleave="over = false"
     @drop.prevent="onDrop"
   >
-    <p class="text-sm text-slate-600 dark:text-slate-300">
+    <p class="type-body">
       Drop {{ what }} here, or
       <button
         type="button"
@@ -57,9 +57,7 @@ function onDrop(event: DragEvent): void {
         choose a file
       </button>
     </p>
-    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-      It stays in your browser. Nothing is uploaded.
-    </p>
+    <p class="mt-1 type-note">It stays in your browser. Nothing is uploaded.</p>
     <input
       ref="input"
       type="file"

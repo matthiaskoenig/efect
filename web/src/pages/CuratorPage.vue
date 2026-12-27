@@ -120,10 +120,8 @@ const distribution = computed(() => {
 
 <template>
   <section class="mx-auto max-w-5xl px-6 py-12">
-    <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-      Test whether a simulation reproduces a report
-    </h1>
-    <p class="mt-3 max-w-prose text-slate-600 dark:text-slate-300">
+    <h1 class="type-title">Test whether a simulation reproduces a report</h1>
+    <p class="running-text type-body mt-3">
       A curator simulates an independent sample and compares it with the report of a modeler, by the
       test of the report: characteristic functions (EFECT), distribution functions, or projections
       of whole trajectories. The results are reproduced when a difference this large is expected by
@@ -142,7 +140,7 @@ const distribution = computed(() => {
           @file="curator.openReportFile"
         />
         <div v-if="modeler.examples.length > 0" class="flex flex-wrap items-center gap-3">
-          <label for="curator-example" class="text-sm text-slate-600 dark:text-slate-300">
+          <label for="curator-example" class="type-body">
             Or the report and the model of an example
           </label>
           <select
@@ -251,9 +249,7 @@ const distribution = computed(() => {
               compact
               @file="curator.openModelFile"
             />
-            <p v-if="curator.opening" class="text-sm text-slate-500 dark:text-slate-400">
-              Compiling the model...
-            </p>
+            <p v-if="curator.opening" class="type-body">Compiling the model...</p>
             <ModelCard v-if="curator.model !== null" :model="curator.model" />
             <template v-if="curator.model !== null">
               <MethodChoice v-model="curator.method" />
@@ -287,7 +283,7 @@ const distribution = computed(() => {
               compact
               @file="curator.openCsvFile"
             />
-            <p class="max-w-prose text-xs text-slate-500 dark:text-slate-400">
+            <p class="running-text type-body">
               Comma separated values with the header
               <code class="font-mono">replicate,time,&lt;variables&gt;</code>: the variables and the
               times of the report, and
@@ -320,17 +316,13 @@ const distribution = computed(() => {
             <PlayIcon class="size-4" />
             Test the report
           </ActionButton>
-          <p
-            v-if="curator.problem !== null"
-            data-problem
-            class="text-sm text-slate-500 dark:text-slate-400"
-          >
+          <p v-if="curator.problem !== null" data-problem class="type-body">
             {{ curator.problem }}
           </p>
           <p
             v-else-if="curator.kind === 'model' && curator.size !== null"
             data-curator-size
-            class="text-sm text-slate-500 dark:text-slate-400"
+            class="type-body"
           >
             Simulates {{ count(curator.size) }} replicates.
           </p>
@@ -342,7 +334,7 @@ const distribution = computed(() => {
     <section data-step="results" class="mt-12">
       <StepHeading :step="3" :active="curator.status !== 'idle'">Results</StepHeading>
       <div class="mt-5 space-y-8 border-slate-200 sm:border-l sm:pl-8 dark:border-slate-800">
-        <p v-if="curator.status === 'idle'" class="text-sm text-slate-500 dark:text-slate-400">
+        <p v-if="curator.status === 'idle'" class="type-body">
           The verdict and the comparison with the report appear here.
         </p>
         <RunProgress

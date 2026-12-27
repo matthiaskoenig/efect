@@ -102,10 +102,8 @@ async function curate(): Promise<void> {
 
 <template>
   <section class="mx-auto max-w-5xl px-6 py-12">
-    <h1 class="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-      Test the reproducibility of a stochastic simulation
-    </h1>
-    <p class="mt-3 max-w-prose text-slate-600 dark:text-slate-300">
+    <h1 class="type-title">Test the reproducibility of a stochastic simulation</h1>
+    <p class="running-text type-body mt-3">
       Open an SBML model and this page simulates replicates until their distribution is
       reproducible, then writes the report a curator tests an independent sample against. The whole
       analysis runs here, in your browser.
@@ -121,8 +119,8 @@ async function curate(): Promise<void> {
         <DropZone what="an SBML model" accept=".xml,.sbml" @file="modeler.openFile" />
 
         <div>
-          <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-200">Or an example</h3>
-          <p class="mt-1 mb-3 text-xs text-slate-500 dark:text-slate-400">
+          <h3 class="type-subheading">Or an example</h3>
+          <p class="mt-1 mb-3 type-note">
             Each opens with the setup its reproducibility was tested with.
           </p>
           <AlertNote v-if="modeler.examplesError !== null">{{ modeler.examplesError }}</AlertNote>
@@ -134,12 +132,7 @@ async function curate(): Promise<void> {
           />
         </div>
 
-        <p
-          v-if="modeler.opening"
-          data-opening
-          class="text-sm text-slate-500 dark:text-slate-400"
-          aria-live="polite"
-        >
+        <p v-if="modeler.opening" data-opening class="type-body" aria-live="polite">
           Compiling the model...
         </p>
         <AlertNote v-if="modeler.openError !== null" data-open-error>
@@ -153,9 +146,7 @@ async function curate(): Promise<void> {
     <section data-step="setup" class="mt-12">
       <StepHeading :step="2" :active="modeler.model !== null">Set up the simulation</StepHeading>
       <div class="mt-5 border-slate-200 sm:border-l sm:pl-8 dark:border-slate-800">
-        <p v-if="modeler.model === null" class="text-sm text-slate-500 dark:text-slate-400">
-          Open a model first.
-        </p>
+        <p v-if="modeler.model === null" class="type-body">Open a model first.</p>
         <form v-else class="space-y-6" @submit.prevent="modeler.start()">
           <fieldset :disabled="running" class="min-w-0 space-y-6">
             <MethodChoice v-model="modeler.form.method" />
@@ -212,12 +203,7 @@ async function curate(): Promise<void> {
                     :min="0"
                   />
                   <div>
-                    <label
-                      for="modeler-schedule"
-                      class="block text-sm font-medium text-slate-700 dark:text-slate-200"
-                    >
-                      Sample sizes
-                    </label>
+                    <label for="modeler-schedule" class="type-label block"> Sample sizes </label>
                     <select
                       id="modeler-schedule"
                       v-model="modeler.form.schedule"
@@ -227,9 +213,7 @@ async function curate(): Promise<void> {
                       <option value="pilot">Pilot, then the predicted size</option>
                       <option value="doubling">Doubling, then a fit</option>
                     </select>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      How the sizes to test are chosen.
-                    </p>
+                    <p class="mt-1 type-note">How the sizes to test are chosen.</p>
                   </div>
                   <NumberField
                     v-if="modeler.form.schedule === 'pilot'"
@@ -347,7 +331,7 @@ async function curate(): Promise<void> {
     <section data-step="results" class="mt-12">
       <StepHeading :step="3" :active="modeler.status !== 'idle'">Results</StepHeading>
       <div class="mt-5 space-y-8 border-slate-200 sm:border-l sm:pl-8 dark:border-slate-800">
-        <p v-if="modeler.status === 'idle'" class="text-sm text-slate-500 dark:text-slate-400">
+        <p v-if="modeler.status === 'idle'" class="type-body">
           The verdict, the plots and the report appear here.
         </p>
 

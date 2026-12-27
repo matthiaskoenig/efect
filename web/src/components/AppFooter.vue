@@ -19,7 +19,7 @@ const shortCommit = computed(() => APP_COMMIT.slice(0, 7));
 
 <template>
   <footer class="mt-auto border-t border-slate-200 dark:border-slate-800">
-    <div class="mx-auto max-w-5xl px-6 py-5 text-xs text-slate-500 dark:text-slate-400">
+    <div class="mx-auto max-w-5xl px-6 py-5 type-note">
       <p>
         efect <span data-testid="footer-version">{{ APP_VERSION }}</span><template
           v-if="APP_COMMIT !== ''"
