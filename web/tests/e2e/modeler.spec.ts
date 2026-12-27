@@ -33,9 +33,11 @@ test("an example runs to a reproducible verdict and its report downloads", async
   await expect(verdict).toHaveAttribute("data-good", "true");
   await expect(verdict).toContainText("Reproducible with");
 
-  // the sizes of the tests grow up to the accepted one, which the plot and the table show
+  // the pilot and the size it predicts, which the plot and the table show
+  await expect(page.locator("[data-test='efect'] input")).toBeChecked();
   const rows = page.locator("[data-tests] tbody tr");
-  expect(await rows.count()).toBeGreaterThanOrEqual(3);
+  expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  await expect(rows.first()).toContainText("1\u202f000");
   await expect(rows.last()).toContainText("accepted");
   await expect(page.locator("[data-chart='error'] svg[role='img']")).toBeVisible();
   await expect(page.locator("[data-trajectory='X'] svg[role='img']")).toBeVisible();
@@ -98,6 +100,127 @@ test("an example runs to a reproducible verdict and its report downloads", async
 
   expect(errors).toEqual([]);
 });
+
+test("the schedule of doubling tests growing sizes", async ({ page }) => {
+  await page.goto("/?example=immigration_death");
+  await expect(page.locator("[data-opened]")).toContainText("immigration_death");
+  await page.locator("[data-advanced]").click();
+  await page.locator("[data-schedule]").selectOption("doubling");
+  await expect(page.getByLabel("Initial size")).toHaveValue("100");
+  await page.locator("[data-run]").click();
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toBeVisible({ timeout: 240_000 });
+  await expect(verdict).toHaveAttribute("data-good", "true");
+  const rows = page.locator("[data-tests] tbody tr");
+  expect(await rows.count()).toBeGreaterThanOrEqual(4);
+  await expect(rows.first()).toContainText("100");
+});
+
+for (const { test: name, report, title, functions, curated } of [
+  {
+    test: "ks",
+    report: "ks_report.json",
+    title: "Distribution functions",
+    functions: 51,
+    curated: "Largest difference of every variable",
+  },
+  {
+    test: "joint",
+    report: "joint_report.json",
+    title: "Joint distribution",
+    functions: 65,
+    curated: "The directions which differ most",
+  },
+] as const) {
+  test(`the test ${name} writes a report which a curator of the page reproduces`, async ({
+    page,
+  }) => {
+    const errors = consoleErrors(page);
+    await page.goto("/?example=immigration_death");
+    await expect(page.locator("[data-opened]")).toContainText("immigration_death");
+    await page.locator(`[data-test='${name}'] input`).check();
+    // the options of the test replace the ones of EFECT
+    await page.locator("[data-advanced]").click();
+    await expect(page.getByLabel("Tolerance")).toHaveValue("0.05");
+    await expect(page.getByLabel("Threshold")).toHaveCount(0);
+    await expect(page.getByLabel("Directions")).toHaveCount(name === "joint" ? 1 : 0);
+
+    await page.locator("[data-run]").click();
+    const verdict = page.locator("[data-verdict]");
+    await expect(verdict).toBeVisible({ timeout: 240_000 });
+    await expect(verdict).toHaveAttribute("data-good", "true");
+    await expect(verdict).toContainText("Reproducible within a tolerance of 0.05");
+    await expect(verdict).toContainText(`${functions} distribution functions`);
+    const whole = (text: string) => Number(text.replace(/\D/gu, ""));
+    const size = whole(await page.locator("[data-fact='size']").innerText());
+    // the size of the test follows from the tolerance and the number of functions
+    expect(size).toBe(name === "ks" ? 3050 : 3146);
+    expect(Number(await page.locator("[data-fact='halves']").innerText())).toBeLessThan(0.1);
+
+    // no sizes are tested; the halves and a function of the report are drawn
+    await expect(page.locator("[data-tests]")).toHaveCount(0);
+    await expect(page.locator("[data-download='tests']")).toHaveCount(0);
+    await expect(page.locator("[data-chart='edf']")).toHaveCount(2);
+    await expect(page.locator("[data-chart='edf']").first().locator("svg path")).toHaveCount(2);
+    await expect(page.locator("[data-edf-panel] [data-chart='edf'] svg path")).toHaveCount(1);
+    await expect(page.locator("[data-chart='ecf']")).toHaveCount(0);
+    await expect(page.locator("[data-trajectory='X'] svg[role='img']")).toBeVisible();
+    // the throughput counts the calibration replicates of the test joint too
+    const replicates = whole(
+      await page.locator("[data-metrics] [data-metric='replicates']").innerText(),
+    );
+    expect(replicates).toBe(name === "ks" ? size : size + 1000);
+
+    const download = page.waitForEvent("download");
+    await page.locator("[data-download='report']").click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`immigration_death.${report}`);
+    const written = JSON.parse(await readFile(await file.path(), "utf8")) as {
+      test: string;
+      sampleSize: number;
+    };
+    expect(written).toMatchObject({ test: name, sampleSize: size });
+    // the report is the one of the command line, which the repository holds
+    const reference = await readFile(
+      join(import.meta.dirname, `../../../examples/immigration_death/${report}`),
+      "utf8",
+    );
+    expect(written).toEqual(JSON.parse(reference));
+
+    // the curator of the page takes the report and knows its test
+    await page.locator("[data-curate]").click();
+    await expect(page.locator("[data-report]")).toContainText(report);
+    await expect(page.locator("[data-report-test]")).toHaveText(title);
+    await expect(page.locator("[data-curator-size]")).toContainText(
+      `Simulates ${size.toLocaleString("en-US").replace(",", "\u202f")} replicates`,
+    );
+    await expect(page.getByLabel("Seed")).toHaveValue("1");
+    await page.locator("[data-run]").click();
+    await expect(verdict).toBeVisible({ timeout: 240_000 });
+    await expect(verdict).toHaveAttribute("data-good", "true");
+    await expect(verdict).toContainText("The report is reproduced");
+    await expect(verdict).toContainText(`None of the ${functions} distribution functions`);
+    // the difference of exact functions is a number, the one of compressed functions a range
+    const difference = await page.locator("[data-fact='statistic']").innerText();
+    expect(difference).toMatch(name === "ks" ? /^0\.\d+$/u : /^0\.\d+ to 0\.\d+$/u);
+    expect(Number.parseFloat(difference)).toBeLessThan(0.05);
+    await expect(page.locator("[data-fact='tolerance']")).toHaveText(
+      /^0\.05, (kept|not resolved)$/u,
+    );
+    await expect(page.getByRole("heading", { name: curated })).toBeVisible();
+    await expect(page.locator("[data-variable-errors] li")).toHaveCount(name === "ks" ? 1 : 8);
+    await expect(page.locator("[data-chart='edf'] svg path")).toHaveCount(2);
+    await expect(page.locator("[data-metrics] [data-metric='replicates']")).toHaveText(
+      size.toLocaleString("en-US").replace(",", "\u202f"),
+    );
+    const comparison = page.waitForEvent("download");
+    await page.locator("[data-download='comparison']").click();
+    expect((await comparison).suggestedFilename()).toBe(
+      `immigration_death.${name}_comparison.json`,
+    );
+    expect(errors).toEqual([]);
+  });
+}
 
 test("a run is cancelled and the setup can be changed", async ({ page }) => {
   const errors = consoleErrors(page);

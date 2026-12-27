@@ -16,6 +16,7 @@ test("a curator reproduces the report of an example with another seed", async ({
   // the report the repository holds of the example, and its model
   await page.locator("[data-curator-example]").selectOption("immigration_death");
   await expect(page.locator("[data-report]")).toContainText("efect_report.json");
+  await expect(page.locator("[data-report-test]")).toHaveText("EFECT");
   await expect(page.locator("[data-opened]")).toContainText("immigration_death");
   // not the seed of the modeler, which would repeat the replicates of the report
   await expect(page.getByLabel("Seed")).toHaveValue("1");
@@ -28,7 +29,7 @@ test("a curator reproduces the report of an example with another seed", async ({
   expect(Number(await page.locator("[data-fact='error']").innerText())).toBeLessThan(0.2);
   // the throughput of the test: twice the reported sample size was simulated
   const replicates = await page.locator("[data-metrics] [data-metric='replicates']").innerText();
-  expect(Number(replicates.replace(/\D/gu, ""))).toBe(10320);
+  expect(Number(replicates.replace(/\D/gu, ""))).toBe(10176);
   await expect(page.locator("[data-metrics] [data-metric='rate']")).toHaveText(/\d/u);
   await expect(page.locator("[data-metrics] [data-metric='firings']")).toHaveText(/M$/u);
   await expect(page.locator("[data-metrics] [data-time='simulation']")).toHaveText(/(ms|s)$/u);
@@ -56,7 +57,7 @@ test("a file which is no report is refused with the reason", async ({ page }) =>
     mimeType: "application/json",
     buffer: Buffer.from('{"sampleSize": 3}'),
   });
-  await expect(page.locator("[data-report-error]")).toContainText("other.json is no EFECT report");
+  await expect(page.locator("[data-report-error]")).toContainText("other.json is no report");
   await expect(page.locator("[data-run]")).toBeDisabled();
 });
 

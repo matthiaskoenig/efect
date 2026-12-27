@@ -19,11 +19,17 @@ const SUFFIX: Record<DownloadKind, string> = {
   comparison: "efect_comparison.json",
 };
 
-/** The name of a download of a model, e.g. `immigration_death.efect_report.json`. */
-export function downloadName(model: string, kind: DownloadKind): string {
-  return `${fileStem(model)}.${SUFFIX[kind]}`;
-}
+/** The tests whose reports are no EFECT reports, which their files name. */
+type Test = "efect" | "ks" | "joint";
 
+/**
+ * The name of a download of a model, e.g. `immigration_death.efect_report.json`, or
+ * `immigration_death.ks_report.json` for the report of the test `ks`.
+ */
+export function downloadName(model: string, kind: DownloadKind, test: Test = "efect"): string {
+  const suffix = SUFFIX[kind];
+  return `${fileStem(model)}.${test === "efect" ? suffix : suffix.replace(/^efect_/u, `${test}_`)}`;
+}
 /** The text of a JSON download: indented, with a final newline. */
 export function jsonText(value: unknown): string {
   return `${JSON.stringify(value, undefined, 2)}\n`;

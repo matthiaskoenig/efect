@@ -7,6 +7,7 @@ import ActionButton from "../components/ActionButton.vue";
 import AlertNote from "../components/AlertNote.vue";
 import DropZone from "../components/DropZone.vue";
 import EcfPanel from "../components/EcfPanel.vue";
+import EdfPanel from "../components/EdfPanel.vue";
 import ExampleList from "../components/ExampleList.vue";
 import MethodChoice from "../components/MethodChoice.vue";
 import NegativePropensityChoice from "../components/NegativePropensityChoice.vue";
@@ -17,13 +18,16 @@ import ResultSection from "../components/ResultSection.vue";
 import RunMetrics from "../components/RunMetrics.vue";
 import RunProgress from "../components/RunProgress.vue";
 import StepHeading from "../components/StepHeading.vue";
+import TestChoice from "../components/TestChoice.vue";
 import TestsTable from "../components/TestsTable.vue";
 import TrajectoryGrid from "../components/TrajectoryGrid.vue";
 import VariablePicker from "../components/VariablePicker.vue";
 import VerdictBanner from "../components/VerdictBanner.vue";
 import VerdictFact from "../components/VerdictFact.vue";
+import EdfChart from "../components/charts/EdfChart.vue";
 import ErrorChart from "../components/charts/ErrorChart.vue";
-import { count, seconds, significant } from "../model/format";
+import type { JointReport, KsReport } from "../engine/efect";
+import { count, pLabel, pValue, seconds, significant } from "../model/format";
 import { exampleFromQuery } from "../model/examples";
 import type { ModelVariable } from "../model/model";
 import { useCuratorStore } from "../stores/curator";
@@ -55,8 +59,22 @@ const powerLaw = computed(() => modeler.result?.powerLaw ?? modeler.progress?.po
 // The threshold of the result, not of the form, which a reader may edit after a run.
 const threshold = computed(() => modeler.result?.threshold ?? modeler.form.threshold);
 const deviations = computed(() => modeler.result?.deviations ?? modeler.form.deviations);
-/** The test of the last size, which decides the verdict. */
+/** The test of the last size, which decides the verdict of the test `efect`. */
 const accepted = computed(() => modeler.result?.tests.at(-1));
+/** What the tests `ks` and `joint` found, with their report. */
+const distribution = computed(() => {
+  const found = modeler.result;
+  return found === null || found.distribution === null || found.report === null
+    ? null
+    : { ...found.distribution, test: found.test, report: found.report as KsReport | JointReport };
+});
+/** The name of the report of the result, as its download says it. */
+const reportName = computed(
+  () =>
+    ({ efect: "EFECT report", ks: "KS report", joint: "Joint report" })[
+      modeler.result?.test ?? "efect"
+    ],
+);
 
 /** Why Gillespie is not the method of this model, when the compiler says so. */
 const refused = computed(() =>
@@ -89,10 +107,10 @@ async function curate(): Promise<void> {
     </h1>
     <p class="mt-3 max-w-prose text-slate-600 dark:text-slate-300">
       Open an SBML model and this page simulates replicates until their distribution is
-      reproducible, then writes the EFECT report a curator tests an independent sample against. The
-      whole analysis runs here, in your browser.
+      reproducible, then writes the report a curator tests an independent sample against. The whole
+      analysis runs here, in your browser.
       <RouterLink :to="{ name: 'about' }" class="text-brand-700 hover:underline dark:text-brand-300"
-        >What EFECT is.</RouterLink
+        >What the tests are.</RouterLink
       >
     </p>
 
@@ -167,6 +185,8 @@ async function curate(): Promise<void> {
               <NumberField v-model="modeler.form.seed" label="Seed" :min="0" :step="1" />
             </div>
 
+            <TestChoice v-model="modeler.form.test" />
+
             <details class="group rounded-md border border-slate-200 dark:border-slate-800">
               <summary
                 data-advanced
@@ -178,18 +198,117 @@ async function curate(): Promise<void> {
               <div
                 class="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-slate-200 px-3 py-4 sm:grid-cols-3 dark:border-slate-800"
               >
-                <NumberField
-                  v-model="modeler.form.threshold"
-                  label="Threshold"
-                  hint="Largest accepted EFECT error."
-                  :min="0"
-                />
-                <NumberField
-                  v-model="modeler.form.deviations"
-                  label="Standard deviations"
-                  hint="Added to the mean error."
-                  :min="0"
-                />
+                <template v-if="modeler.form.test === 'efect'">
+                  <NumberField
+                    v-model="modeler.form.threshold"
+                    label="Threshold"
+                    hint="Largest accepted EFECT error."
+                    :min="0"
+                  />
+                  <NumberField
+                    v-model="modeler.form.deviations"
+                    label="Standard deviations"
+                    hint="Added to the mean error."
+                    :min="0"
+                  />
+                  <div>
+                    <label
+                      for="modeler-schedule"
+                      class="block text-sm font-medium text-slate-700 dark:text-slate-200"
+                    >
+                      Sample sizes
+                    </label>
+                    <select
+                      id="modeler-schedule"
+                      v-model="modeler.form.schedule"
+                      data-schedule
+                      class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/40 dark:border-slate-700 dark:bg-slate-900"
+                    >
+                      <option value="pilot">Pilot, then the predicted size</option>
+                      <option value="doubling">Doubling, then a fit</option>
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      How the sizes to test are chosen.
+                    </p>
+                  </div>
+                  <NumberField
+                    v-if="modeler.form.schedule === 'pilot'"
+                    v-model="modeler.form.pilotSize"
+                    label="Pilot size"
+                    hint="Its test predicts the size."
+                    :min="4"
+                    :step="2"
+                  />
+                  <NumberField
+                    v-else
+                    v-model="modeler.form.initialSize"
+                    label="Initial size"
+                    hint="First sample size tested."
+                    :min="4"
+                    :step="2"
+                  />
+                  <NumberField
+                    v-model="modeler.form.maxSize"
+                    label="Largest size"
+                    hint="The test gives up beyond it."
+                    :min="4"
+                    :step="2"
+                  />
+                  <NumberField
+                    v-model="modeler.form.ecfCount"
+                    label="ECF evaluations"
+                    hint="Points of every ECF."
+                    :min="2"
+                    :step="1"
+                  />
+                  <NumberField
+                    v-model="modeler.form.ecfPeriods"
+                    label="ECF periods"
+                    hint="Extent of the ECF domain."
+                    :min="0"
+                  />
+                </template>
+                <template v-else>
+                  <NumberField
+                    v-model="modeler.form.tolerance"
+                    label="Tolerance"
+                    hint="Largest difference of two distribution functions."
+                    :min="0.005"
+                    :max="1"
+                    :step="0.005"
+                  />
+                  <NumberField
+                    v-model="modeler.form.alpha"
+                    label="Level"
+                    hint="Chance that two samples exceed the tolerance."
+                    :min="0"
+                    :max="1"
+                    :step="0.01"
+                  />
+                  <NumberField
+                    v-model="modeler.form.knots"
+                    label="Knots"
+                    hint="Values of a distribution function in the report; 0 keeps all."
+                    :min="0"
+                    :step="1"
+                  />
+                  <template v-if="modeler.form.test === 'joint'">
+                    <NumberField
+                      v-model="modeler.form.directions"
+                      label="Directions"
+                      hint="Random projections of a replicate."
+                      :min="1"
+                      :step="1"
+                    />
+                    <NumberField
+                      v-model="modeler.form.calibration"
+                      label="Calibration replicates"
+                      hint="Give the scale of every variable and time."
+                      :min="2"
+                      :step="1"
+                    />
+                  </template>
+                </template>
                 <NumberField
                   v-model="modeler.form.sigFigs"
                   label="Significant figures"
@@ -197,33 +316,6 @@ async function curate(): Promise<void> {
                   :min="1"
                   :max="17"
                   :step="1"
-                />
-                <NumberField
-                  v-model="modeler.form.initialSize"
-                  label="Initial size"
-                  hint="First sample size tested."
-                  :min="4"
-                  :step="2"
-                />
-                <NumberField
-                  v-model="modeler.form.maxSize"
-                  label="Largest size"
-                  hint="The test gives up beyond it."
-                  :min="4"
-                  :step="2"
-                />
-                <NumberField
-                  v-model="modeler.form.ecfCount"
-                  label="ECF evaluations"
-                  hint="Points of every ECF."
-                  :min="2"
-                  :step="1"
-                />
-                <NumberField
-                  v-model="modeler.form.ecfPeriods"
-                  label="ECF periods"
-                  hint="Extent of the ECF domain."
-                  :min="0"
                 />
               </div>
             </details>
@@ -256,7 +348,7 @@ async function curate(): Promise<void> {
       <StepHeading :step="3" :active="modeler.status !== 'idle'">Results</StepHeading>
       <div class="mt-5 space-y-8 border-slate-200 sm:border-l sm:pl-8 dark:border-slate-800">
         <p v-if="modeler.status === 'idle'" class="text-sm text-slate-500 dark:text-slate-400">
-          The verdict, the plots and the EFECT report appear here.
+          The verdict, the plots and the report appear here.
         </p>
 
         <RunProgress v-if="running" :progress="modeler.progress" @cancel="modeler.cancel()" />
@@ -306,36 +398,111 @@ async function curate(): Promise<void> {
               </VerdictFact>
             </template>
           </VerdictBanner>
+        </template>
 
-          <div class="flex flex-wrap gap-3">
-            <ActionButton
-              v-if="modeler.result.report !== null"
-              data-download="report"
-              primary
-              @click="modeler.save('report')"
-            >
-              <DownloadIcon class="size-4" />
-              EFECT report (JSON)
-            </ActionButton>
-            <ActionButton data-download="tests" @click="modeler.save('tests')">
-              <DownloadIcon class="size-4" />
-              Size tests (JSON)
-            </ActionButton>
-            <ActionButton data-download="sample" @click="modeler.save('sample')">
-              <DownloadIcon class="size-4" />
-              Sample (CSV)
-            </ActionButton>
-            <ActionButton v-if="modeler.result.report !== null" data-curate @click="curate()">
-              Test it as a curator
-              <ArrowRightIcon class="size-4" />
-            </ActionButton>
-          </div>
+        <template v-if="distribution !== null && modeler.result !== null">
+          <VerdictBanner
+            :good="distribution.consistent"
+            :title="
+              distribution.consistent
+                ? `Reproducible within a tolerance of ${distribution.tolerance} with a sample of ${count(distribution.sampleSize)} replicates`
+                : `The halves of the sample of ${count(distribution.sampleSize)} replicates differ`
+            "
+          >
+            <template v-if="distribution.consistent">
+              Two independent samples of this size differ by more than
+              {{ distribution.tolerance }} in one of the
+              {{ count(distribution.hypotheses) }} distribution functions
+              <template v-if="distribution.test === 'ks'">(one per variable and time)</template>
+              <template v-else>(one per direction)</template>
+              with a probability of {{ distribution.alpha }} at most. The report holds the
+              functions, a curator simulates a sample of the same size.
+            </template>
+            <template v-else>
+              The first and the second half of the replicates differ more than independent
+              replicates of one model do (p-value {{ pValue(distribution.halves.pValue) }}). The
+              report is written, but check that the replicates are independent of each other.
+            </template>
+            <template #facts>
+              <VerdictFact label="Sample size">
+                <span data-fact="size">{{ count(distribution.sampleSize) }}</span>
+              </VerdictFact>
+              <VerdictFact v-if="distribution.test === 'joint'" label="Calibration replicates">
+                {{ count(distribution.calibrationSize) }}
+              </VerdictFact>
+              <VerdictFact
+                v-if="distribution.dimension !== null"
+                label="Variables and times projected"
+              >
+                {{ count(distribution.dimension) }}
+              </VerdictFact>
+              <VerdictFact label="Distribution functions">
+                {{ count(distribution.hypotheses) }}
+              </VerdictFact>
+              <VerdictFact label="Difference of the halves">
+                <span data-fact="halves">{{ significant(distribution.halves.statistic) }}</span>
+                ({{ pLabel(distribution.halves.pValue) }})
+              </VerdictFact>
+              <VerdictFact label="Computed in">{{ seconds(modeler.result.seconds) }}</VerdictFact>
+            </template>
+          </VerdictBanner>
+        </template>
+
+        <div
+          v-if="modeler.result !== null && (accepted !== undefined || distribution !== null)"
+          class="flex flex-wrap gap-3"
+        >
+          <ActionButton
+            v-if="modeler.result.report !== null"
+            data-download="report"
+            primary
+            @click="modeler.save('report')"
+          >
+            <DownloadIcon class="size-4" />
+            {{ reportName }} (JSON)
+          </ActionButton>
+          <ActionButton
+            v-if="modeler.result.test === 'efect'"
+            data-download="tests"
+            @click="modeler.save('tests')"
+          >
+            <DownloadIcon class="size-4" />
+            Size tests (JSON)
+          </ActionButton>
+          <ActionButton data-download="sample" @click="modeler.save('sample')">
+            <DownloadIcon class="size-4" />
+            Sample (CSV)
+          </ActionButton>
+          <ActionButton v-if="modeler.result.report !== null" data-curate @click="curate()">
+            Test it as a curator
+            <ArrowRightIcon class="size-4" />
+          </ActionButton>
+        </div>
+
+        <template v-if="distribution !== null">
+          <ResultSection
+            :title="`Distribution functions of the halves of the sample: ${distribution.worst.where}`"
+          >
+            <template #note>
+              The first and the second half of the replicates where they differ most. A sample of
+              independent replicates has halves which agree: the largest difference of the two
+              functions, {{ significant(distribution.halves.statistic) }}, is one which chance
+              explains (p-value {{ pValue(distribution.halves.pValue) }}, over all functions).
+            </template>
+            <EdfChart
+              :series="[
+                { name: 'first half', edf: distribution.worst.first },
+                { name: 'second half', edf: distribution.worst.second },
+              ]"
+              :x-label="distribution.worst.axis"
+            />
+          </ResultSection>
         </template>
 
         <ResultSection v-if="tests.length > 0" title="EFECT error over the sample size">
           <template #note>
             The error of two random halves of the sample, sampled many times. A size is accepted
-            when the mean plus its standard deviations is below the threshold; the fit predicts the
+            when the mean plus its standard deviations is below the threshold; the line predicts the
             next size to test.
           </template>
           <ErrorChart
@@ -366,7 +533,33 @@ async function curate(): Promise<void> {
             <TrajectoryGrid :view="modeler.result" :time-unit="modeler.model.info.timeUnit" />
           </ResultSection>
 
-          <ResultSection title="Empirical characteristic function">
+          <ResultSection
+            v-if="distribution !== null"
+            :title="
+              distribution.test === 'ks'
+                ? 'Empirical distribution function'
+                : 'Distribution function of a projection'
+            "
+          >
+            <template #note>
+              <template v-if="distribution.test === 'ks'">
+                The distribution function of a variable at a time, the share of the replicates up to
+                a value, is what this test compares. The report holds one for every variable and
+                time<template v-if="distribution.resolution > 0"
+                  >, as {{ distribution.report.knots }} quantiles where a variable takes more
+                  values</template
+                >.
+              </template>
+              <template v-else>
+                A direction weighs every variable and time, scaled by the calibration replicates.
+                The projection of a replicate on it is one number, and the report holds the
+                distribution function of these numbers for every direction.
+              </template>
+            </template>
+            <EdfPanel :report="distribution.report" />
+          </ResultSection>
+
+          <ResultSection v-else title="Empirical characteristic function">
             <template #note>
               The ECF of a variable at a time is what EFECT compares. The report holds one for every
               variable and time.

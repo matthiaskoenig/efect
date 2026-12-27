@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The EFECT error over the sample size, on logarithmic axes: the mean of every tested size
 // with its standard deviations, the threshold a sample is accepted below and the power law
-// fitted to the tests, which predicts the next size.
+// of the tests, which predicts the next size.
 
 import { computed } from "vue";
 
@@ -48,7 +48,11 @@ const legend = computed<LegendEntry[]>(() => [
     ? []
     : [
         {
-          label: `fit of mean + ${props.deviations} sd`,
+          // the law of the schedule `pilot` has its exponent, the one of `doubling` is fitted
+          label:
+            props.powerLaw.b === -0.5
+              ? `1/\u221an through mean + ${props.deviations} sd`
+              : `fit of mean + ${props.deviations} sd`,
           color: "var(--chart-2)",
           mark: "line" as const,
         },

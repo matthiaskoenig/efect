@@ -25,12 +25,20 @@ const phase = computed(() => {
     return "Loading the engine and the model";
   }
   if (now.phase === "simulating") {
-    return `Simulating ${count(now.size)} replicates`;
+    return now.calibration
+      ? `Simulating ${count(now.size)} calibration replicates`
+      : `Simulating ${count(now.size)} replicates`;
   }
   if (now.phase === "testing") {
-    return props.curator
-      ? `Testing ${count(now.simulated)} replicates against the report`
-      : `Testing the sample of ${count(now.size)} replicates`;
+    if (props.curator) {
+      return `Testing ${count(now.simulated)} replicates against the report`;
+    }
+    if (now.test === "efect") {
+      return `Testing the sample of ${count(now.size)} replicates`;
+    }
+    return now.calibration
+      ? "Reading the scale of the variables from the calibration replicates"
+      : `Writing the distribution functions of ${count(now.size)} replicates`;
   }
   return "Collecting the results";
 });
@@ -99,13 +107,13 @@ const travelling = computed(() => props.progress?.phase !== "simulating");
           {{ quantity(rate) }}
         </dd>
       </div>
-      <div v-if="!curator" class="flex gap-1.5">
+      <div v-if="!curator && progress?.test === 'efect'" class="flex gap-1.5">
         <dt>Sizes tested</dt>
         <dd class="font-medium text-slate-700 dark:text-slate-200">
           {{ progress?.tests.length ?? 0 }}
         </dd>
       </div>
-      <div v-if="progress?.phase === 'testing'" class="flex gap-1.5">
+      <div v-if="progress?.phase === 'testing' && progress.test === 'efect'" class="flex gap-1.5">
         <dt>Evaluations of the test</dt>
         <dd class="font-medium text-slate-700 dark:text-slate-200">
           {{ count(progress.evaluations) }}

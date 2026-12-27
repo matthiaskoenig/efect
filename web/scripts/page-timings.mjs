@@ -5,11 +5,14 @@
 //   node scripts/page-timings.mjs http://localhost:4173 immigration_death seir bistable
 //
 // Every example runs three times in Chromium and the fastest run is printed, as a table of
-// docs/performance.md.
+// docs/performance.md. `--schedule doubling` before the URL measures the schedule of the
+// version 0.1.
 
 import { chromium } from "@playwright/test";
 
-const [base, ...ids] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const schedule = argv[0] === "--schedule" ? argv.splice(0, 2)[1] : "pilot";
+const [base, ...ids] = argv;
 if (!base || ids.length === 0) {
   console.error("usage: node scripts/page-timings.mjs <url of the page> <example>...");
   process.exit(2);
@@ -27,6 +30,10 @@ for (const id of ids) {
     const page = await context.newPage();
     await page.goto(`${base}/?example=${id}`);
     await page.locator("[data-opened]").waitFor();
+    if (schedule !== "pilot") {
+      await page.locator("[data-advanced]").click();
+      await page.locator("[data-schedule]").selectOption(schedule);
+    }
     await page.locator("[data-run]").click();
     await page.locator("[data-verdict]").waitFor({ timeout: 600_000 });
     const run = { replicates: await page.locator("[data-metric='replicates']").innerText() };

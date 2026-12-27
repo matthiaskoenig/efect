@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   mergeCsv,
   mergeErrors,
+  mergeProjections,
   mergeReplicates,
   mergeSummaries,
   partOfTime,
@@ -120,5 +121,23 @@ describe("analysisCount", () => {
   it("is every core", () => {
     expect(analysisCount(8)).toBe(8);
     expect(analysisCount(undefined)).toBe(1);
+  });
+});
+
+describe("mergeProjections", () => {
+  it("adds the projections of the parts, value by value", () => {
+    expect([...mergeProjections([[1, 2, 3]])]).toEqual([1, 2, 3]);
+    expect([
+      ...mergeProjections([
+        [0.25, -1, 2],
+        [0.5, 1, 0],
+        [0, 0.125, -2],
+      ]),
+    ]).toEqual([0.75, 0.125, 0]);
+    expect(mergeProjections([])).toHaveLength(0);
+  });
+
+  it("refuses parts which are not of one size", () => {
+    expect(() => mergeProjections([[1, 2], [1]])).toThrow("not of one size");
   });
 });

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { computed, reactive, ref, shallowRef } from "vue";
 
-import type { Ecf, ModelerOptions } from "../engine/efect";
+import type { Ecf, EfectReport, Schedule, TestName } from "../engine/efect";
 import {
   type Method,
   type NegativePropensity,
@@ -11,7 +11,13 @@ import {
   uniformTimes,
 } from "../engine/request";
 import { Cancelled } from "../engine/rpc";
-import { ModelerRun, type ModelerResult, type Progress, reportedEcf } from "../engine/session";
+import {
+  ModelerRun,
+  type ModelerResult,
+  type Progress,
+  type RunOptions,
+  reportedEcf,
+} from "../engine/session";
 import { type DownloadKind, download, downloadName, jsonText } from "../model/download";
 import { type Example, loadExampleModel, loadExamples } from "../model/examples";
 import { defaultMethod, defaultVariables } from "../model/model";
@@ -26,13 +32,25 @@ export interface ModelerForm {
   end: number;
   steps: number;
   seed: number;
+  /** How samples are compared. */
+  test: TestName;
+  sigFigs: number;
+  // the test `efect`
   threshold: number;
   deviations: number;
+  schedule: Schedule;
+  pilotSize: number;
   initialSize: number;
   maxSize: number;
-  sigFigs: number;
   ecfCount: number;
   ecfPeriods: number;
+  // the tests `ks` and `joint`
+  tolerance: number;
+  alpha: number;
+  knots: number;
+  // the test `joint`
+  directions: number;
+  calibration: number;
 }
 
 /** The defaults of the test, the ones of the publication. */
@@ -44,39 +62,62 @@ export const DEFAULT_FORM: ModelerForm = {
   end: 10,
   steps: 50,
   seed: 0,
+  test: "efect",
+  sigFigs: 6,
   threshold: 0.075,
   deviations: 3,
+  schedule: "pilot",
+  pilotSize: 1000,
   initialSize: 100,
   maxSize: 100000,
-  sigFigs: 6,
   ecfCount: 100,
   ecfPeriods: 5,
+  tolerance: 0.05,
+  alpha: 0.05,
+  knots: 200,
+  directions: 64,
+  calibration: 1000,
 };
+
+const whole = (value: number, least: number) => Number.isSafeInteger(value) && value >= least;
+const positive = (value: number) => Number.isFinite(value) && value > 0;
 
 /** The reason a form cannot be run, or `null`. */
 export function formProblem(form: ModelerForm): string | null {
-  const whole = (value: number, least: number) => Number.isSafeInteger(value) && value >= least;
-  const positive = (value: number) => Number.isFinite(value) && value > 0;
   if (!positive(form.end)) {
     return "The simulation end is a positive number.";
   }
   if (!whole(form.steps, 1) || form.steps > 10000) {
     return "The number of steps is a whole number from 1 to 10000.";
   }
+  if (!whole(form.sigFigs, 1) || form.sigFigs > 17) {
+    return "The significant figures are a whole number from 1 to 17.";
+  }
+  const problem = form.test === "efect" ? efectProblem(form) : distributionProblem(form);
+  if (problem !== null) {
+    return problem;
+  }
+  return setupProblem(formSetup(form));
+}
+
+/** The reason the options of the test `efect` cannot be run, or `null`. */
+function efectProblem(form: ModelerForm): string | null {
   if (!positive(form.threshold)) {
     return "The threshold is a positive number.";
   }
   if (!Number.isFinite(form.deviations) || form.deviations < 0) {
     return "The standard deviations are 0 or more.";
   }
-  if (!whole(form.initialSize, 4) || form.initialSize % 2 !== 0) {
-    return "The initial size is an even number, 4 or larger.";
+  const first = form.schedule === "pilot" ? form.pilotSize : form.initialSize;
+  if (!whole(first, 4) || first % 2 !== 0) {
+    return form.schedule === "pilot"
+      ? "The pilot size is an even number, 4 or larger."
+      : "The initial size is an even number, 4 or larger.";
   }
-  if (!whole(form.maxSize, form.initialSize)) {
-    return "The largest size is a whole number, the initial size or larger.";
-  }
-  if (!whole(form.sigFigs, 1) || form.sigFigs > 17) {
-    return "The significant figures are a whole number from 1 to 17.";
+  if (!whole(form.maxSize, first)) {
+    return form.schedule === "pilot"
+      ? "The largest size is a whole number, the pilot size or larger."
+      : "The largest size is a whole number, the initial size or larger.";
   }
   if (!whole(form.ecfCount, 2) || form.ecfCount > 10000) {
     return "The ECF evaluations are a whole number from 2 to 10000.";
@@ -84,7 +125,30 @@ export function formProblem(form: ModelerForm): string | null {
   if (!positive(form.ecfPeriods)) {
     return "The ECF periods are a positive number.";
   }
-  return setupProblem(formSetup(form));
+  return null;
+}
+
+/** The reason the options of the tests `ks` and `joint` cannot be run, or `null`. */
+function distributionProblem(form: ModelerForm): string | null {
+  const probability = (value: number) => Number.isFinite(value) && value > 0 && value < 1;
+  if (!probability(form.tolerance) || form.tolerance < 0.005) {
+    return "The tolerance is a number from 0.005 to below 1.";
+  }
+  if (!probability(form.alpha)) {
+    return "The level is a number above 0 and below 1.";
+  }
+  if (!whole(form.knots, 0) || form.knots === 1 || form.knots > 100000) {
+    return "The knots are a whole number from 2 to 100000, or 0 for every value.";
+  }
+  if (form.test === "joint") {
+    if (!whole(form.directions, 1) || form.directions > 4096) {
+      return "The directions are a whole number from 1 to 4096.";
+    }
+    if (!whole(form.calibration, 2) || form.calibration > 100000) {
+      return "The calibration replicates are a whole number from 2 to 100000.";
+    }
+  }
+  return null;
 }
 
 export function formSetup(form: ModelerForm): Setup {
@@ -101,14 +165,27 @@ export function formSetup(form: ModelerForm): Setup {
   };
 }
 
-export function formOptions(form: ModelerForm): ModelerOptions {
+export function formOptions(form: ModelerForm): RunOptions {
   return {
-    sampling: { ecf: { count: form.ecfCount, periods: form.ecfPeriods } },
-    threshold: form.threshold,
-    deviations: form.deviations,
-    initial_size: form.initialSize,
-    max_size: form.maxSize,
-    sig_figs: form.sigFigs,
+    test: form.test,
+    modeler: {
+      sampling: { ecf: { count: form.ecfCount, periods: form.ecfPeriods } },
+      threshold: form.threshold,
+      deviations: form.deviations,
+      schedule: form.schedule,
+      pilot_size: form.pilotSize,
+      initial_size: form.initialSize,
+      max_size: form.maxSize,
+      sig_figs: form.sigFigs,
+    },
+    distribution: {
+      tolerance: form.tolerance,
+      alpha: form.alpha,
+      knots: form.knots,
+      sig_figs: form.sigFigs,
+      directions: form.directions,
+      calibration: form.calibration,
+    },
   };
 }
 
@@ -239,10 +316,10 @@ export const useModelerStore = defineStore("modeler", () => {
     if (run === undefined || result.value === null) {
       throw new Error("There is no sample.");
     }
-    const { report } = result.value;
-    return report === null
+    const { report, test } = result.value;
+    return report === null || test !== "efect"
       ? run.ecf(time, variable, ecfOptions)
-      : reportedEcf(report, time, variable);
+      : reportedEcf(report as EfectReport, time, variable);
   }
 
   async function save(kind: Exclude<DownloadKind, "comparison">): Promise<void> {
@@ -252,7 +329,7 @@ export const useModelerStore = defineStore("modeler", () => {
       return;
     }
     if (kind === "report" && found.report !== null) {
-      download(downloadName(name, kind), jsonText(found.report), "application/json");
+      download(downloadName(name, kind, found.test), jsonText(found.report), "application/json");
     } else if (kind === "tests") {
       download(downloadName(name, kind), jsonText(found.tests), "application/json");
     } else if (kind === "sample") {

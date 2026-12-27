@@ -61,6 +61,23 @@ export function mergeErrors(parts: number[][]): Float64Array {
   return merged;
 }
 
+/**
+ * The projections of a sample from the ones of its parts, of the test `joint`: their sums,
+ * value by value. The projections are rounded so that the sums are exact, in any order.
+ */
+export function mergeProjections(parts: ArrayLike<number>[]): Float64Array {
+  const total = Float64Array.from(parts[0] ?? []);
+  for (const part of parts.slice(1)) {
+    if (part.length !== total.length) {
+      throw new Error("The projections of the parts are not of one size.");
+    }
+    for (let i = 0; i < total.length; i++) {
+      total[i]! += part[i]!;
+    }
+  }
+  return total;
+}
+
 /** The statistics of a sample from the ones of its parts, which are lists by time. */
 export function mergeSummaries(parts: Summary[]): Summary {
   const first = parts[0];

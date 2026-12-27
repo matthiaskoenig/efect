@@ -30,6 +30,11 @@ export function pValue(value: number): string {
   return value < 0.001 ? "< 0.001" : significant(value, 3);
 }
 
+/** A p-value with its sign, as a note says it: `p = 0.21`, `p < 0.001`. */
+export function pLabel(value: number): string {
+  return value < 0.001 ? "p < 0.001" : `p = ${significant(value, 3)}`;
+}
+
 /** Seconds as a duration a person reads. */
 export function seconds(value: number): string {
   return value < 10 ? `${value.toFixed(1)} s` : `${Math.round(value)} s`;

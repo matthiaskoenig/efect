@@ -4,22 +4,33 @@
 // a modeler, which are small, live in the module of the first worker.
 
 import {
+  type AnyComparison,
+  type AnyReport,
   type Comparison,
   type Distance,
+  type DistributionOptions,
   type Ecf,
+  type Edf,
   EfectClient,
   type EfectReport,
+  type JointComparison,
+  type JointReport,
+  type KsComparison,
+  type KsReport,
   type ModelerOptions,
   type ModelerState,
+  type ProjectorPlan,
   type SampleHandle,
   type Sampling,
   type SizeTest,
   type Summary,
+  reportTest,
 } from "./efect";
 import {
   type TimeRange,
   mergeCsv,
   mergeErrors,
+  mergeProjections,
   mergeReplicates,
   mergeSummaries,
   partOfTime,
@@ -33,6 +44,8 @@ export class Analysis {
   private readonly clients: EfectClient[];
   /** The sample of every part, in the module of its worker. */
   private samples: SampleHandle[] = [];
+  /** The calibration replicates of the test `joint`, once they are set aside. */
+  private calibration: SampleHandle[] = [];
   /** The number of replicates. */
   size = 0;
 
@@ -127,12 +140,155 @@ export class Analysis {
     return this.lead.mergeReports(parts);
   }
 
+  /** The sample size at which `hypotheses` distribution functions stay within the tolerance. */
+  sampleSize(hypotheses: number, options: DistributionOptions): Promise<number> {
+    return this.lead.sampleSize(hypotheses, options);
+  }
+
+  /** The report of the test `ks` of the sample: the distribution function of every cell. */
+  async ksReport(options: DistributionOptions): Promise<KsReport> {
+    const cells = await this.each((client, sample) => client.ksCells(sample, options.knots));
+    const { variables } = this.samples[0]!;
+    const times = this.samples.flatMap((sample) => sample.times);
+    return this.lead.ksReport({ variables, times, size: this.size }, cells.flat(), options);
+  }
+
   /**
-   * The test of a curator: whether the sample reproduces the report. The parts of the report
-   * go to the workers of their times. Afterwards the sample is the one the test took: the
-   * variables and the times of the report, in its order.
+   * Takes the sample as the calibration replicates of the test `joint`: their means and
+   * standard deviations are the constants of the projection. The sample is empty
+   * afterwards, for the replicates of the report.
    */
-  async compare(report: EfectReport, progress: (evaluations: number) => void): Promise<Comparison> {
+  async calibrate(options: DistributionOptions): Promise<ProjectorPlan> {
+    const constants = await this.each((client, sample) => client.calibrate(sample));
+    const { variables } = this.samples[0]!;
+    const plan = await this.lead.jointProjector(
+      variables.length,
+      {
+        means: constants.flatMap((part) => part.means),
+        stdevs: constants.flatMap((part) => part.stdevs),
+      },
+      options,
+    );
+    this.calibration = this.samples;
+    this.samples = await this.each((client, sample) =>
+      client.createSample(sample.variables, sample.times),
+    );
+    this.size = 0;
+    return plan;
+  }
+
+  /**
+   * The report of the test `joint` of the sample, with the projection of the calibration
+   * replicates, and the projections of the replicates, by direction. The projections of
+   * the parts of the times add up exactly, so the report is the one of the whole sample.
+   */
+  async jointReport(
+    plan: ProjectorPlan,
+    options: DistributionOptions,
+  ): Promise<{ report: JointReport; projections: Float64Array }> {
+    const pieces = await this.each(async (client, sample, part) => {
+      const { from } = this.ranges[part]!;
+      const [projections, cells] = await Promise.all([
+        client.project(sample, plan.projector, from),
+        client.constantCells(sample, plan.projector, from, options.knots),
+      ]);
+      return { projections, cells };
+    });
+    const projections = mergeProjections(pieces.map((piece) => piece.projections));
+    const { variables } = this.samples[0]!;
+    const report = await this.lead.jointReport(
+      {
+        variables,
+        times: this.samples.flatMap((sample) => sample.times),
+        calibration_size: this.calibration[0]?.size ?? 0,
+      },
+      plan.projector,
+      // the module takes a copy: the buffer of this one stays here for the plots
+      projections.slice(),
+      pieces.flatMap((piece) => piece.cells),
+      options,
+    );
+    return { report, projections };
+  }
+
+  /** The distribution function of values, from the module of the first worker. */
+  edfOf(values: Float64Array, knots: number): Promise<Edf> {
+    return this.lead.edf(values, knots);
+  }
+
+  /**
+   * The distribution function of the cell of a time and a variable, of the replicates of a
+   * range, from the worker which holds the time.
+   */
+  edf(
+    time: number,
+    variable: number,
+    options: { knots: number; from?: number; to?: number },
+  ): Promise<Edf> {
+    const at = partOfTime(this.ranges, time);
+    return this.clients[at.part]!.sampleEdf(this.samples[at.part]!, at.time, variable, options);
+  }
+
+  /**
+   * The test of a curator: whether the sample reproduces the report, by the test of the
+   * report. Afterwards the sample is the one the test took: the variables and the times of
+   * the report, in its order.
+   */
+  compare(report: AnyReport, progress: (evaluations: number) => void): Promise<AnyComparison> {
+    const test = reportTest(report);
+    if (test === "ks") {
+      return this.compareKs(report as KsReport);
+    }
+    if (test === "joint") {
+      return this.compareJoint(report as JointReport);
+    }
+    return this.compareEfect(report as EfectReport, progress);
+  }
+
+  /** Takes the prepared samples of a curator as the sample. */
+  private adopt(prepared: SampleHandle[]): void {
+    this.samples = prepared;
+    this.size = prepared[0]!.size;
+  }
+
+  /** The parts of the report go to the workers of their times, which give their statistics. */
+  private async compareKs(report: KsReport): Promise<KsComparison> {
+    const whole = this.ranges.length === 1;
+    const prepared = await this.each(async (client, sample, part) => {
+      const { from, to } = this.ranges[part]!;
+      const piece = whole ? report : await client.reportPart(report, from, to);
+      const own = await client.curatorPrepare(piece, sample);
+      await client.dropSample(sample);
+      return { own, statistics: await client.ksDistances(piece, own) };
+    });
+    this.adopt(prepared.map(({ own }) => own));
+    return this.lead.ksDecide(
+      report,
+      prepared.flatMap(({ statistics }) => statistics),
+    );
+  }
+
+  /** Every worker projects its times; the projections add up to the ones of the sample. */
+  private async compareJoint(report: JointReport): Promise<JointComparison> {
+    const prepared = await this.each(async (client, sample, part) => {
+      const range = this.ranges[part]!;
+      const own = await client.curatorPrepare(report, sample, range);
+      await client.dropSample(sample);
+      return { own, ...(await client.jointDistances(report, own, range.from)) };
+    });
+    this.adopt(prepared.map(({ own }) => own));
+    return this.lead.jointDecide(
+      report,
+      mergeProjections(prepared.map(({ projections }) => projections)),
+      prepared.flatMap(({ statistics }) => statistics),
+    );
+  }
+
+  /** The parts of the report go to the workers of their times. */
+  private async compareEfect(
+    report: EfectReport,
+    progress: (evaluations: number) => void,
+  ): Promise<Comparison> {
     const sampling = await this.lead.curatorSampling(report);
     const whole = this.ranges.length === 1;
     const prepared = await this.each(async (client, sample, part) => {
@@ -142,8 +298,7 @@ export class Analysis {
       await client.dropSample(sample);
       return { own, distance: await client.curatorDistance(piece, own) };
     });
-    this.samples = prepared.map(({ own }) => own);
-    this.size = this.samples[0]!.size;
+    this.adopt(prepared.map(({ own }) => own));
     const sampler = await this.sample(
       prepared.map(({ own }) => own),
       sampling,

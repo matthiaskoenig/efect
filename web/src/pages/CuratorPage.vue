@@ -17,7 +17,8 @@ import StepHeading from "../components/StepHeading.vue";
 import VerdictBanner from "../components/VerdictBanner.vue";
 import VerdictFact from "../components/VerdictFact.vue";
 import EcfChart from "../components/charts/EcfChart.vue";
-import { count, pValue, seconds, significant } from "../model/format";
+import EdfChart from "../components/charts/EdfChart.vue";
+import { count, pLabel, pValue, seconds, significant } from "../model/format";
 import { useCuratorStore } from "../stores/curator";
 import { useModelerStore } from "../stores/modeler";
 
@@ -43,17 +44,77 @@ async function chooseExample(): Promise<void> {
 const running = computed(() => curator.status === "running");
 const summary = computed(() => curator.loaded?.summary ?? null);
 
-/** The errors of the variables, the largest first, with their share of the largest. */
-const variableErrors = computed(() => {
+/** The name of the test of the report, as the page says it. */
+const testName = computed(
+  () =>
+    ({ efect: "EFECT", ks: "Distribution functions", joint: "Joint distribution" })[
+      summary.value?.test ?? "efect"
+    ],
+);
+
+/** A list of bars: values with their share of the largest, the largest first. */
+function bars(values: { name: string; value: number; note?: string }[]) {
+  const most = Math.max(...values.map((entry) => entry.value), Number.MIN_VALUE);
+  return values
+    .map((entry) => ({ ...entry, share: entry.value / most }))
+    .sort((a, b) => b.value - a.value);
+}
+
+/**
+ * What differs between the sample and the report, by variable: the EFECT errors, or the
+ * largest differences of the distribution functions. Of the test `joint`, the directions
+ * which differ most.
+ */
+const differences = computed(() => {
   const found = curator.result;
   const names = curator.loaded?.report.variableNames ?? [];
   if (found === null) {
     return [];
   }
-  const most = Math.max(...found.comparison.variable_errors, Number.MIN_VALUE);
-  return found.comparison.variable_errors
-    .map((error, index) => ({ name: names[index] ?? String(index), error, share: error / most }))
-    .sort((a, b) => b.error - a.error);
+  const named = (values: number[]) =>
+    bars(values.map((value, index) => ({ name: names[index] ?? String(index), value })));
+  if (found.test === "efect") {
+    return named(found.comparison.variable_errors);
+  }
+  if (found.comparison.test === "ks") {
+    return named(found.comparison.variable_statistics);
+  }
+  return bars(
+    found.comparison.directions.map((direction, index) => ({
+      name: `direction ${index + 1}`,
+      value: direction.statistic,
+      note: pLabel(direction.adjusted),
+    })),
+  ).slice(0, 8);
+});
+
+/** The comparison of the tests `ks` and `joint`, and the largest difference as a text. */
+const distribution = computed(() => {
+  const found = curator.result;
+  if (found === null || found.test === "efect") {
+    return null;
+  }
+  const { comparison } = found;
+  const hypotheses =
+    comparison.test === "ks"
+      ? comparison.cells.length
+      : comparison.directions.length + comparison.constants.length;
+  // a compressed function of a report bounds the difference from both sides
+  const difference =
+    comparison.upper > comparison.statistic
+      ? `${significant(comparison.statistic)} to ${significant(comparison.upper)}`
+      : significant(comparison.statistic);
+  // the level of the report: of the sample size, not of the test of the curator
+  const reported = curator.loaded?.summary;
+  const tolerated = {
+    alpha: reported !== undefined && reported.test !== "efect" ? reported.alpha : comparison.alpha,
+    text: comparison.within_tolerance
+      ? "kept"
+      : comparison.exceeds_tolerance
+        ? "exceeded"
+        : "not resolved",
+  };
+  return { comparison, hypotheses, difference, tolerated, worst: found.worst };
 });
 </script>
 
@@ -63,18 +124,19 @@ const variableErrors = computed(() => {
       Test whether a simulation reproduces a report
     </h1>
     <p class="mt-3 max-w-prose text-slate-600 dark:text-slate-300">
-      A curator simulates an independent sample of twice the reported size and compares its
-      characteristic functions with the ones of the EFECT report. The results are reproduced when a
-      difference this large is expected by chance (p-value of 0.05 or more).
+      A curator simulates an independent sample and compares it with the report of a modeler, by the
+      test of the report: characteristic functions (EFECT), distribution functions, or projections
+      of whole trajectories. The results are reproduced when a difference this large is expected by
+      chance (p-value of 0.05 or more).
     </p>
 
     <!-- Step 1 -->
     <section data-step="report" class="mt-10">
-      <StepHeading :step="1">Provide the EFECT report</StepHeading>
+      <StepHeading :step="1">Provide the report</StepHeading>
       <div class="mt-5 space-y-5 border-slate-200 sm:border-l sm:pl-8 dark:border-slate-800">
         <DropZone
           data-drop="report"
-          what="an EFECT report (JSON)"
+          what="a report (JSON)"
           accept=".json"
           compact
           @file="curator.openReportFile"
@@ -109,17 +171,28 @@ const variableErrors = computed(() => {
             <span class="min-w-0 truncate font-medium">{{ curator.loaded.name }}</span>
           </p>
           <dl
-            class="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-slate-500 tabular-nums sm:grid-cols-4 dark:text-slate-400 [&_dd]:truncate [&_dd]:text-sm [&_dd]:font-medium [&_dd]:text-slate-800 dark:[&_dd]:text-slate-100"
+            class="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-xs text-slate-500 tabular-nums sm:grid-cols-5 dark:text-slate-400 [&_dd]:truncate [&_dd]:text-sm [&_dd]:font-medium [&_dd]:text-slate-800 dark:[&_dd]:text-slate-100"
           >
+            <div class="min-w-0">
+              <dt>Test</dt>
+              <dd data-report-test>{{ testName }}</dd>
+            </div>
             <div class="min-w-0">
               <dt>Sample size</dt>
               <dd>{{ count(summary.sample_size) }}</dd>
             </div>
-            <div class="min-w-0">
+            <div v-if="summary.test === 'efect'" class="min-w-0">
               <dt>EFECT error</dt>
               <dd>
                 {{ significant(summary.error_mean) }} &plusmn;
                 {{ significant(summary.error_stdev, 2) }}
+              </dd>
+            </div>
+            <div v-else class="min-w-0">
+              <dt>Tolerance</dt>
+              <dd>
+                {{ summary.tolerance }} over {{ count(summary.hypotheses) }}
+                {{ summary.test === "ks" ? "cells" : "functions" }}
               </dd>
             </div>
             <div class="min-w-0">
@@ -217,7 +290,13 @@ const variableErrors = computed(() => {
             <p class="max-w-prose text-xs text-slate-500 dark:text-slate-400">
               Comma separated values with the header
               <code class="font-mono">replicate,time,&lt;variables&gt;</code>: the variables and the
-              times of the report, and twice its sample size of replicates at least.
+              times of the report, and
+              {{
+                curator.size === null
+                  ? "the replicates its test takes"
+                  : `${count(curator.size)} replicates`
+              }}
+              at least.
             </p>
             <p
               v-if="curator.csv !== null"
@@ -249,10 +328,11 @@ const variableErrors = computed(() => {
             {{ curator.problem }}
           </p>
           <p
-            v-else-if="curator.kind === 'model' && summary !== null"
+            v-else-if="curator.kind === 'model' && curator.size !== null"
+            data-curator-size
             class="text-sm text-slate-500 dark:text-slate-400"
           >
-            Simulates {{ count(2 * summary.sample_size) }} replicates.
+            Simulates {{ count(curator.size) }} replicates.
           </p>
         </div>
       </div>
@@ -263,7 +343,7 @@ const variableErrors = computed(() => {
       <StepHeading :step="3" :active="curator.status !== 'idle'">Results</StepHeading>
       <div class="mt-5 space-y-8 border-slate-200 sm:border-l sm:pl-8 dark:border-slate-800">
         <p v-if="curator.status === 'idle'" class="text-sm text-slate-500 dark:text-slate-400">
-          The verdict and the comparison of the characteristic functions appear here.
+          The verdict and the comparison with the report appear here.
         </p>
         <RunProgress
           v-if="running"
@@ -284,25 +364,74 @@ const variableErrors = computed(() => {
                 : 'The report is not reproduced'
             "
           >
-            <template v-if="curator.result.comparison.reproduced">
-              The EFECT error between your sample and the report is as small as the error between
-              two halves of your own sample.
+            <template v-if="curator.result.test === 'efect'">
+              <template v-if="curator.result.comparison.reproduced">
+                The EFECT error between your sample and the report is as small as the error between
+                two halves of your own sample.
+              </template>
+              <template v-else>
+                The EFECT error between your sample and the report is larger than chance explains
+                (p-value below {{ curator.result.comparison.alpha }}).
+              </template>
             </template>
-            <template v-else>
-              The EFECT error between your sample and the report is larger than chance explains
-              (p-value below {{ curator.result.comparison.alpha }}).
+            <template v-else-if="distribution !== null">
+              <template v-if="distribution.comparison.reproduced">
+                None of the {{ count(distribution.hypotheses) }} distribution functions of your
+                sample differs from the report by more than chance explains.
+                <template v-if="distribution.comparison.within_tolerance">
+                  The largest difference is within the tolerance of the report,
+                  {{ distribution.comparison.tolerance }}.
+                </template>
+                <template v-else-if="distribution.comparison.exceeds_tolerance">
+                  The largest difference is above the tolerance of the report,
+                  {{ distribution.comparison.tolerance }}, which two samples of the model exceed
+                  with a probability of {{ distribution.tolerated.alpha }} at most.
+                </template>
+                <template v-else>
+                  The functions of the report, which are stored as quantiles, do not resolve whether
+                  the largest difference is within its tolerance,
+                  {{ distribution.comparison.tolerance }}.
+                </template>
+              </template>
+              <template v-else>
+                {{ count(distribution.comparison.rejected) }} of the
+                {{ count(distribution.hypotheses) }} distribution functions of your sample differ
+                from the report by more than chance explains (adjusted p-value below
+                {{ distribution.comparison.alpha }}).
+              </template>
             </template>
             <template #facts>
-              <VerdictFact label="EFECT error">
-                <span data-fact="error">{{ significant(curator.result.comparison.error) }}</span>
-              </VerdictFact>
-              <VerdictFact label="p-value">
-                <span data-fact="p">{{ pValue(curator.result.comparison.p_value) }}</span>
-              </VerdictFact>
-              <VerdictFact label="Error of your halves">
-                {{ significant(curator.result.comparison.reproducibility.mean) }} &plusmn;
-                {{ significant(curator.result.comparison.reproducibility.stdev, 2) }}
-              </VerdictFact>
+              <template v-if="curator.result.test === 'efect'">
+                <VerdictFact label="EFECT error">
+                  <span data-fact="error">{{ significant(curator.result.comparison.error) }}</span>
+                </VerdictFact>
+                <VerdictFact label="p-value">
+                  <span data-fact="p">{{ pValue(curator.result.comparison.p_value) }}</span>
+                </VerdictFact>
+                <VerdictFact label="Error of your halves">
+                  {{ significant(curator.result.comparison.reproducibility.mean) }} &plusmn;
+                  {{ significant(curator.result.comparison.reproducibility.stdev, 2) }}
+                </VerdictFact>
+              </template>
+              <template v-else-if="distribution !== null">
+                <VerdictFact label="Largest difference">
+                  <span data-fact="statistic">{{ distribution.difference }}</span>
+                </VerdictFact>
+                <VerdictFact label="p-value">
+                  <span data-fact="p">{{ pValue(distribution.comparison.p_value) }}</span>
+                </VerdictFact>
+                <VerdictFact label="Tolerance">
+                  <span data-fact="tolerance">
+                    {{ distribution.comparison.tolerance }}, {{ distribution.tolerated.text }}
+                  </span>
+                </VerdictFact>
+                <VerdictFact
+                  v-if="distribution.comparison.test === 'joint'"
+                  label="Energy distance"
+                >
+                  {{ significant(distribution.comparison.energy) }}
+                </VerdictFact>
+              </template>
               <VerdictFact label="Your replicates">{{ count(curator.result.size) }}</VerdictFact>
               <VerdictFact label="Computed in">{{ seconds(curator.result.seconds) }}</VerdictFact>
             </template>
@@ -322,16 +451,39 @@ const variableErrors = computed(() => {
             <RunMetrics :metrics="curator.result.metrics" />
           </ResultSection>
 
-          <ResultSection title="EFECT error of every variable">
+          <ResultSection
+            :title="
+              curator.result.test === 'efect'
+                ? 'EFECT error of every variable'
+                : curator.result.test === 'ks'
+                  ? 'Largest difference of every variable'
+                  : 'The directions which differ most'
+            "
+          >
             <template #note>
-              The largest distance of the characteristic functions of your sample and of the report
-              over the times.
+              <template v-if="curator.result.test === 'efect'">
+                The largest distance of the characteristic functions of your sample and of the
+                report over the times.
+              </template>
+              <template v-else-if="curator.result.test === 'ks'">
+                The largest difference of the distribution functions of your sample and of the
+                report over the times.
+              </template>
+              <template v-else>
+                The difference of the distribution functions of the projections of your sample and
+                of the report, with the p-value adjusted over all directions.
+              </template>
             </template>
             <ul data-variable-errors class="space-y-1.5 text-sm">
               <li
-                v-for="entry in variableErrors"
+                v-for="entry in differences"
                 :key="entry.name"
-                class="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_4.5rem] items-center gap-3"
+                class="grid items-center gap-3"
+                :class="
+                  entry.note === undefined
+                    ? 'grid-cols-[minmax(0,10rem)_minmax(0,1fr)_4.5rem]'
+                    : 'grid-cols-[minmax(0,7rem)_minmax(0,1fr)_4.5rem_5.5rem]'
+                "
               >
                 <span class="truncate font-mono text-xs" :title="entry.name">{{ entry.name }}</span>
                 <span class="h-3 rounded-sm bg-slate-100 dark:bg-slate-800">
@@ -344,14 +496,20 @@ const variableErrors = computed(() => {
                   />
                 </span>
                 <span class="text-right text-slate-700 tabular-nums dark:text-slate-200">
-                  {{ significant(entry.error) }}
+                  {{ significant(entry.value) }}
+                </span>
+                <span
+                  v-if="entry.note !== undefined"
+                  class="text-right text-xs text-slate-500 tabular-nums dark:text-slate-400"
+                >
+                  {{ entry.note }}
                 </span>
               </li>
             </ul>
           </ResultSection>
 
           <ResultSection
-            v-if="curator.reported !== null"
+            v-if="curator.result.test === 'efect' && curator.reported !== null"
             :title="`Characteristic functions of ${curator.result.comparison.variable} at the time ${significant(curator.result.comparison.time, 4)}`"
           >
             <template #note>
@@ -362,6 +520,27 @@ const variableErrors = computed(() => {
                 { name: 'report', ecf: curator.reported },
                 { name: 'your sample', ecf: curator.result.own },
               ]"
+            />
+          </ResultSection>
+
+          <ResultSection
+            v-if="distribution !== null && distribution.worst !== null"
+            :title="`Distribution functions of ${distribution.worst.where}`"
+          >
+            <template #note>
+              <template v-if="distribution.comparison.test === 'ks'">
+                The variable and the time where your sample and the report differ most.
+              </template>
+              <template v-else>
+                The projection in which your sample and the report differ most.
+              </template>
+            </template>
+            <EdfChart
+              :series="[
+                { name: 'report', edf: distribution.worst.first },
+                { name: 'your sample', edf: distribution.worst.second },
+              ]"
+              :x-label="distribution.worst.axis"
             />
           </ResultSection>
         </template>

@@ -27,6 +27,13 @@ describe("downloadName", () => {
     expect(downloadName("seir", "sample")).toBe("seir.sample.csv");
     expect(downloadName("seir", "comparison")).toBe("seir.efect_comparison.json");
   });
+
+  it("names the report and the comparison after their test", () => {
+    expect(downloadName("seir", "report", "efect")).toBe("seir.efect_report.json");
+    expect(downloadName("seir", "report", "ks")).toBe("seir.ks_report.json");
+    expect(downloadName("seir", "comparison", "joint")).toBe("seir.joint_comparison.json");
+    expect(downloadName("seir", "sample", "joint")).toBe("seir.sample.csv");
+  });
 });
 
 describe("jsonText", () => {

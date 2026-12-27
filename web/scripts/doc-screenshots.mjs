@@ -115,4 +115,60 @@ await page.locator("[data-verdict]").waitFor({ timeout: 600_000 });
 await page.locator("[data-chart='ecf'] svg path").first().waitFor();
 await shot("curator-not-reproduced", page.locator("[data-step='results']"));
 
+// The tests of distribution functions, with the example bistable, whose variables take many
+// values: the functions of its report are compressed.
+for (const test of ["ks", "joint"]) {
+  await page.goto(`${base}/?example=bistable`);
+  await page.reload();
+  await page.locator("[data-opened]").waitFor();
+  await page.locator(`[data-test='${test}'] input`).check();
+  if (test === "ks") {
+    await page.locator("[data-advanced]").click();
+    await shot("modeler-setup-ks", page.locator("[data-step='setup'] form"));
+    await page.locator("[data-advanced]").click();
+  }
+  await page.locator("[data-run]").click();
+  await page.locator("[data-verdict]").waitFor({ timeout: 600_000 });
+  await shot(`${test}-verdict`, page.locator("[data-verdict]"));
+  await page.locator("[data-chart='edf'] svg path").first().waitFor();
+  if (test === "ks") {
+    await shot("ks-halves", section("[data-chart='edf']:not([data-edf-panel] *)"));
+    // a cell whose values spread: z in the middle of the times
+    await page.locator("[data-edf-variable]").selectOption({ label: "z" });
+    await page.locator("[data-edf-time]").fill("25");
+    await shot("ks-edf", section("[data-edf-panel]"));
+  }
+
+  await page.locator("[data-curate]").click();
+  await page.locator("[data-step='report'] [data-report]").waitFor();
+  if (test === "ks") {
+    await shot("curator-report-ks", page.locator("[data-step='report'] [data-report]"));
+  }
+  await page.locator("[data-run]").click();
+  await page.locator("[data-verdict]").waitFor({ timeout: 600_000 });
+  await page.locator("[data-chart='edf'] svg path").first().waitFor();
+  await shot(`curator-${test}-reproduced`, page.locator("[data-step='results']"));
+}
+
+// A curator of the test ks whose model is not the reported one: the report of the test ks of
+// the example immigration_death against the model with k1 = 11.
+await page.goto(`${base}/#/curator`);
+await page.reload();
+await page.locator("[data-drop='report'] input[type='file']").setInputFiles({
+  name: "immigration_death.ks_report.json",
+  mimeType: "application/json",
+  buffer: await readFile(join(EXAMPLES, "immigration_death", "ks_report.json")),
+});
+await page.locator("[data-step='report'] [data-report]").waitFor();
+await page.locator("[data-drop='model'] input[type='file']").setInputFiles({
+  name: "immigration_death_k1_11.xml",
+  mimeType: "application/xml",
+  buffer: Buffer.from(changed),
+});
+await page.locator("[data-opened]", { hasText: "immigration_death_k1_11.xml" }).waitFor();
+await page.locator("[data-run]").click();
+await page.locator("[data-verdict]").waitFor({ timeout: 600_000 });
+await page.locator("[data-chart='edf'] svg path").first().waitFor();
+await shot("curator-ks-not-reproduced", page.locator("[data-step='results']"));
+
 await browser.close();

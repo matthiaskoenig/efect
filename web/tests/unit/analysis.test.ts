@@ -81,7 +81,7 @@ async function analysed(parts: number, seed = 5, mean = 3): Promise<Analysis> {
   return analysis;
 }
 
-const OPTIONS = { initial_size: SIZE, max_size: SIZE, sig_figs: 6 };
+const OPTIONS = { schedule: "doubling" as const, initial_size: SIZE, max_size: SIZE, sig_figs: 6 };
 
 describe("Analysis", () => {
   it("gives the same answers in one part, in three and in one per time", async () => {
@@ -127,5 +127,54 @@ describe("Analysis", () => {
     expect((one as { report: { simulationTimes: number[] } }).report.simulationTimes).toEqual(
       TIMES,
     );
+  });
+
+  it("gives the same reports and comparisons of the tests ks and joint in any parts", async () => {
+    const answers = [];
+    for (const parts of [1, 3, 16]) {
+      const analysis = await analysed(parts);
+      expect(await analysis.sampleSize(10, {})).toBe(2398);
+      // a report claims its tolerance, which its sample has to support
+      await expect(analysis.ksReport({})).rejects.toThrow(
+        /the sample size 1200 is below the 2398/u,
+      );
+      const ks = await analysis.ksReport({ tolerance: 0.1 });
+      expect(ks.test).toBe("ks");
+      expect(ks.simulationTimes).toEqual(TIMES);
+      expect(ks.distributions).toHaveLength(TIMES.length * VARIABLES.length);
+      const half = await analysis.edf(3, 1, { knots: 200, from: 0, to: SIZE / 2 });
+      expect(half.counts.reduce((sum, count) => sum + count, 0)).toBe(SIZE / 2);
+
+      // the sample becomes the calibration replicates, and other replicates the sample
+      const options = { directions: 16, tolerance: 0.1 };
+      const plan = await analysis.calibrate(options);
+      expect(analysis.size).toBe(0);
+      expect(plan.dimension).toBe(TIMES.length * VARIABLES.length);
+      await analysis.push(values(analysis, 7, 3), 6);
+      const joint = await analysis.jointReport(plan, options);
+      expect(joint.report.test).toBe("joint");
+      expect(joint.report.calibrationSize).toBe(SIZE);
+      expect(joint.projections).toHaveLength(16 * SIZE);
+      answers.push({ ks, half, plan, joint });
+
+      for (const [mean, reproduced] of [
+        [3, true],
+        [4, false],
+      ] as const) {
+        for (const report of [ks, joint.report]) {
+          const own = await analysed(parts, 6, mean);
+          const comparison = await own.compare(report, () => {});
+          expect(comparison.test).toBe(report.test);
+          expect(comparison.reproduced).toBe(reproduced);
+          expect(own.size).toBe(SIZE);
+          answers.push(comparison);
+          expect((await own.edf(4, 0, { knots: 0 })).exact).toBe(true);
+          own.terminate();
+        }
+      }
+      analysis.terminate();
+    }
+    expect(answers.slice(5, 10)).toEqual(answers.slice(0, 5));
+    expect(answers.slice(10, 15)).toEqual(answers.slice(0, 5));
   });
 });

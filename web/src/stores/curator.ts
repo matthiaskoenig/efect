@@ -1,7 +1,13 @@
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 
-import type { EfectReport, ReportSummary } from "../engine/efect";
+import {
+  type AnyReport,
+  type EfectReport,
+  type ReportSummary,
+  curatorSize,
+  reportTest,
+} from "../engine/efect";
 import {
   isSystemSize,
   type Method,
@@ -26,7 +32,7 @@ import type { Status } from "./modeler";
 /** A report the curator holds, with what the module says of it. */
 export interface LoadedReport {
   name: string;
-  report: EfectReport;
+  report: AnyReport;
   summary: ReportSummary;
 }
 
@@ -62,7 +68,7 @@ export const useCuratorStore = defineStore("curator", () => {
 
   const problem = computed<string | null>(() => {
     if (loaded.value === null) {
-      return "Load an EFECT report first.";
+      return "Load a report first.";
     }
     if (kind.value === "csv") {
       return csv.value === null ? "Load the sample of your simulator." : null;
@@ -95,9 +101,9 @@ export const useCuratorStore = defineStore("curator", () => {
     reportError.value = null;
     try {
       const summary = await validateReport(workers(), value);
-      loaded.value = { name, report: value as EfectReport, summary };
+      loaded.value = { name, report: value as AnyReport, summary };
     } catch (cause) {
-      reportError.value = `${name} is no EFECT report: ${cause instanceof Error ? cause.message : String(cause)}`;
+      reportError.value = `${name} is no report: ${cause instanceof Error ? cause.message : String(cause)}`;
     }
   }
 
@@ -177,14 +183,14 @@ export const useCuratorStore = defineStore("curator", () => {
   /** The report a modeler of this page just produced, with its model. */
   async function adopt(
     name: string,
-    report: EfectReport,
+    report: AnyReport,
     from: Model,
     with_: Method,
     negative: NegativePropensity,
     size: SystemSize,
     modelerSeed: number,
   ): Promise<void> {
-    await setReport(downloadName(name, "report"), report);
+    await setReport(downloadName(name, "report", reportTest(report)), report);
     reset();
     model.value = from;
     method.value = with_;
@@ -239,13 +245,20 @@ export const useCuratorStore = defineStore("curator", () => {
     reset();
   }
 
-  /** The ECF of the report at the worst cell, to draw under the own one. */
+  /** The replicates the test takes: what a curator simulates. */
+  const size = computed(() =>
+    loaded.value === null
+      ? null
+      : curatorSize(loaded.value.summary.test, loaded.value.summary.sample_size),
+  );
+
+  /** The ECF of the report at the worst cell, to draw under the own one, of the test `efect`. */
   const reported = computed(() => {
     const report = loaded.value?.report;
     const found = result.value;
-    return report === undefined || found === null
+    return report === undefined || found === null || found.test !== "efect"
       ? null
-      : reportedEcf(report, found.worst.time, found.worst.variable);
+      : reportedEcf(report as EfectReport, found.worst.time, found.worst.variable);
   });
 
   function save(): void {
@@ -254,7 +267,11 @@ export const useCuratorStore = defineStore("curator", () => {
       return;
     }
     const name = model.value?.name ?? csv.value?.name ?? loaded.value.name;
-    download(downloadName(name, "comparison"), jsonText(found.comparison), "application/json");
+    download(
+      downloadName(name, "comparison", found.test),
+      jsonText(found.comparison),
+      "application/json",
+    );
   }
 
   return {
@@ -274,6 +291,7 @@ export const useCuratorStore = defineStore("curator", () => {
     result,
     error,
     problem,
+    size,
     reported,
     openReportFile,
     openModelFile,
