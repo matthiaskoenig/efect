@@ -385,6 +385,17 @@ efect modeler examples/seir/model.xml --end 100 --steps 50 --test ks -r ks_repor
 efect curator ks_report.json examples/seir/model.xml
 ```
 
+## A model which is no SBML model
+
+The examples above are SBML models, which efect simulates itself. The directory
+[`examples/external/`](https://github.com/matthiaskoenig/efect/tree/main/examples/external)
+has a model of another kind: the stochastic differential equations of an epidemic of
+Din et al. 2020, a case of the publication, as a generator in numpy. efect tests its
+trajectories with the same three tests. [External simulators](external.md#a-stochastic-differential-equation)
+shows the code and the results.
+
+![The first 1000 replicates of the stochastic differential equations of Din et al. 2020 over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, I, Q and N](images/external/din2020-trajectories.svg){{ .figure }}
+
 ## Reproduce the reports
 
 ```bash

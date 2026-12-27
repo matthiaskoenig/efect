@@ -58,7 +58,9 @@ outcome = efect.modeler(simulator)
 outcome.report.write("efect_report.json")
 ```
 
-See [Python](https://matthiaskoenig.github.io/efect/docs/python/).
+See [Python](https://matthiaskoenig.github.io/efect/docs/python/). The same tests run on the
+trajectories of any other simulator, see
+[External simulators](https://matthiaskoenig.github.io/efect/docs/external/).
 
 ## License
 

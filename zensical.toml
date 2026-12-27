@@ -26,6 +26,7 @@ nav = [
     { "Web application" = "in-the-browser.md" },
     { "Command line" = "cli.md" },
     { "Python" = "python.md" },
+    { "External simulators" = "external.md" },
     { "JavaScript" = "javascript.md" },
   ] },
   { "Method" = [
