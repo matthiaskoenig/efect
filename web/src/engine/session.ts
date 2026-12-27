@@ -208,7 +208,14 @@ abstract class Run {
   protected pool: SimPool | undefined;
   private cancelled = false;
 
-  constructor(protected readonly workers: Workers) {}
+  /**
+   * A run on `threads` workers: as many simulate, and as many analyse where the sample has
+   * a time for each.
+   */
+  constructor(
+    protected readonly workers: Workers,
+    protected readonly threads: number,
+  ) {}
 
   /** Stops the workers of the run. What is under way fails as `Cancelled`. */
   cancel(): void {
@@ -227,7 +234,7 @@ abstract class Run {
     if (this.cancelled) {
       throw new Cancelled();
     }
-    this.analysis = new Analysis(this.workers.efect, times, this.workers.analysisCores);
+    this.analysis = new Analysis(this.workers.efect, times, this.threads);
     return this.analysis;
   }
 
@@ -264,7 +271,7 @@ export class ModelerRun extends Run {
     const started = performance.now();
     const request = buildRequest(setup);
     const analysis = this.analyse(setup.times.length);
-    const pool = new SimPool(this.workers.sim, this.workers.cores);
+    const pool = new SimPool(this.workers.sim, this.threads);
     this.pool = pool;
     const meter = new Meter({
       compile: model.seconds,
@@ -539,7 +546,7 @@ export class CuratorRun extends Run {
       };
       const request = buildRequest(setup);
       analysis = this.analyse(times);
-      const pool = new SimPool(this.workers.sim, this.workers.cores);
+      const pool = new SimPool(this.workers.sim, this.threads);
       this.pool = pool;
       const measured = new Meter({
         compile: source.model.seconds,

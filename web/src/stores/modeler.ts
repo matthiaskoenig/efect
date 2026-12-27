@@ -22,6 +22,7 @@ import { type DownloadKind, download, downloadName, jsonText } from "../model/do
 import { type Example, loadExampleModel, loadExamples } from "../model/examples";
 import { defaultMethod, defaultVariables } from "../model/model";
 import { type Model, openModel, readFile, workers } from "../model/source";
+import { useSettingsStore } from "./settings";
 
 /** What a modeler sets: the simulation and, further down, the test. */
 export interface ModelerForm {
@@ -279,7 +280,7 @@ export const useModelerStore = defineStore("modeler", () => {
       return;
     }
     reset();
-    const mine = new ModelerRun(workers());
+    const mine = new ModelerRun(workers(), useSettingsStore().threads);
     run = mine;
     status.value = "running";
     ecfOptions = { count: form.ecfCount, periods: form.ecfPeriods };

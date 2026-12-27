@@ -16,6 +16,7 @@ import RunProgress from "../components/RunProgress.vue";
 import StepHeading from "../components/StepHeading.vue";
 import VerdictBanner from "../components/VerdictBanner.vue";
 import VerdictFact from "../components/VerdictFact.vue";
+import WorkersField from "../components/WorkersField.vue";
 import EcfChart from "../components/charts/EcfChart.vue";
 import EdfChart from "../components/charts/EdfChart.vue";
 import { count, pLabel, pValue, seconds, significant } from "../model/format";
@@ -304,6 +305,9 @@ const distribution = computed(() => {
             </p>
           </template>
           <AlertNote v-if="curator.sourceError !== null">{{ curator.sourceError }}</AlertNote>
+          <div class="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
+            <WorkersField class="col-span-2 sm:col-span-1" />
+          </div>
         </fieldset>
 
         <div class="flex flex-wrap items-center gap-4">

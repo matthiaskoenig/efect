@@ -24,6 +24,7 @@ import TrajectoryGrid from "../components/TrajectoryGrid.vue";
 import VariablePicker from "../components/VariablePicker.vue";
 import VerdictBanner from "../components/VerdictBanner.vue";
 import VerdictFact from "../components/VerdictFact.vue";
+import WorkersField from "../components/WorkersField.vue";
 import EdfChart from "../components/charts/EdfChart.vue";
 import ErrorChart from "../components/charts/ErrorChart.vue";
 import type { JointReport, KsReport } from "../engine/efect";
@@ -303,6 +304,10 @@ async function curate(): Promise<void> {
                 />
               </div>
             </details>
+
+            <div class="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
+              <WorkersField />
+            </div>
           </fieldset>
 
           <div class="flex flex-wrap items-center gap-4">

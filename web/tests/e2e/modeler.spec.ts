@@ -429,3 +429,51 @@ test("a model of rate equations runs with a system size", async ({ page }) => {
   await expect(page.locator("[data-run-error]")).toContainText("takes the amount of X");
   expect(errors).toEqual([]);
 });
+
+test("the workers of a run are a setting, which changes no result and is kept", async ({
+  page,
+}) => {
+  const errors = consoleErrors(page);
+  await page.goto("/?example=immigration_death");
+  await expect(page.locator("[data-opened]")).toContainText("immigration_death");
+  const cores = await page.evaluate(() => navigator.hardwareConcurrency);
+
+  // every logical core by default, and every number of them to choose from
+  const workers = page.getByLabel("Workers");
+  await expect(workers).toHaveValue("max");
+  await expect(workers.locator("option")).toHaveCount(cores + 1);
+  await expect(workers.locator("option").first()).toHaveText(`Maximum (${cores})`);
+
+  const metric = async (name: string) =>
+    Number((await page.locator(`[data-metrics] [data-metric='${name}']`).innerText()).trim());
+  /** Runs the example and gives its report. */
+  const report = async (): Promise<string> => {
+    await page.locator("[data-run]").click();
+    await expect(page.locator("[data-verdict]")).toBeVisible({ timeout: 240_000 });
+    const download = page.waitForEvent("download");
+    await page.locator("[data-download='report']").click();
+    return readFile(await (await download).path(), "utf8");
+  };
+
+  // the simulation and the analysis take the workers, the analysis a time each at least
+  const all = await report();
+  expect(await metric("workers")).toBe(cores);
+  expect(await metric("analysis-workers")).toBe(Math.min(cores, 51));
+
+  await workers.selectOption("1");
+  const one = await report();
+  expect(await metric("workers")).toBe(1);
+  expect(await metric("analysis-workers")).toBe(1);
+  // the replicates and the tests do not depend on the workers: the report is the same file
+  expect(one).toBe(all);
+
+  // the choice is a setting of the page: the curator has it, and the next visit
+  await page.goto("/#/curator");
+  await expect(page.getByLabel("Workers")).toHaveValue("1");
+  await page.reload();
+  await expect(page.getByLabel("Workers")).toHaveValue("1");
+  await page.getByLabel("Workers").selectOption("max");
+  await page.goto("/?example=immigration_death");
+  await expect(page.getByLabel("Workers")).toHaveValue("max");
+  expect(errors).toEqual([]);
+});

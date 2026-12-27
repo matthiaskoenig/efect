@@ -69,14 +69,15 @@ const facts = computed<Fact[]>(() => {
       key: "workers",
       label: "Simulation workers",
       value: String(metrics.workers),
-      title: "The threads which simulate replicates, each with an engine of its own",
+      title: "The workers which simulate replicates, each a thread with an engine of its own",
     });
   }
   list.push({
     key: "analysis-workers",
     label: "Analysis workers",
     value: String(metrics.analysisWorkers),
-    title: "The threads which test the sample, each with a part of its times",
+    title:
+      "The workers which test the sample, each a thread with a part of its times: never more than the times",
   });
   return list;
 });

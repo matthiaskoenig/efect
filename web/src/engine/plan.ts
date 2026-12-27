@@ -35,27 +35,36 @@ export function chunks(first: number, count: number, size: number): Chunk[] {
   return pieces;
 }
 
-/** More than this and workers compete for cores rather than adding anything. */
-export const MOST_WORKERS = 32;
+/** The workers of a run: every logical core of the machine, or a number of them. */
+export type WorkersChoice = "max" | number;
 
 /**
- * How many workers simulate: one below the number of logical cores, so the page and the
- * worker of the test keep a core.
+ * The most workers a run takes: the logical cores the browser names
+ * (`navigator.hardwareConcurrency`), and one where it names none.
  */
-export function workerCount(cores: unknown): number {
+export function mostWorkers(cores: unknown): number {
   if (typeof cores !== "number" || !Number.isFinite(cores)) {
     return 1;
   }
-  return Math.min(MOST_WORKERS, Math.max(1, Math.floor(cores) - 1));
+  return Math.max(1, Math.floor(cores));
+}
+
+/** Whether a value is a choice of the workers, as a setting stores it. */
+export function isWorkersChoice(value: unknown): value is WorkersChoice {
+  return (
+    value === "max" || (typeof value === "number" && Number.isSafeInteger(value) && value >= 1)
+  );
 }
 
 /**
- * How many workers analyse at most: every logical core. The simulations and the tests of a
- * run take turns, so the two kinds of worker do not compete.
+ * The workers of a choice on a machine of `cores` logical cores: a number above the cores,
+ * as a setting of another machine may be, is the cores.
+ *
+ * The same number simulates and analyses. The simulations and the tests of a run take turns,
+ * so the two kinds of worker do not compete, and the thread of the page only passes
+ * messages on: it needs no core of its own.
  */
-export function analysisCount(cores: unknown): number {
-  if (typeof cores !== "number" || !Number.isFinite(cores)) {
-    return 1;
-  }
-  return Math.min(MOST_WORKERS, Math.max(1, Math.floor(cores)));
+export function workersOf(choice: WorkersChoice, cores: unknown): number {
+  const most = mostWorkers(cores);
+  return choice === "max" ? most : Math.min(most, Math.max(1, Math.floor(choice)));
 }

@@ -4,7 +4,6 @@
 import type { CompiledModel } from "../engine/messages";
 import { ModelCompiler } from "../engine/session";
 import { browserWorkers, type Workers } from "../engine/workers";
-import { analysisCount, workerCount } from "../engine/plan";
 import { type ModelInfo, describeModel } from "./model";
 
 export interface Model {
@@ -25,8 +24,7 @@ let compiler: ModelCompiler | undefined;
 
 /** The workers of the page. */
 export function workers(): Workers {
-  const cores = navigator.hardwareConcurrency;
-  shared ??= browserWorkers(workerCount(cores), analysisCount(cores));
+  shared ??= browserWorkers();
   return shared;
 }
 

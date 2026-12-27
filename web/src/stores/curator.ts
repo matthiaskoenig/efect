@@ -28,6 +28,7 @@ import { type Example, loadExampleModel, loadExampleReport } from "../model/exam
 import { defaultMethod } from "../model/model";
 import { type Model, openModel, readFile, workers } from "../model/source";
 import type { Status } from "./modeler";
+import { useSettingsStore } from "./settings";
 
 /** A report the curator holds, with what the module says of it. */
 export interface LoadedReport {
@@ -218,7 +219,7 @@ export const useCuratorStore = defineStore("curator", () => {
             seed: seed.value,
           };
     reset();
-    const mine = new CuratorRun(workers());
+    const mine = new CuratorRun(workers(), useSettingsStore().threads);
     run = mine;
     status.value = "running";
     try {

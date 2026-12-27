@@ -10,7 +10,6 @@ import {
   splitCsv,
   timeParts,
 } from "../../src/engine/parts";
-import { analysisCount } from "../../src/engine/plan";
 
 describe("timeParts", () => {
   it("cuts the times into contiguous ranges of nearly equal lengths", () => {
@@ -114,13 +113,6 @@ describe("comma separated values", () => {
     expect(splitCsv(csv, 4, timeParts(4, 2))).toBeNull();
     expect(splitCsv("replicate,time,x\n0,soon,1\n", 1, timeParts(1, 1))).toBeNull();
     expect(splitCsv("", 1, timeParts(1, 1))).toBeNull();
-  });
-});
-
-describe("analysisCount", () => {
-  it("is every core", () => {
-    expect(analysisCount(8)).toBe(8);
-    expect(analysisCount(undefined)).toBe(1);
   });
 });
 

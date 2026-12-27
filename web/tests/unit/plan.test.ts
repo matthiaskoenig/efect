@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chunkSize, chunks, workerCount } from "../../src/engine/plan";
+import { chunkSize, chunks, isWorkersChoice, mostWorkers, workersOf } from "../../src/engine/plan";
 
 describe("chunks", () => {
   it("cuts the replicates into pieces in order", () => {
@@ -39,15 +39,33 @@ describe("chunkSize", () => {
   });
 });
 
-describe("workerCount", () => {
-  it("leaves a core to the page", () => {
-    expect(workerCount(8)).toBe(7);
-    expect(workerCount(1)).toBe(1);
-    expect(workerCount(64)).toBe(32);
+describe("the workers of a run", () => {
+  it("are every logical core at most", () => {
+    expect(mostWorkers(8)).toBe(8);
+    expect(mostWorkers(64)).toBe(64);
+    expect(mostWorkers(2.5)).toBe(2);
   });
 
-  it("is one for a browser which does not say", () => {
-    expect(workerCount(undefined)).toBe(1);
-    expect(workerCount(Number.NaN)).toBe(1);
+  it("are one for a browser which does not say", () => {
+    expect(mostWorkers(undefined)).toBe(1);
+    expect(mostWorkers(Number.NaN)).toBe(1);
+    expect(mostWorkers(0)).toBe(1);
+    expect(workersOf("max", undefined)).toBe(1);
+  });
+
+  it("are the choice: every core, or a number of them", () => {
+    expect(workersOf("max", 8)).toBe(8);
+    expect(workersOf(1, 8)).toBe(1);
+    expect(workersOf(5, 8)).toBe(5);
+    // the setting of a machine of more cores
+    expect(workersOf(20, 8)).toBe(8);
+  });
+
+  it("are a choice only as the maximum or a whole number from 1 on", () => {
+    expect(isWorkersChoice("max")).toBe(true);
+    expect(isWorkersChoice(3)).toBe(true);
+    for (const value of [0, -1, 1.5, "3", "all", null, undefined, Number.NaN]) {
+      expect(isWorkersChoice(value)).toBe(false);
+    }
   });
 });

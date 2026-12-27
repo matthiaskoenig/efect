@@ -7,13 +7,9 @@ export interface Workers {
   compile(): WorkerLike;
   sim(): WorkerLike;
   efect(): WorkerLike;
-  /** The number of workers which simulate. */
-  cores: number;
-  /** The number of workers of the analysis at most. */
-  analysisCores: number;
 }
 
-export function browserWorkers(cores: number, analysisCores: number): Workers {
+export function browserWorkers(): Workers {
   return {
     compile: () =>
       new Worker(new URL("./compile.worker.ts", import.meta.url), {
@@ -30,7 +26,5 @@ export function browserWorkers(cores: number, analysisCores: number): Workers {
         type: "module",
         name: "efect-analysis",
       }),
-    cores,
-    analysisCores,
   };
 }
