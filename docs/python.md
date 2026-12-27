@@ -8,7 +8,12 @@ The command line is not part of the package: it is the binary `efect` of `crates
 
 ## Install
 
-The package is not released yet. It is built from the repository with
+```bash
+pip install efect
+```
+
+The package is on [PyPI](https://pypi.org/project/efect/) with one wheel per platform for
+Python 3.12 or newer. A developer builds it from the repository with
 [maturin](https://www.maturin.rs), which needs the Rust toolchain and a C compiler
 (see [Install](install.md)):
 

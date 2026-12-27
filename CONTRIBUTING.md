@@ -39,12 +39,7 @@ The tag starts `.github/workflows/publish.yml`. The tag is the publication: a ve
     ```
 
 6. Watch the run of `publish.yml`. When a job fails for a reason outside the tree (a runner, a registry), re-run the failed jobs: a version a registry carries already is skipped, so a release can be completed. When the tree is at fault, the fix is a new version.
-7. After the release, update what names the published version: the installation notes of `docs/install.md`, `docs/python.md` and `docs/javascript.md`. With the first release on PyPI, add its badges to `README.md` and `docs/index.md`, before the badge of npm; they are left out until then, because they show "not found" for a package which is not published:
-
-    ```markdown
-    [![PyPI](https://img.shields.io/pypi/v/efect.svg?logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/efect/)
-    [![python](https://img.shields.io/pypi/pyversions/efect.svg?logo=python&logoColor=white&label=python)](https://pypi.org/project/efect/)
-    ```
+7. After the release, update what names the published version: the installation notes of `docs/install.md`, `docs/python.md` and `docs/javascript.md`.
 
 ### What the workflow does
 

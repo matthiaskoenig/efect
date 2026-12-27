@@ -6,12 +6,25 @@
 [The web application](in-the-browser.md). It needs a current browser (WebAssembly with its
 fixed width vectors: Chrome 91, Firefox 89, Safari 16.4 or newer) and no account.
 
+## The packages
+
+```bash
+pip install efect          # the Python package, Python 3.12 or newer
+npm install efect-core     # the JavaScript module
+```
+
+[efect on PyPI](https://pypi.org/project/efect/) has one wheel per platform (Linux x86_64 and
+aarch64, macOS arm64 and x86_64, Windows x86_64) and the source distribution; see
+[Python](python.md). [efect-core on npm](https://www.npmjs.com/package/efect-core) is the
+analysis as a WebAssembly module; see [JavaScript](javascript.md).
+
+The command line is a single binary per platform in the archives of the
+[releases](https://github.com/matthiaskoenig/efect/releases) of the repository, with their
+`SHA256SUMS`; see [Command line](cli.md).
+
 ## From the repository
 
-The JavaScript module is on npm (`npm install efect-core`, see [JavaScript](javascript.md)).
-The Python package and the command line are not released yet: there is no package on PyPI
-and no binary of the command line to download. They are built from the repository, which
-needs
+A developer builds everything from the repository, which needs
 
 - the Rust toolchain ([rustup](https://rustup.rs); the repository pins its version in
   `rust-toolchain.toml`),
@@ -24,15 +37,6 @@ needs
 git clone https://github.com/matthiaskoenig/efect.git
 cd efect
 ```
-
-!!! note "With the first release"
-
-    The first release is prepared ([how a release is made](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md)).
-    Once it is published this page starts with `pip install efect` (one wheel per platform
-    for Python 3.12 or newer, on Linux, macOS and Windows) and the
-    binaries of the command line on the
-    [releases](https://github.com/matthiaskoenig/efect/releases) of the repository, and
-    the build from the repository is the way of a developer.
 
 ### The command line
 
