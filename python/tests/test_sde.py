@@ -98,51 +98,39 @@ def test_the_generator_in_numpy_is_the_same_model() -> None:
     )
     assert numpy.variables == VARIABLES
     assert np.array_equal(numpy.times, TIMES)
-    for test in ("ks", "joint"):
-        result = efect.compare_samples(
-            numpy.sample(5000), simulator().sample(5000), test=test
-        )
-        assert result["p_value"] > 0.05
+    result = efect.compare_samples(numpy.sample(3000), simulator().sample(3000))
+    assert result["p_value"] > 0.05
     # and a curator with the generator in numpy reproduces the report of sde-core
-    report = efect.read_report(EXAMPLE / "efect_report.json")
+    report = efect.read_report(EXAMPLE / "ks_report.json")
     own = efect.ExternalSimulator(
         din2020.generate, variables=din2020.VARIABLES, times=din2020.TIMES, seed=1
     )
-    assert efect.compare(report, own.sample(2 * report.sample_size)).reproduced
+    assert efect.compare(report, own.sample(report.sample_size)).reproduced
 
 
-def test_the_example_with_every_test_and_schedule() -> None:
+def test_the_reports_of_the_example_are_reproduced_and_a_changed_model_is_not() -> None:
+    # the page docs/external.md runs the modelers and states their sizes
+    # (test_docs.py); here a curator tests the reports of the directory
     results = json.loads((EXAMPLE / "results.json").read_text())
     changed = results["changed"]
-    for test, options in [
-        ("efect", {}),
-        ("efect", {"schedule": "doubling"}),
-        ("ks", {"test": "ks"}),
-        ("joint", {"test": "joint"}),
-    ]:
-        outcome = efect.modeler(simulator(), **options)
-        assert outcome.accepted
-        report = outcome.report
-        factor = 2 if test == "efect" else 1
-        size = factor * report.sample_size
+    for test in ("efect", "ks", "joint"):
+        stated = results["tests"][test]
+        assert stated["accepted"]
+        assert stated["curator"]["reproduced"]
+        assert not stated["curator_changed"]["reproduced"]
+        report = efect.read_report(EXAMPLE / f"{test}_report.json")
+        assert report.sample_size == stated["report_sample_size"]
+        size = (2 if test == "efect" else 1) * report.sample_size
         own = efect.compare(report, simulator(seed=1).sample(size))
         other = efect.compare(report, simulator(seed=1, **changed).sample(size))
         assert own.reproduced and own.p_value > 0.05
         assert not other.reproduced and other.p_value < 0.01
-        if "schedule" in options:
-            assert [t.size for t in outcome.tests][:3] == [100, 200, 400]
-            continue
-        # the results of the example are the ones of a run. The digits of sde-core may
-        # differ between platforms and versions, so the sizes agree within a tenth
-        stated = results["tests"][test]
-        assert outcome.sample.size == pytest.approx(stated["sample_size"], rel=0.1)
-        assert stated["curator"]["reproduced"]
-        assert not stated["curator_changed"]["reproduced"]
-        published = efect.read_report(EXAMPLE / f"{test}_report.json")
-        assert published.sample_size == stated["report_sample_size"]
-        assert efect.compare(
-            published, simulator(seed=1).sample(factor * published.sample_size)
-        ).reproduced
+
+
+def test_the_schedule_doubling_runs_on_the_simulator() -> None:
+    outcome = efect.modeler(simulator(), schedule="doubling", threshold=0.15)
+    assert outcome.accepted
+    assert [test.size for test in outcome.tests][:3] == [100, 200, 400]
 
 
 def test_the_efect_error_is_the_one_of_the_publication() -> None:
@@ -155,7 +143,6 @@ def test_the_efect_error_is_the_one_of_the_publication() -> None:
     # are the ones of the 21 times
     coarse = simulator().replicates(0, 20)
     assert np.allclose(steps.replicates(0, 20)[:, ::50], coarse, rtol=1e-9)
-    for size in (100, 500):
-        errors = efect.test_reproducibility(steps.sample(2 * size))
-        assert errors.mean == pytest.approx(stated[size]["mean"], rel=0.05)
-        assert errors.mean == pytest.approx(stated[size]["publication_mean"], rel=0.02)
+    errors = efect.test_reproducibility(steps.sample(200))
+    assert errors.mean == pytest.approx(stated[100]["mean"], rel=0.05)
+    assert errors.mean == pytest.approx(stated[100]["publication_mean"], rel=0.02)

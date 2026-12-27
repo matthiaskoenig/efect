@@ -14,6 +14,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # the tests and clippy need no debug information but the lines of a backtrace: less to
+  # compile, to link and to keep in the cache
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
 jobs:
   rust:
     runs-on: ubuntu-latest
