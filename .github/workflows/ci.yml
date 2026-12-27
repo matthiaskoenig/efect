@@ -45,7 +45,7 @@ jobs:
       - run: uv run --no-sync ruff check
       - run: uv run --no-sync ruff format --check
       # -rs lists the skipped tests with their reason; the tests run on every core
-      - run: uv run --no-sync pytest -q -rs -n auto
+      - run: uv run --no-sync pytest -q -rs -n auto --durations=5
       - name: The tests of sde-core ran
         if: matrix.python == '3.13'
         run: uv run --no-sync python -c "import sde; print('sde-core', sde.__version__)"
@@ -108,7 +108,8 @@ jobs:
       - uses: ./.github/actions/wasm
       - run: npm ci
         working-directory: web
-      # the browser of the version of playwright in the lock, kept between runs
+      # the browser of the version of playwright in the lock, kept between runs. The image
+      # of the runner has the libraries of the system which it needs
       - id: playwright
         run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
         working-directory: web
@@ -119,9 +120,6 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
       - if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install chromium
-        working-directory: web
-      # the libraries of the system which the browser needs, if the image lacks one
-      - run: npx playwright install-deps chromium
         working-directory: web
       - run: npm run test:e2e
         working-directory: web
