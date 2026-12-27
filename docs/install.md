@@ -8,8 +8,10 @@ fixed width vectors: Chrome 91, Firefox 89, Safari 16.4 or newer) and no account
 
 ## From the repository
 
-`efect` is not released yet: there is no package on PyPI or npm and no binary of the command
-line to download. Everything is built from the repository, which needs
+The JavaScript module is on npm (`npm install efect-core`, see [JavaScript](javascript.md)).
+The Python package and the command line are not released yet: there is no package on PyPI
+and no binary of the command line to download. They are built from the repository, which
+needs
 
 - the Rust toolchain ([rustup](https://rustup.rs); the repository pins its version in
   `rust-toolchain.toml`),
@@ -27,7 +29,7 @@ cd efect
 
     The first release is prepared ([how a release is made](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md)).
     Once it is published this page starts with `pip install efect` (one wheel per platform
-    for Python 3.12 or newer, on Linux, macOS and Windows), `npm install efect-core` and the
+    for Python 3.12 or newer, on Linux, macOS and Windows) and the
     binaries of the command line on the
     [releases](https://github.com/matthiaskoenig/efect/releases) of the repository, and
     the build from the repository is the way of a developer.
@@ -73,7 +75,7 @@ node js/build.mjs
 cd web && npm install && npm run dev
 ```
 
-See [the notes on its development](web.md).
+See [the notes on its development](https://github.com/matthiaskoenig/efect/blob/main/dev/web.md).
 
 ## The checks
 

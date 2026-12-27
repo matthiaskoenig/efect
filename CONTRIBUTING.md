@@ -36,7 +36,12 @@ The tag starts `.github/workflows/publish.yml`. The tag is the publication: a ve
     ```
 
 6. Watch the run of `publish.yml`. When a job fails for a reason outside the tree (a runner, a registry), re-run the failed jobs: a version a registry carries already is skipped, so a release can be completed. When the tree is at fault, the fix is a new version.
-7. After the release, update what names the published version: the installation notes of `docs/install.md`, `docs/python.md` and `docs/javascript.md`.
+7. After the release, update what names the published version: the installation notes of `docs/install.md`, `docs/python.md` and `docs/javascript.md`. With the first release on PyPI, add its badges to `README.md` and `docs/index.md`, before the badge of npm; they are left out until then, because they show "not found" for a package which is not published:
+
+    ```markdown
+    [![PyPI](https://img.shields.io/pypi/v/efect.svg?logo=pypi&logoColor=white&label=PyPI)](https://pypi.org/project/efect/)
+    [![python](https://img.shields.io/pypi/pyversions/efect.svg?logo=python&logoColor=white&label=python)](https://pypi.org/project/efect/)
+    ```
 
 ### What the workflow does
 
@@ -68,7 +73,9 @@ The files of the run are its artifacts `dist` (wheels and source distribution), 
 No token is stored in the repository: both registries trust the OIDC token of this workflow.
 
 - **PyPI.** A [trusted publisher](https://docs.pypi.org/trusted-publishers/) for the project `efect`: owner `matthiaskoenig`, repository `efect`, workflow `publish.yml`, environment `pypi`. For the first release it is a pending publisher, which creates the project with its first upload. The environment `pypi` exists in the settings of the repository; it holds no secret and may get required reviewers, which then approve every publication to PyPI.
-- **npm.** A [trusted publisher](https://docs.npmjs.com/trusted-publishers) can only be set for a package which exists, so the first version of `efect-core` is published by hand, from the commit which is tagged and before the tag is pushed:
+- **npm.** A [trusted publisher](https://docs.npmjs.com/trusted-publishers) can only be set for a package which exists, so the version 0.1.0 of `efect-core` was published by hand (without its README, which the package carries from the next version on). The job `npm` of a release finds a version which is on npm already and publishes nothing, so a release 0.1.0 publishes to PyPI only. Before the first release with a newer version, set the trusted publisher in the settings of the package on npmjs.com: GitHub Actions, user `matthiaskoenig`, repository `efect`, workflow `publish.yml`, no environment. The workflow then publishes the package, with provenance. Without the trusted publisher the job `npm` fails and no GitHub release is made; once it is set, re-run the failed jobs.
+
+    A version is published by hand, should it be needed again, from the commit which is tagged:
 
     ```bash
     node js/build.mjs
@@ -77,8 +84,6 @@ No token is stored in the repository: both registries trust the OIDC token of th
     npm pack --dry-run   # efect.mjs, efect.wasm, README.md, LICENSE, package.json
     npm publish --access public
     ```
-
-    The job `npm` of the release then finds the version on npm and publishes nothing. Afterwards the trusted publisher is set in the settings of the package on npmjs.com: GitHub Actions, organization or user `matthiaskoenig`, repository `efect`, workflow `publish.yml`, no environment. From the second release on the workflow publishes the package, with provenance.
 
 ## Continuous integration
 
@@ -89,6 +94,6 @@ No token is stored in the repository: both registries trust the OIDC token of th
 | `rust` | `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
 | `python` | `ruff check`, `ruff format --check` and `pytest` against the package built in place |
 | `js` | the build of `js/efect.wasm` and the tests of `js/` |
-| `docs` | the page of the examples is the one `scripts/examples_doc.py` writes, and the strict build of the documentation |
+| `docs` | the page of the examples is the one `scripts/examples_doc.py` writes and the tables of the performance page the ones `scripts/performance_doc.py` writes, every figure of both pages exists, and the strict build of the documentation |
 | `web` | lint, type check, unit tests and the end-to-end tests of the web application |
 | `site`, `deploy` | the web application and the documentation in one directory, deployed to GitHub Pages for a push to `main` |

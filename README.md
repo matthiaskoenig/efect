@@ -1,5 +1,12 @@
 # efect
 
+[![ci](https://github.com/matthiaskoenig/efect/actions/workflows/ci.yml/badge.svg)](https://github.com/matthiaskoenig/efect/actions/workflows/ci.yml)
+[![documentation](https://img.shields.io/badge/documentation-efect-blue.svg)](https://matthiaskoenig.github.io/efect/docs/)
+[![npm](https://img.shields.io/npm/v/efect-core.svg?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/efect-core)
+[![web application](https://img.shields.io/badge/web%20application-run%20in%20the%20browser-brightgreen.svg)](https://matthiaskoenig.github.io/efect/)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![DOI](https://img.shields.io/badge/DOI-10.1038%2Fs44260--026--00094--y-blue.svg)](https://doi.org/10.1038/s44260-026-00094-y)
+
 Reproducibility of stochastic simulations of SBML models with EFECT, the Empirical
 Characteristic Function Equality Convergence Test
 ([Sego et al. 2026](https://doi.org/10.1038/s44260-026-00094-y)).
@@ -25,7 +32,7 @@ which draw from distributions (SBML distrib). The reports are the JSON of
 [libSSR](https://github.com/tjsego/libSSR), the reference implementation.
 
 > First version, not released yet. Its limits are in
-> [docs/plans/efect.md](docs/plans/efect.md).
+> [dev/efect.md](dev/efect.md).
 
 ## Command line
 
@@ -84,7 +91,7 @@ simulator are analysed.
 ([docs/javascript.md](docs/javascript.md)), `web/` the application which runs modeler and
 curator in a page with no server
 ([how to use it](https://matthiaskoenig.github.io/efect/docs/in-the-browser/),
-[how it is built](docs/web.md)).
+[how it is built](dev/web.md)).
 
 ## Repository
 
@@ -98,7 +105,9 @@ curator in a page with no server
 | `web/` | the web application |
 | `examples/` | the models of the paper, and two of our own, with their reports |
 | `docs/`, `zensical.toml` | the documentation site |
-| `scripts/` | the build of the site, the page of the examples |
+| `dev/` | the design and plan, the developer notes of the web application |
+| `release-notes/`, `CONTRIBUTING.md` | the notes of the releases, how a release is made |
+| `scripts/` | the build of the site, the page of the examples, the figures of the documentation, the check of a release |
 
 ## Development
 
@@ -112,9 +121,18 @@ node js/build.mjs && (cd js && npm test)
 The documentation is built with [zensical](https://zensical.org) (`pip install zensical`):
 `zensical serve` shows it while it is written, `zensical build --clean --strict` builds it
 into `site/`. `scripts/site.sh` builds the web application and the documentation into one
-directory, as they are served. `docs/examples.md` is written by `scripts/examples_doc.py`,
-the images of `docs/in-the-browser.md` by `web/scripts/doc-screenshots.mjs`, and
-[docs/performance.md](docs/performance.md) says how the stages of a run are measured.
+directory, as they are served. The generated parts of the documentation:
+
+| what | written by |
+|---|---|
+| `docs/examples.md` | `python3 scripts/examples_doc.py` from `examples/` |
+| the figures of the examples, `docs/images/examples/` | `uv run scripts/examples_figures.py --efect target/release/efect`, which simulates every example |
+| the tables of `docs/performance.md` and its figures, `docs/images/performance/` | `uv run scripts/performance_doc.py` from the measurements in `docs/data/performance.json` |
+| the images of `docs/in-the-browser.md` | `web/scripts/doc-screenshots.mjs` |
+
+`--check` of the two `*_doc.py` scripts, which the CI runs, fails on a stale page or table and
+on a missing figure. [docs/performance.md](docs/performance.md) says how the stages of a run
+are measured.
 
 ## License
 

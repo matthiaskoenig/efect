@@ -11,9 +11,14 @@ replicates into a sample, from any simulator. The web application simulates them
 JavaScript package of [sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core) in a pool
 of workers.
 
-## Build
+## Install
 
-The package is not on npm yet. It is built from the repository (see [Install](install.md)):
+```bash
+npm install efect-core
+```
+
+The package is [`efect-core` on npm](https://www.npmjs.com/package/efect-core). From the
+repository it is built with (see [Install](install.md)):
 
 ```bash
 node js/build.mjs     # js/efect.wasm, about 0.6 MiB
