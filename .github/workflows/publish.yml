@@ -1,0 +1,455 @@
+# A release for a tag `vX.Y.Z` on a commit of main: the python package `efect` on PyPI (one abi3
+# wheel per platform and the source distribution), the JavaScript package `efect-core` on npm,
+# both with trusted publishing (the OIDC token of GitHub, no stored token) and the provenance
+# of this workflow, and then the release of this repository, whose body is
+# `release-notes/X.Y.Z.md` and whose files are the command line `efect` of every platform.
+# The three belong together: the release of the repository is made only once both registries
+# carry the version.
+#
+# Everything published is built and tested here, from the tagged commit: every wheel is
+# installed on its runner and runs a modeler, the wheel of linux x86_64 runs the tests of the
+# package, the source distribution is built and installed, the JavaScript tests run on the
+# module the npm package carries, and the command line of every platform runs a modeler and a
+# curator. The registries get exactly the files which were tested. A version a registry has
+# already is not published there again, so the failed jobs of a release can be re-run.
+#
+# `workflow_dispatch` is the dry run of a release: every job but `npm`, `pypi` and
+# `github_release` runs for the chosen branch, nothing is published. See CONTRIBUTING.md.
+name: publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a release is never cancelled: a second run of the same ref waits for the first
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MATURIN: "maturin[zig]==1.16.0"
+  CARGO_ZIGBUILD: "cargo-zigbuild==0.25.1"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The tagged commit is on main
+        if: github.event_name == 'push'
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main, a release is tagged on main"
+            exit 1
+          fi
+      - name: The version of the tag is the version of every package, with its release notes
+        id: version
+        run: |
+          cargo="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          js="$(node -p "require('./js/package.json').version")"
+          # the dry run has no tag: it checks the version of the workspace
+          if [ "$GITHUB_EVENT_NAME" = push ]; then version="${GITHUB_REF_NAME#v}"; else version="$cargo"; fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is no version x.y.z"
+            exit 1
+          fi
+          if [ "$cargo" != "$version" ]; then
+            echo "::error::the version is $version, the one of [workspace.package] of Cargo.toml is '$cargo'"
+            exit 1
+          fi
+          if [ "$js" != "$version" ]; then
+            echo "::error::the version is $version, the one of js/package.json is '$js'"
+            exit 1
+          fi
+          if ! [ -s "release-notes/${version}.md" ]; then
+            echo "::error::release-notes/${version}.md is missing or empty"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "efect $version" >> "$GITHUB_STEP_SUMMARY"
+
+  wheel:
+    # one abi3 wheel and one command line per platform; the linux ones are linked with zig
+    # against glibc 2.28 (manylinux_2_28)
+    needs: check
+    name: wheel (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            wheel: manylinux_2_28_x86_64
+            target: x86_64-unknown-linux-gnu
+            tests: true
+          - name: linux-aarch64
+            os: ubuntu-24.04-arm
+            wheel: manylinux_2_28_aarch64
+            target: aarch64-unknown-linux-gnu
+          - name: macos-arm64
+            os: macos-latest
+            wheel: macosx_*_arm64
+          - name: macos-x86_64
+            os: macos-15-intel
+            wheel: macosx_*_x86_64
+          - name: windows-x86_64
+            os: windows-latest
+            wheel: win_amd64
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      # the wheel is cp312-abi3, one build for every later python: it is tested on the oldest
+      # python it claims and on the newest
+      PYTHONS: "3.12 3.15"
+      MODEL: ${{ github.workspace }}/examples/immigration_death/model.xml
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: wheel-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Windows, the clang of LLVM for the C solvers of sbmlsim-core and long paths for its sources
+        if: runner.os == 'Windows'
+        run: |
+          echo "C:\\Program Files\\LLVM\\bin" >> "$GITHUB_PATH"
+          "/c/Program Files/LLVM/bin/clang" --version
+          git config --global core.longpaths true
+      - name: Build the wheel
+        env:
+          ARGS: ${{ runner.os == 'Linux' && '--zig --compatibility manylinux_2_28' || '' }}
+        run: |
+          # shellcheck disable=SC2086 # the arguments of the platform
+          uvx --from "$MATURIN" maturin build --release --locked $ARGS --out dist
+      - name: One wheel, abi3 for python 3.12, of the version and the platform
+        env:
+          WHEEL: ${{ matrix.wheel }}
+        run: |
+          ls -l dist
+          test "$(ls dist | wc -l)" -eq 1
+          # shellcheck disable=SC2086 # the glob of the platform
+          ls dist/efect-"${VERSION}"-cp312-abi3-$WHEEL.whl
+      - name: The installed wheel runs a modeler, on python ${{ env.PYTHONS }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then bin=Scripts; else bin=bin; fi
+          for python in $PYTHONS; do
+            venv="$RUNNER_TEMP/venv-$python"
+            uv venv --python "$python" "$venv"
+            uv pip install --python "$venv" dist/*.whl
+            # from outside the checkout, so the package is the installed one
+            (cd "$RUNNER_TEMP" && "$venv/$bin/python" -I "$GITHUB_WORKSPACE/scripts/release_smoke.py" "$VERSION" "$MODEL")
+          done
+      - name: The tests of the package against the installed wheel
+        if: matrix.tests
+        run: |
+          for python in $PYTHONS; do
+            venv="$RUNNER_TEMP/venv-$python"
+            # the pins of the dev group, as in ci
+            uv pip install --python "$venv" --group dev
+            "$venv/bin/pytest" -q
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build the command line
+        id: cli
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            uvx --from "$CARGO_ZIGBUILD" cargo-zigbuild zigbuild --release --locked -p efect-cli --target "$TARGET.2.28"
+            binary="target/$TARGET/release/efect"
+            # no symbol of a glibc after 2.28
+            newest="$(objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+            echo "the newest symbol of glibc: $newest"
+            test "$(printf '%s\n' GLIBC_2.28 "$newest" | sort -V | tail -1)" = GLIBC_2.28
+          elif [ "$RUNNER_OS" = Windows ]; then
+            cargo build --release --locked -p efect-cli
+            binary="target/release/efect.exe"
+          else
+            cargo build --release --locked -p efect-cli
+            binary="target/release/efect"
+          fi
+          echo "binary=$binary" >> "$GITHUB_OUTPUT"
+      - name: The command line runs a modeler and a curator
+        env:
+          BINARY: ${{ steps.cli.outputs.binary }}
+        run: |
+          efect="$GITHUB_WORKSPACE/$BINARY"
+          test "$("$efect" --version)" = "efect $VERSION"
+          cd "$RUNNER_TEMP"
+          "$efect" modeler "$MODEL" --end 50 --steps 10 --report efect_report.json
+          "$efect" validate efect_report.json
+          "$efect" curator efect_report.json "$MODEL" --seed 1
+      - name: The archive of the command line
+        env:
+          BINARY: ${{ steps.cli.outputs.binary }}
+          NAME: efect-${{ needs.check.outputs.version }}-${{ matrix.name }}
+        run: |
+          mkdir -p "cli/$NAME"
+          cp "$BINARY" LICENSE README.md "cli/$NAME/"
+          cd cli
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "$NAME.zip" "$NAME"
+          else
+            tar czf "$NAME.tar.gz" "$NAME"
+          fi
+          rm -r "$NAME"
+          ls -l
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli-${{ matrix.name }}
+          path: cli/*
+          if-no-files-found: error
+          retention-days: 7
+
+  sdist:
+    # the source distribution, and that it builds: it is installed as pip installs it where
+    # PyPI has no wheel, which needs the Rust toolchain and a C compiler
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      # the build of the installation, kept by the rust cache
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: sdist
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build the source distribution
+        run: |
+          uvx --from "$MATURIN" maturin sdist --out dist
+          ls -l dist
+          test "$(ls dist | wc -l)" -eq 1
+          ls "dist/efect-${VERSION}.tar.gz"
+      - name: The installed source distribution runs a modeler
+        run: |
+          venv="$RUNNER_TEMP/venv"
+          uv venv --python 3.12 "$venv"
+          uv pip install --python "$venv" "dist/efect-${VERSION}.tar.gz"
+          (cd "$RUNNER_TEMP" && "$venv/bin/python" -I "$GITHUB_WORKSPACE/scripts/release_smoke.py" "$VERSION" "$GITHUB_WORKSPACE/examples/immigration_death/model.xml")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  js:
+    # the module, the tests of its wrapper and the package npm publishes
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: js
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node js/build.mjs
+      - run: npm test
+        working-directory: js
+      - name: The package, with the module, the README and the license
+        working-directory: js
+        run: |
+          npm pack
+          tar tzf "efect-core-${VERSION}.tgz" | sort | tee files.txt
+          printf '%s\n' package/LICENSE package/README.md package/efect.mjs package/efect.wasm package/package.json | diff - files.txt
+      - name: The packed package runs installed
+        run: |
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/js/efect-core-${VERSION}.tgz"
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { fileURLToPath } from "node:url";
+            import { load } from "efect-core";
+            const efect = await load(readFileSync(fileURLToPath(import.meta.resolve("efect-core/efect.wasm"))));
+            const { version } = efect.about();
+            console.log(`efect-core ${version}`);
+            if (version !== process.argv[1]) throw new Error(`the module is ${version}, not ${process.argv[1]}`);
+          ' "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm
+          path: js/efect-core-*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  dist:
+    # what the release publishes, in one place: the five wheels and the source distribution
+    # for PyPI, the archives of the command line with their checksums for the release
+    needs: [check, wheel, sdist, js]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cli-*
+          path: cli
+          merge-multiple: true
+      - uses: astral-sh/setup-uv@v7
+      - name: One wheel per platform and the source distribution, of the version
+        run: |
+          ls -l dist
+          test "$(ls dist | wc -l)" -eq 6
+          for platform in manylinux_2_28_x86_64 manylinux_2_28_aarch64 'macosx_*_arm64' 'macosx_*_x86_64' win_amd64; do
+            # shellcheck disable=SC2086 # the glob of the platform
+            ls dist/efect-"${VERSION}"-cp312-abi3-$platform.whl
+          done
+          ls "dist/efect-${VERSION}.tar.gz"
+          uvx twine==6.2.0 check --strict dist/*
+      - name: The command line of every platform, with the checksums
+        working-directory: cli
+        run: |
+          for platform in linux-x86_64 linux-aarch64 macos-arm64 macos-x86_64; do
+            ls "efect-${VERSION}-${platform}.tar.gz"
+          done
+          ls "efect-${VERSION}-windows-x86_64.zip"
+          test "$(ls | wc -l)" -eq 5
+          sha256sum efect-* > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cli
+          path: cli/
+          if-no-files-found: error
+          retention-days: 7
+
+  npm:
+    needs: [check, dist]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write # trusted publishing and the provenance of npm
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      # the package the job js tested
+      - uses: actions/download-artifact@v8
+        with:
+          name: npm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: npm publishes with trusted publishing
+        run: |
+          node -e '
+            const [major, minor, patch] = process.argv[1].split(".").map(Number);
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+            if (!ok) { console.error(`npm ${process.argv[1]} has no trusted publishing, 11.5.1 or newer has`); process.exit(1); }
+          ' "$(npm --version)"
+      - name: Publish
+        run: |
+          if npm view "efect-core@${VERSION}" version > /dev/null 2>&1; then
+            echo "::notice::efect-core ${VERSION} is on npm already, nothing is published"
+            exit 0
+          fi
+          npm publish "./efect-core-${VERSION}.tgz" --provenance --access public
+
+  pypi:
+    needs: [check, dist]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # the environment of the trusted publisher of the project efect on PyPI
+    environment:
+      name: pypi
+      url: https://pypi.org/project/efect/${{ needs.check.outputs.version }}/
+    permissions:
+      id-token: write # trusted publishing and the attestations of PyPI
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          attestations: true
+          skip-existing: true
+
+  github_release:
+    # only once both registries carry the version, so the release of this repository never
+    # announces a version which a registry does not have
+    needs: [check, npm, pypi]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the release of the tag
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: cli
+          path: cli
+      - name: The release of the tag, with its release notes and the command line of every platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::the release $GITHUB_REF_NAME exists already, nothing is created"
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" cli/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --latest \
+            --title "efect $VERSION" \
+            --notes-file "release-notes/${VERSION}.md"

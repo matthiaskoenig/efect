@@ -1,8 +1,8 @@
 # JavaScript
 
 `js/` is the EFECT analysis as a WebAssembly module with a JavaScript wrapper: the npm package
-`efect-core` with the two files `efect.mjs` and `efect.wasm`. It runs in a page and in Node, and it
-is what the [web application](in-the-browser.md) computes with.
+`efect-core` with the two files `efect.mjs` and `efect.wasm` and their README. It runs in a page
+and in Node, and it is what the [web application](in-the-browser.md) computes with.
 
 The module holds the analysis only: samples, the test for reproducibility, the workflow of a
 modeler, reports and the test of a curator. It declares no imports, so it reaches no network,
@@ -20,21 +20,30 @@ node js/build.mjs     # js/efect.wasm, about 0.6 MiB
 cd js && npm test
 ```
 
-The module uses the fixed width vectors of WebAssembly, which every current browser and Node
-16 or newer have.
+The module uses the fixed width vectors of WebAssembly: Chrome 91, Firefox 89, Safari 16.4 or
+newer, and Node 20 or newer, which is the oldest the package supports.
 
 ## Load
 
 ```js
+// in Node: the bytes of the module, which is a file of the package
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { load } from "efect-core";
 
-// in a page: the URL of the module
-const efect = await load(new URL("efect-core/efect.wasm", import.meta.url));
-
-// in Node: its bytes
-import { readFileSync } from "node:fs";
-const efect = await load(readFileSync(new URL("./efect.wasm", import.meta.url)));
+const efect = await load(readFileSync(fileURLToPath(import.meta.resolve("efect-core/efect.wasm"))));
 ```
+
+```js
+// in a page: the URL of the module, from where the page serves the two files
+import { load } from "./node_modules/efect-core/efect.mjs";
+
+const efect = await load(new URL("./node_modules/efect-core/efect.wasm", import.meta.url));
+```
+
+With a bundler the import is `efect-core` and the URL is the one the bundler gives an asset, in
+Vite `import url from "efect-core/efect.wasm?url"`. `js/README.md`, the page of the package on
+npm, has both as complete examples.
 
 `load` takes a URL, a `Response`, the bytes or a compiled `WebAssembly.Module`. A call of the
 module is synchronous and takes as long as its analysis, so a page calls it in a worker.
@@ -87,9 +96,10 @@ true 0.8231098430813124 0.0585
 | `sample.summary(quantiles)`, `sample.trajectories(count)`, `sample.csv()` | statistics of every cell, the first replicates, the text of the sample |
 | `sample.ecf(time, variable, options)` | the ECF of a cell with its final value |
 | `efect.test(sample, sampling)` | the test for reproducibility: the evaluations, their mean and standard deviation |
-| `efect.createModeler(options)` | a `Modeler`: `nextSize`, `test(sample)`, `accepted`, `powerLaw`, `report(sample)` |
+| `efect.createModeler(options)` | a `Modeler`: `nextSize`, `test(sample)`, `accepted`, `tests`, `powerLaw`, `report(sample)` |
 | `efect.compare(report, sample, options)` | the test of a curator: `error`, `p_value`, `reproduced`, the worst variable and time |
 | `efect.validateReport(report)` | the summary of a report, or an `EfectError` with the reason |
+| `efect.about()` | the versions of the module and of EFECT |
 
 A sample, a modeler and a sampler live in the memory of the module behind a handle; `free()`
 gives the memory back.

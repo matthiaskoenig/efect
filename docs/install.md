@@ -8,20 +8,29 @@ fixed width vectors: Chrome 91, Firefox 89, Safari 16.4 or newer) and no account
 
 ## From the repository
 
-`efect` is not released yet: there is no package on crates.io, PyPI or npm. Everything is
-built from the repository, which needs
+`efect` is not released yet: there is no package on PyPI or npm and no binary of the command
+line to download. Everything is built from the repository, which needs
 
 - the Rust toolchain ([rustup](https://rustup.rs); the repository pins its version in
   `rust-toolchain.toml`),
-- the [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases) with `WASI_SDK_PATH` set to
-  it, with which sbmlsim-core builds its simulation engine,
+- a C compiler, which compiles the solvers of the simulation engine of sbmlsim-core (on
+  Windows the `clang` of [LLVM](https://releases.llvm.org/) on the path; the `cl` of MSVC
+  cannot compile them),
 - for the JavaScript module and the web application, Node 24.
 
 ```bash
 git clone https://github.com/matthiaskoenig/efect.git
 cd efect
-export WASI_SDK_PATH=$HOME/opt/wasi-sdk
 ```
+
+!!! note "With the first release"
+
+    The first release is prepared ([how a release is made](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md)).
+    Once it is published this page starts with `pip install efect` (one wheel per platform
+    for Python 3.12 or newer, on Linux, macOS and Windows), `npm install efect-core` and the
+    binaries of the command line on the
+    [releases](https://github.com/matthiaskoenig/efect/releases) of the repository, and
+    the build from the repository is the way of a developer.
 
 ### The command line
 
@@ -54,7 +63,7 @@ node js/build.mjs        # builds js/efect.wasm
 cd js && npm test
 ```
 
-`js/` is then the npm package `efect-core`: `efect.mjs` and `efect.wasm`. See
+`js/` is then the npm package `efect-core`: `efect.mjs`, `efect.wasm` and its `README.md`. See
 [JavaScript](javascript.md).
 
 ### The web application

@@ -30,7 +30,9 @@
   },
   "files": [
     "efect.mjs",
-    "efect.wasm"
+    "efect.wasm",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "node build.mjs",
