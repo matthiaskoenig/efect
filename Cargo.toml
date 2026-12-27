@@ -9,15 +9,15 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 authors = ["Matthias König"]
 repository = "https://github.com/matthiaskoenig/efect"
 
 [workspace.dependencies]
-efect-core = { path = "crates/core", version = "0.1", default-features = false }
-efect-sim = { path = "crates/sim", version = "0.1" }
+efect-core = { path = "crates/core", version = "0.2", default-features = false }
+efect-sim = { path = "crates/sim", version = "0.2" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 # the doubles of a report are read back to the bit
