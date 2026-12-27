@@ -80,8 +80,8 @@ jobs:
           echo "efect $version" >> "$GITHUB_STEP_SUMMARY"
 
   wheel:
-    # one abi3 wheel and one command line per platform; the linux ones are linked with zig
-    # against glibc 2.28 (manylinux_2_28)
+    # one abi3 wheel per platform; the linux ones are linked with zig against glibc 2.28
+    # (manylinux_2_28). The command line of the platform is the job `cli`, beside this one
     needs: check
     name: wheel (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
@@ -93,12 +93,10 @@ jobs:
           - name: linux-x86_64
             os: ubuntu-latest
             wheel: manylinux_2_28_x86_64
-            target: x86_64-unknown-linux-gnu
             tests: true
           - name: linux-aarch64
             os: ubuntu-24.04-arm
             wheel: manylinux_2_28_aarch64
-            target: aarch64-unknown-linux-gnu
           - name: macos-arm64
             os: macos-latest
             wheel: macosx_*_arm64
@@ -132,12 +130,23 @@ jobs:
           echo "C:\\Program Files\\LLVM\\bin" >> "$GITHUB_PATH"
           "/c/Program Files/LLVM/bin/clang" --version
           git config --global core.longpaths true
-      - name: Build the wheel
-        env:
-          ARGS: ${{ runner.os == 'Linux' && '--zig --compatibility manylinux_2_28' || '' }}
+      # cargo makes every crate again when the path of the linker changes, and the linker of
+      # a build with zig is a script which names the program that wrote it. From a cache
+      # directory of uv that path is another one in every run and in every tool: here both
+      # tools are at one fixed place, so the build of a run before is kept by the rust cache
+      - name: Linux, maturin and cargo-zigbuild with zig at a fixed path
+        if: runner.os == 'Linux'
         run: |
-          # shellcheck disable=SC2086 # the arguments of the platform
-          uvx --from "$MATURIN" maturin build --release --locked $ARGS --out dist
+          uv venv --python 3.12 "$RUNNER_TEMP/build"
+          uv pip install --python "$RUNNER_TEMP/build" "$MATURIN" "$CARGO_ZIGBUILD"
+          echo "$RUNNER_TEMP/build/bin" >> "$GITHUB_PATH"
+      - name: Build the wheel
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            maturin build --release --locked --zig --compatibility manylinux_2_28 --out dist
+          else
+            uvx --from "$MATURIN" maturin build --release --locked --out dist
+          fi
       - name: One wheel, abi3 for python 3.12, of the version and the platform
         env:
           WHEEL: ${{ matrix.wheel }}
@@ -167,7 +176,7 @@ jobs:
             venv="$RUNNER_TEMP/venv-$python"
             # the pins of the dev group, as in ci
             uv pip install --python "$venv" --group dev
-            "$venv/bin/pytest" -q
+            "$venv/bin/pytest" -q -n auto
           done
       - uses: actions/upload-artifact@v7
         with:
@@ -175,13 +184,69 @@ jobs:
           path: dist/*.whl
           if-no-files-found: error
           retention-days: 7
+
+  cli:
+    # the command line of every platform; the linux ones are linked with zig against glibc
+    # 2.28, as the wheels are
+    needs: check
+    name: cli (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - name: linux-aarch64
+            os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - name: macos-arm64
+            os: macos-latest
+          - name: macos-x86_64
+            os: macos-15-intel
+          - name: windows-x86_64
+            os: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      MODEL: ${{ github.workspace }}/examples/immigration_death/model.xml
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        if: runner.os == 'Linux'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Windows, the clang of LLVM for the C solvers of sbmlsim-core and long paths for its sources
+        if: runner.os == 'Windows'
+        run: |
+          echo "C:\\Program Files\\LLVM\\bin" >> "$GITHUB_PATH"
+          "/c/Program Files/LLVM/bin/clang" --version
+          git config --global core.longpaths true
+      # cargo makes every crate again when the path of the linker changes, and the linker of
+      # a build with zig is a script which names the program that wrote it. From a cache
+      # directory of uv that path is another one in every run and in every tool: here both
+      # tools are at one fixed place, so the build of a run before is kept by the rust cache
+      - name: Linux, maturin and cargo-zigbuild with zig at a fixed path
+        if: runner.os == 'Linux'
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/build"
+          uv pip install --python "$RUNNER_TEMP/build" "$MATURIN" "$CARGO_ZIGBUILD"
+          echo "$RUNNER_TEMP/build/bin" >> "$GITHUB_PATH"
       - name: Build the command line
         id: cli
         env:
           TARGET: ${{ matrix.target }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            uvx --from "$CARGO_ZIGBUILD" cargo-zigbuild zigbuild --release --locked -p efect-cli --target "$TARGET.2.28"
+            cargo-zigbuild zigbuild --release --locked -p efect-cli --target "$TARGET.2.28"
             binary="target/$TARGET/release/efect"
             # no symbol of a glibc after 2.28
             newest="$(objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
@@ -325,7 +390,7 @@ jobs:
   dist:
     # what the release publishes, in one place: the five wheels and the source distribution
     # for PyPI, the archives of the command line with their checksums for the release
-    needs: [check, wheel, sdist, js]
+    needs: [check, wheel, cli, sdist, js]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
