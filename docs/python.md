@@ -250,6 +250,44 @@ smaller, and at the equilibrium nothing fires: every replicate ends at 25 and 25
 ([Net rates](cli.md#net-rates)). A curator uses the setting of the modeler, since a report
 does not hold it. The deterministic method ignores the setting.
 
+A model of rate equations has amounts on the scale of concentrations, where a firing changes
+an amount by one whole particle. The model `rate_equation.xml` of the tests has a production
+of the rate 1 and a loss of the rate `0.1 * X` and starts from `X = 0.5`, so a loss which
+fires at 0.5 fails its replicate:
+
+```python
+>>> rate_equation = "crates/sim/tests/models/rate_equation.xml"
+>>> efect.Simulator(rate_equation, times=[0, 50, 100]).replicates(0, 100)  # doctest: +ELLIPSIS
+Traceback (most recent call last):
+    ...
+RuntimeError: the replicate 15 failed: ...the reaction loss takes the amount of X from 0.5 to -0.5: ...
+
+```
+
+`system_size` is the number of particles which one unit of the amounts of the model stands
+for: a value `x` is `system_size * x` particles, the propensity of a reaction is
+`system_size` times its kinetic law, and a firing changes `x` by the stoichiometry over
+`system_size`. The values stay in the units of the model:
+
+```python
+>>> scaled = efect.Simulator(rate_equation, times=[0, 50, 100], system_size=10)
+>>> scaled.replicates(0, 1)[0].tolist()
+[[0.5], [11.4], [10.1]]
+>>> end = scaled.replicates(0, 4000)[:, 2, 0]
+>>> round(float(end.mean()), 1), round(float(end.var()), 1)
+(10.0, 1.0)
+
+```
+
+The particles at the end have a Poisson distribution of the mean 100, so the amount has the
+mean 10 of the rate equation and the variance 10 over the system size. The initial amounts
+must be whole numbers of particles; the simulation is the exact one of the particles for
+kinetic laws of the order 0 and 1 and differs from it by terms of the order
+`1 / system_size` for a law of a higher order in one species
+([System size](cli.md#system-size)). A model does not state its system size, which sets the
+noise: it is part of the setup, and a curator uses the one of the modeler. The deterministic
+method ignores the setting.
+
 ## Threads and errors
 
 The simulations and the tests for reproducibility release the global interpreter lock, so

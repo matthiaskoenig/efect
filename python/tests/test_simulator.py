@@ -197,6 +197,41 @@ def test_a_negative_propensity_fails_unless_it_fires_in_reverse() -> None:
         efect.Simulator(NET_RATE, times=times, negative_propensity="clamp")  # type: ignore[arg-type]
 
 
+#: A production of the rate 1 and a loss of the rate `0.1 X`, from the amount 0.5.
+RATE_EQUATION = Path(__file__).parents[2] / "crates/sim/tests/models/rate_equation.xml"
+
+
+def test_a_system_size_runs_a_model_of_rate_equations_as_particles() -> None:
+    times = [0.0, 100.0]
+    # as it is written the model has half a particle, which a loss at the amount 0.5 takes
+    # below zero: it happens in one of these replicates
+    with pytest.raises(RuntimeError, match=r"takes the amount of X from 0\.5 to -0\.5"):
+        efect.Simulator(RATE_EQUATION, times=times).replicates(0, 64)
+    # with 10 particles per unit the values stay in the units of the model
+    scaled = efect.Simulator(RATE_EQUATION, times=times, system_size=10)
+    values = scaled.replicates(0, 4000)[:, :, 0]
+    np.testing.assert_array_equal(values[:, 0], 0.5)
+    np.testing.assert_allclose(values * 10, np.round(values * 10), atol=1e-9)
+    # the particles at the steady state are Poisson of the mean 100: the mean of the
+    # amount is 10, and its variance 10 over the system size
+    end = values[:, 1]
+    assert abs(end.mean() - 10.0) < 5 * np.sqrt(1.0 / 4000)
+    assert abs(end.var() / 1.0 - 1.0) < 0.15
+    # the deterministic method ignores the setting
+    ode = [
+        efect.Simulator(
+            RATE_EQUATION, times=times, method="deterministic", system_size=size
+        ).replicates(0, 1)
+        for size in (None, 10.0)
+    ]
+    np.testing.assert_array_equal(ode[0], ode[1])
+    for size in (0, -1.0, float("nan"), float("inf")):
+        with pytest.raises(
+            ValueError, match="the system size is a positive and finite"
+        ):
+            efect.Simulator(RATE_EQUATION, times=times, system_size=size)
+
+
 def test_an_event_executes_in_a_simulation_of_gillespie() -> None:
     # the second dose of the example: 100 molecules into the depot at the time 12
     model = Path(__file__).parents[2] / "examples/dosing/model.xml"

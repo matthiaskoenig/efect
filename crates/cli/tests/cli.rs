@@ -206,3 +206,89 @@ fn a_negative_propensity_is_an_error_unless_it_is_asked_to_fire_in_reverse() {
     ]);
     assert_eq!(curator.status.code(), Some(0), "{}", text(&curator.stderr));
 }
+
+const RATE_EQUATION: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../sim/tests/models/rate_equation.xml"
+);
+
+#[test]
+fn a_system_size_runs_a_model_of_rate_equations() {
+    let directory = scratch("rate_equation");
+    let sample = directory.join("sample.csv");
+    let sample = sample.to_str().unwrap();
+    let simulate = |arguments: &[&str]| {
+        let mut all = vec![
+            "simulate",
+            RATE_EQUATION,
+            "--end",
+            "100",
+            "--steps",
+            "2",
+            "-n",
+            "64",
+            "--sample",
+            sample,
+        ];
+        all.extend_from_slice(arguments);
+        efect(&all)
+    };
+    // as it is written the model has half a particle
+    let failed = simulate(&[]);
+    assert_eq!(failed.status.code(), Some(2));
+    let reason = text(&failed.stderr);
+    assert!(
+        reason.contains("takes the amount of X from 0.5 to -0.5"),
+        "{reason}"
+    );
+    let scaled = simulate(&["--system-size", "10"]);
+    assert!(scaled.status.success(), "{}", text(&scaled.stderr));
+    // the values are in the units of the model: tenths, from the 0.5 of the start
+    let written = std::fs::read_to_string(sample).unwrap();
+    assert!(
+        written.starts_with("replicate,time,X\n0,0,0.5\n"),
+        "{written}"
+    );
+    for line in written.lines().skip(1) {
+        let value: f64 = line.rsplit(',').next().unwrap().parse().unwrap();
+        assert!(
+            ((value * 10.0) - (value * 10.0).round()).abs() < 1e-9,
+            "{line}"
+        );
+    }
+    for size in ["0", "-5", "nan", "inf", "many"] {
+        let refused = simulate(&["--system-size", size]);
+        assert_eq!(refused.status.code(), Some(2));
+        assert!(
+            text(&refused.stderr).contains("the system size is a positive and finite number"),
+            "{}",
+            text(&refused.stderr)
+        );
+    }
+
+    // the modeler and the curator take the setting too: without it a curator fails as the
+    // modeler would have
+    let report = directory.join("report.json");
+    let report = report.to_str().unwrap();
+    let modeler = efect(&[
+        "modeler",
+        RATE_EQUATION,
+        "--end",
+        "20",
+        "--steps",
+        "4",
+        "--system-size",
+        "10",
+        "--report",
+        report,
+    ]);
+    assert_eq!(modeler.status.code(), Some(0), "{}", text(&modeler.stderr));
+    let curator = efect(&["curator", report, RATE_EQUATION]);
+    assert_eq!(curator.status.code(), Some(2));
+    assert!(text(&curator.stderr).contains("takes the amount of X"));
+    let curator = efect(&["curator", report, RATE_EQUATION, "--system-size", "10"]);
+    assert_eq!(curator.status.code(), Some(0), "{}", text(&curator.stderr));
+    // a curator with another system size simulates another process, which the test tells
+    let curator = efect(&["curator", report, RATE_EQUATION, "--system-size", "40"]);
+    assert_eq!(curator.status.code(), Some(1), "{}", text(&curator.stderr));
+}

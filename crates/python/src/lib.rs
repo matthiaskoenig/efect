@@ -983,6 +983,18 @@ impl PyModelerOutcome {
 ///         backward mass action the firings which cancel are left out, so the noise is
 ///         smaller. A curator uses the setting of the modeler. The deterministic method
 ///         ignores it.
+///     system_size: The system size of the method of Gillespie: the number of particles
+///         which one unit of the amounts of the model stands for, a positive and finite
+///         number. It runs a model of rate equations, whose amounts are on the scale of
+///         concentrations, as a model of particles: an amount `x` of the model is
+///         `system_size * x` particles, the propensity of a reaction is `system_size`
+///         times its kinetic law, and a firing changes an amount by the stoichiometry
+///         over `system_size`. Every value stays in the units of the model. The initial
+///         amounts must be whole numbers of particles. The simulation is the exact one
+///         of the particles for kinetic laws of the order 0 and 1, and differs from it
+///         by terms of the order `1 / system_size` for laws of a higher order. Without,
+///         the amounts of the model are the particles. A curator uses the setting of
+///         the modeler. The deterministic method ignores it.
 ///
 /// Raises:
 ///     ValueError: If the setup is not usable, the model does not compile or the engine
@@ -1031,6 +1043,7 @@ impl PySimulator {
         threads=None,
         values=None,
         negative_propensity="error",
+        system_size=None,
     ))]
     #[expect(clippy::too_many_arguments, reason = "the setup as keywords")]
     fn new(
@@ -1042,6 +1055,7 @@ impl PySimulator {
         threads: Option<usize>,
         values: Option<&Bound<'_, PyDict>>,
         negative_propensity: &str,
+        system_size: Option<f64>,
     ) -> PyResult<Self> {
         let text = match sbml.cast::<PyString>() {
             Ok(text) if text.to_str()?.trim_start().starts_with('<') => text.to_str()?.to_string(),
@@ -1080,6 +1094,7 @@ impl PySimulator {
             threads,
             values,
             negative_propensity,
+            system_size,
         };
         sbml.py()
             .detach(|| Simulator::new(&text, &setup))

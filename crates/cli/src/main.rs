@@ -78,6 +78,25 @@ the one of the two directions: where the law is forward minus backward mass acti
 firings which cancel are left out, so the noise is smaller, and the two agree only where one \
 direction vanishes. A curator uses the setting of the modeler";
 
+/// The help of `--system-size`, the same for every command which simulates.
+const SYSTEM_SIZE_HELP: &str = "The system size of the method of Gillespie: the number of \
+particles which one unit of the amounts of the model stands for, a positive number. It runs a \
+model of rate equations, whose amounts are on the scale of concentrations, as a model of \
+particles: an amount x of the model is N * x particles, the propensity of a reaction is N \
+times its kinetic law, and a firing changes an amount by the stoichiometry over N. Every \
+value stays in the units of the model. The initial amounts must be whole numbers of \
+particles. The simulation is the exact one of the particles for kinetic laws of the order 0 \
+and 1, and differs from it by terms of the order 1/N for laws of a higher order. Without it \
+the amounts of the model are the particles. A curator uses the setting of the modeler";
+
+/// Reads a system size: a positive and finite number.
+fn system_size(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(size) if size.is_finite() && size > 0.0 => Ok(size),
+        _ => Err("the system size is a positive and finite number".to_string()),
+    }
+}
+
 #[derive(Args)]
 struct SimulationArgs {
     /// The method of the simulation.
@@ -95,6 +114,9 @@ struct SimulationArgs {
     /// What a negative kinetic law does with the method of Gillespie.
     #[arg(long, value_enum, default_value = "error", long_help = NEGATIVE_PROPENSITY_HELP)]
     negative_propensity: NegativePropensity,
+    /// The particles of one unit of the amounts of the model, with the method of Gillespie.
+    #[arg(long, value_name = "N", value_parser = system_size, allow_negative_numbers = true, long_help = SYSTEM_SIZE_HELP)]
+    system_size: Option<f64>,
 }
 
 #[derive(Args)]
@@ -211,6 +233,9 @@ struct CuratorArgs {
     /// What a negative kinetic law does with the method of Gillespie.
     #[arg(long, value_enum, default_value = "error", long_help = NEGATIVE_PROPENSITY_HELP)]
     negative_propensity: NegativePropensity,
+    /// The particles of one unit of the amounts of the model, with the method of Gillespie.
+    #[arg(long, value_name = "N", value_parser = system_size, allow_negative_numbers = true, long_help = SYSTEM_SIZE_HELP)]
+    system_size: Option<f64>,
     /// The significance level.
     #[arg(long, default_value_t = 0.05)]
     alpha: f64,
@@ -333,6 +358,7 @@ fn setup(simulation: &SimulationArgs, output: &OutputArgs) -> Result<Setup> {
         threads: simulation.threads,
         values: values(&simulation.values)?,
         negative_propensity: negative_propensity(simulation.negative_propensity),
+        system_size: simulation.system_size,
     })
 }
 
@@ -503,6 +529,7 @@ fn run_curator(args: &CuratorArgs) -> Result<bool> {
                 threads: args.threads,
                 values: values(&args.values)?,
                 negative_propensity: negative_propensity(args.negative_propensity),
+                system_size: args.system_size,
             };
             let mut simulator = Simulator::new(&read(model)?, &setup)?;
             let mut sample = simulator.sample();

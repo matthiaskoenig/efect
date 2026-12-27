@@ -76,6 +76,15 @@ pub struct Setup {
     /// method ignores it.
     #[serde(skip_serializing_if = "NegativePropensity::is_error")]
     pub negative_propensity: NegativePropensity,
+    /// The system size of the method of Gillespie: the number of particles which one unit of
+    /// the amounts of the model stands for, a positive and finite number. An amount `x` of
+    /// the model is `system_size * x` particles, the propensity of a reaction is
+    /// `system_size` times its kinetic law at the values of the model, and a firing changes
+    /// an amount by the stoichiometry over `system_size`. Every value stays in the units of
+    /// the model. `None` is the model as it is written: its amounts are the particles. The
+    /// deterministic method ignores it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_size: Option<f64>,
 }
 
 impl Default for Setup {
@@ -88,6 +97,7 @@ impl Default for Setup {
             threads: None,
             values: Vec::new(),
             negative_propensity: NegativePropensity::Error,
+            system_size: None,
         }
     }
 }
@@ -185,6 +195,13 @@ impl Simulator {
                 "the simulation times ascend from the time 0 on".into(),
             ));
         }
+        if let Some(size) = setup.system_size
+            && !(size.is_finite() && size > 0.0)
+        {
+            return Err(Error::Setup(format!(
+                "the system size is a positive and finite number, not {size}"
+            )));
+        }
         let model = |e: &dyn std::fmt::Display| Error::Model(e.to_string());
         let runtime = NativeRuntime::new(None, ModuleCache::Default).map_err(|e| model(&e))?;
         let loaded = Arc::new(
@@ -231,6 +248,7 @@ impl Simulator {
                     NegativePropensity::Error => sbmlsim_abi::NegativePropensity::Error,
                     NegativePropensity::Reverse => sbmlsim_abi::NegativePropensity::Reverse,
                 },
+                system_size: setup.system_size,
                 ..IntegratorSettings::default()
             },
             seed: Some(setup.seed),

@@ -275,8 +275,12 @@ random in a replicate:
 The events of a model execute with either method. With the method `gillespie` a kinetic law
 is a propensity and must not be negative: a negative one ends the replicate with an error,
 unless the setup asks to fire it in reverse ([Net rates](cli.md#net-rates)), which simulates
-the net rate of a reversible reaction and not its two directions. A report holds no setup, so
-the method and this setting belong to what a modeler publishes with the model.
+the net rate of a reversible reaction and not its two directions. An amount is a number of
+particles, which a firing changes by the stoichiometry of its reaction: a model of rate
+equations with amounts on the scale of concentrations runs with a system size
+([System size](cli.md#system-size)), the particles which one unit of its amounts stands for,
+which sets the noise of the simulation. A report holds no setup, so the method and these two
+settings belong to what a modeler publishes with the model.
 
 A replicate is a function of the seed and its index alone. It does not depend on the number of
 threads or workers, on the replicates simulated before it, or on whether it runs natively or

@@ -215,6 +215,113 @@ fn a_setup_is_written_without_the_default_of_the_negative_propensity() {
     assert_eq!(serde_json::from_str::<Setup>(&text).unwrap(), reverse);
 }
 
+/// A production of the rate 1 and a loss of the rate `0.1 X`, from the amount 0.5: amounts
+/// on the scale of concentrations, with the steady state 10.
+const RATE_EQUATION: &str = include_str!("models/rate_equation.xml");
+
+#[test]
+fn a_system_size_runs_a_model_of_rate_equations_as_a_model_of_particles() {
+    let times = vec![0.0, 10.0, 100.0];
+    let setup = |system_size| Setup {
+        times: times.clone(),
+        seed: 2,
+        system_size,
+        ..Setup::default()
+    };
+    assert_eq!(Setup::default().system_size, None);
+    // as it is written the model has half a particle, which a loss at the amount 0.5 takes below
+    // zero: it happens in one of these replicates
+    let particles = Simulator::new(RATE_EQUATION, &setup(None)).unwrap();
+    let error = particles.replicates(0..64).unwrap_err().to_string();
+    assert!(
+        error.contains("takes the amount of X from 0.5 to -0.5"),
+        "{error}"
+    );
+    // with 10 particles per unit the 0.5 are 5 particles, and the values stay in the units
+    // of the model, as whole numbers of particles
+    let omega = 10.0;
+    let scaled = Simulator::new(RATE_EQUATION, &setup(Some(omega))).unwrap();
+    let n = 4000;
+    let values = scaled.replicates(0..n).unwrap();
+    assert!(values.chunks(3).all(|row| row[0] == 0.5));
+    assert!(
+        values
+            .iter()
+            .all(|x| *x >= 0.0 && (x * omega - (x * omega).round()).abs() < 1e-9)
+    );
+    // the laws are of the order 0 and 1, so this is the process of the particles: at the
+    // time t their number is binomial of the 5 at the start and Poisson of the ones
+    // produced, with the mean of the rate equation and a variance which falls with 1/omega
+    for (t, time) in times.iter().enumerate().skip(1) {
+        let left = (-0.1 * time).exp();
+        let mean_expected = 10.0 * (1.0 - left) + 0.5 * left;
+        let variance_expected = (10.0 * (1.0 - left) + 0.5 * left * (1.0 - left)) / omega;
+        let column: Vec<f64> = values.chunks(3).map(|row| row[t]).collect();
+        let mean = column.iter().sum::<f64>() / n as f64;
+        let variance = column.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64;
+        let tolerance = 5.0 * (variance_expected / n as f64).sqrt();
+        assert!(
+            (mean - mean_expected).abs() <= tolerance,
+            "mean {mean} for {mean_expected} at {time}"
+        );
+        assert!(
+            (variance / variance_expected - 1.0).abs() < 0.15,
+            "variance {variance} for {variance_expected} at {time}"
+        );
+    }
+    // the firings grow with the system size: about 2 * omega * 100 of a replicate
+    let firings = scaled.throughput().firings.unwrap() as f64 / n as f64;
+    assert!((1700.0..2100.0).contains(&firings), "{firings}");
+    // the system size 1 is the model as it is written
+    let one = Simulator::new(RATE_EQUATION, &setup(Some(1.0))).unwrap();
+    assert!(one.replicates(0..64).is_err());
+    // the deterministic method ignores the setting
+    let ode = |system_size| {
+        let setup = Setup {
+            method: Method::Deterministic,
+            ..setup(system_size)
+        };
+        let simulator = Simulator::new(RATE_EQUATION, &setup).unwrap();
+        simulator.replicates(0..1).unwrap()
+    };
+    assert_eq!(ode(Some(omega)), ode(None));
+}
+
+#[test]
+fn a_system_size_is_a_positive_and_finite_number() {
+    for size in [0.0, -10.0, f64::NAN, f64::INFINITY] {
+        for method in [Method::Gillespie, Method::Deterministic] {
+            let setup = Setup {
+                method,
+                times: vec![0.0, 1.0],
+                system_size: Some(size),
+                ..Setup::default()
+            };
+            let error = Simulator::new(RATE_EQUATION, &setup).err().unwrap();
+            assert!(matches!(error, efect_sim::Error::Setup(_)), "{error}");
+            assert!(error.to_string().contains("the system size"), "{error}");
+        }
+    }
+}
+
+#[test]
+fn a_setup_is_written_without_a_system_size_which_is_not_set() {
+    let setup = Setup {
+        times: vec![0.0, 1.0],
+        ..Setup::default()
+    };
+    let text = serde_json::to_string(&setup).unwrap();
+    assert!(!text.contains("system_size"), "{text}");
+    assert_eq!(serde_json::from_str::<Setup>(&text).unwrap(), setup);
+    let scaled = Setup {
+        system_size: Some(100.0),
+        ..setup
+    };
+    let text = serde_json::to_string(&scaled).unwrap();
+    assert!(text.contains(r#""system_size":100.0"#), "{text}");
+    assert_eq!(serde_json::from_str::<Setup>(&text).unwrap(), scaled);
+}
+
 #[test]
 fn an_event_executes_in_a_replicate_of_gillespie() {
     // the second dose of the example is an event at the time 12, with an output time

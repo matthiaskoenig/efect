@@ -60,6 +60,7 @@ The setup of the simulation:
 | `--seed SEED` | the seed of the replicates (default 0) |
 | `--set ID=VALUE` | a value set before the initialization of the model, repeatable |
 | `--negative-propensity error` (default), `reverse` | what a negative kinetic law does with the method of Gillespie, see [Net rates](#net-rates) |
+| `--system-size N` | the particles which one unit of the amounts of the model stands for, with the method of Gillespie, see [System size](#system-size). Without it the amounts are the particles |
 | `--threads N` | the number of threads, every CPU by default |
 
 The test:
@@ -207,10 +208,10 @@ p-value:   1.000000 at the significance level 0.05
 reproduced
 ```
 
-Options: `--method`, `--seed`, `--set`, `--negative-propensity`, `--threads` as for the
-modeler, `--alpha` (the significance level, 0.05), `--ecf-periods`, `--tolerance`,
+Options: `--method`, `--seed`, `--set`, `--negative-propensity`, `--system-size`, `--threads`
+as for the modeler, `--alpha` (the significance level, 0.05), `--ecf-periods`, `--tolerance`,
 `--sampling-seed` and `--json`. A report does not hold the setup of its simulations: a curator
-gives the method and the negative propensity of the modeler.
+gives the method, the negative propensity and the system size of the modeler.
 
 ## simulate
 
@@ -264,6 +265,66 @@ as a forward one does, and the deterministic method ignores the setting.
 
 The setting is part of the setup like the method: `efect modeler`, `efect curator` and
 `efect simulate` take it, and a curator uses the one of the modeler.
+
+## System size
+
+A model of rate equations has amounts on the scale of concentrations, and a firing of the
+method of Gillespie changes an amount by the stoichiometry of its reaction, one whole
+particle. The model `rate_equation.xml` of the tests is one: a production of the rate 1 and
+a loss of the rate `0.1 * X`, from `X = 0.5`. A loss which fires at 0.5 takes the amount
+below zero, which ends the run:
+
+```console
+$ efect simulate crates/sim/tests/models/rate_equation.xml --end 100 --steps 2 -n 100
+error: the sample source failed: the replicate 15 failed: integration failed at t = 1.6066989029915906 (flag -1006): the reaction loss takes the amount of X from 0.5 to -0.5: the amount is no whole number of particles, and the firing takes more of them than there are
+```
+
+`--system-size N` runs such a model as it is written, with the number `N` of particles which
+one unit of its amounts stands for:
+
+| | without | with `--system-size N` |
+|---|---|---|
+| a value `x` of the model | `x` particles | `N * x` particles |
+| the propensity of a reaction with the kinetic law `v` | `v(x)` | `N * v(x)`, the law at the values of the model |
+| one firing | changes `x` by the stoichiometry | changes `x` by the stoichiometry over `N` |
+| the values of the sample and of the report | in the units of the model | in the units of the model |
+
+```console
+$ efect simulate crates/sim/tests/models/rate_equation.xml --end 100 --steps 2 -n 100 --system-size 10 -s rate_equation.csv
+100 replicates: rate_equation.csv
+$ head -4 rate_equation.csv
+replicate,time,X
+0,0,0.5
+0,50,11.4
+0,100,10.1
+```
+
+With 10 particles per unit the 0.5 of the start are 5 particles and the amounts move in
+steps of 0.1. What to know about the setting:
+
+- **The initial amounts must be whole numbers of particles.** Nothing is rounded: an amount
+  which is a part of a particle (0.5 with the system size 3) ends the run at the firing which
+  takes it below zero, with the amount in the units of the model and in particles. Choose a
+  system size for which `N * x` is a whole number for every initial amount.
+- **It sets the noise.** The mean of an amount follows the rate equation as `N` grows, and
+  its standard deviation falls as `1 / sqrt(N)`. The firings of a run, and its time, grow in
+  proportion to `N`. A model of rate equations does not state its system size, so it is a
+  choice of the modeler, and a report is the report of the model with this system size.
+- **What is exact.** The simulation is the exact one of the process defined above. For
+  kinetic laws of mass action of the order 0 and 1, and of the second order in two different
+  species, this is the process of the particles. A law of a higher order in one species
+  (`k * x^2`) has the power of the rate equation in place of the falling factorial of the
+  particles, a difference of the order `1 / N`. A law which is no mass action defines its
+  propensity by this rule and by nothing else.
+- **What is not scaled.** Parameters, the sizes of compartments and boundary and constant
+  species are read in the units of the model, and no rate constant is converted.
+
+The deterministic method ignores the setting. It combines with `--negative-propensity
+reverse`, and like it is part of the setup: `efect modeler`, `efect curator` and
+`efect simulate` take it, and a curator uses the one of the modeler. The examples
+[`banerjee2008`, `liu2012` and `lo2005`](examples.md#the-cases-of-biomodels) are models of
+BioModels which run with it, and the documentation of sbmlsim-core has the details
+([System size](https://matthiaskoenig.github.io/sbmlsim-core/stochastic/#system-size)).
 
 ## test
 
