@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: ./.github/actions/wasi-sdk
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
@@ -31,7 +30,6 @@ jobs:
       UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@v6
-      - uses: ./.github/actions/wasi-sdk
       - uses: Swatinem/rust-cache@v2
       - uses: astral-sh/setup-uv@v7
       - run: uv sync

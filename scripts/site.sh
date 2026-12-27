@@ -6,7 +6,7 @@
 #     scripts/site.sh [directory]        (default: pages/)
 #
 # The content of the directory is what the branch gh-pages holds. It needs the Rust
-# toolchain with WASI_SDK_PATH (for js/efect.wasm), `npm install` in web/ and zensical
+# toolchain (for js/efect.wasm), `npm install` in web/ and zensical
 # (`pip install zensical`, or ZENSICAL=path/to/zensical).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"

@@ -9,11 +9,10 @@ The command line is not part of the package: it is the binary `efect` of `crates
 ## Install
 
 The package is not released yet. It is built from the repository with
-[maturin](https://www.maturin.rs), which needs the Rust toolchain and, for the engine of
-sbmlsim-core, the WASI SDK:
+[maturin](https://www.maturin.rs), which needs the Rust toolchain and a C compiler
+(see [Install](install.md)):
 
 ```bash
-export WASI_SDK_PATH=$HOME/opt/wasi-sdk
 uv venv --python 3.12 .venv && source .venv/bin/activate
 uv pip install maturin numpy
 maturin develop --release
