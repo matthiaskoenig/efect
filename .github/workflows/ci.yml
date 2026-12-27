@@ -60,7 +60,8 @@ jobs:
       - run: uv run --no-sync ruff check
       - run: uv run --no-sync ruff format --check
       # -rs lists the skipped tests with their reason; the tests run on every core
-      - run: |
+      - name: The tests
+        run: |
           # shellcheck disable=SC2086 # the arguments of the part
           uv run --no-sync pytest -q -rs -n auto --durations=5 $TESTS
       - name: The tests of sde-core ran

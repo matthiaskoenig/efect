@@ -59,7 +59,7 @@ and *accepted* is the EFECT sample size of the example in the repository.
 | `immigration_death` | 51 | -0.497 | -0.498 | 5.83 | 7.40 | 9&#8239;727 | 10&#8239;176 |
 | `seir` | 255 | -0.500 | -0.502 | 6.30 | 7.77 | 10&#8239;730 | 11&#8239;304 |
 | `chain` | 204 | -0.500 | -0.500 | 6.11 | 7.99 | 11&#8239;352 | 11&#8239;684 |
-| `dosing` | 102 | -0.500 | -0.505 | 5.86 | 7.64 | 10&#8239;365 | 11&#8239;430 |
+| `dosing` | 102 | -0.499 | -0.499 | 5.86 | 7.63 | 10&#8239;361 | 11&#8239;430 |
 | `banerjee2008` | 153 | -0.501 | -0.503 | 5.96 | 7.61 | 10&#8239;305 | 11&#8239;026 |
 | `liu2012` | 408 | -0.501 | -0.503 | 6.42 | 7.91 | 11&#8239;121 | 12&#8239;058 |
 | `lo2005` | 1734 | -0.499 | -0.500 | 6.02 | 7.88 | 11&#8239;049 | 12&#8239;144 |
@@ -77,7 +77,7 @@ and *accepted* is the EFECT sample size of the example in the repository.
 
 <!-- table: scaling-summary -->
 - 17 examples, 10 seeds each, the sizes 250, 500, 1000, 2000, 4000, 8000, 16000.
-- Exponent of the mean: -0.501 to -0.497; of the statistic \(c\): -0.505 to -0.495.
+- Exponent of the mean: -0.501 to -0.497; of the statistic \(c\): -0.504 to -0.495.
 - \(c \sqrt{n}\): 7.01 to 7.99, the median 7.35. The size \(n^{*}\) at which \(c\) meets the threshold 0.075: 8&#8239;747 to 11&#8239;352.
 - One size for every model, from the median constant and the margin 1.06: 10&#8239;172. The accepted sizes of the examples are 9&#8239;078 to 12&#8239;144, which is 0.89 to 1.19 times this size.
 - 17 of the 17 examples are accepted by the first test after the pilot.
@@ -354,7 +354,7 @@ table less the 1000 calibration replicates.
 <!-- table: cost-summary -->
 - Schedule `pilot` against `doubling`, all 17 examples: 177&#8239;472 against 186&#8239;662 replicates (-4.9 %), and 2 tests of a sample against 5 to 6.
 - The test `ks` simulates 29 to 39 % of the replicates of the test `efect`, the test `joint` with its calibration 35 to 46 %.
-- The run of the modeler with the schedule `pilot` takes 17 to 153 % of the time of the schedule `doubling`, and less in 10 of the 17 examples (one run each, three for the examples of the performance page).
+- The run of the modeler with the schedule `pilot` takes 31 to 153 % of the time of the schedule `doubling`, and less in 12 of the 17 examples (one run each, three for the examples of the performance page).
 <!-- /table -->
 
 The report of the test `efect` holds 100 complex numbers per cell. The report of the test
@@ -376,7 +376,9 @@ uv run scripts/methods_doc.py
 ```
 
 The studies need the Python package built from the repository, with scipy
-([CONTRIBUTING.md](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md#build-from-the-repository)). They are deterministic: every model, seed and permutation is fixed
-in the scripts. `validation_study.py` takes the names of its parts as arguments
-(`agreement`, `calibration`, `power`, `cost`, `seeds`, `dependence`). The calibration and the power
-each take about half an hour on a desktop with 20 threads.
+([CONTRIBUTING.md](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md#build-from-the-repository)).
+They are deterministic: every model, seed and permutation is fixed in the scripts, and only
+the times of the part `cost` differ between two runs. `validation_study.py` takes the names
+of its parts as arguments (`agreement`, `calibration`, `power`, `cost`, `seeds`,
+`dependence`). On a desktop with 20 threads the calibration takes about 10 minutes and the
+power about 25 minutes.
