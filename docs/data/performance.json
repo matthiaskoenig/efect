@@ -1,206 +1,1071 @@
 {
- "about": "The measurements of docs/performance.md, in milliseconds unless a name says otherwise. scripts/performance_doc.py writes the tables and the figures of the page from this file.",
- "examples": [
-  "immigration_death",
-  "seir",
-  "bistable"
- ],
- "versions": [
-  "baseline",
-  "bit preserving",
-  "with bucket sums"
- ],
- "current": {
-  "native_all_threads": {
-   "compile the model": [1.1, 1.5, 1.4],
-   "simulate the replicates": [22.0, 3332.0, 122.0],
-   "append and round the sample": [1.5, 12.3, 12.5],
-   "draw the halves": [4.7, 5.5, 22.1],
-   "evaluate the ECF rows": [12.8, 59.4, 94.0],
-   "sum the halves, distances": [71.4, 395.0, 534.0],
-   "ECFs of the report": [2.0, 12.2, 4.1],
-   "write the report": [0.5, 3.7, 1.0],
-   "fastest whole run": [117.0, 3823.0, 793.0]
+ "about": "The measurements of docs/performance.md, written by scripts/performance_study.py: the median, the smallest and the largest time of its runs in milliseconds. scripts/performance_doc.py writes the tables and the figures of the page from this file.",
+ "tests": {
+  "machine": {
+   "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+   "threads": 20,
+   "system": "Linux x86_64",
+   "python": "3.12.16",
+   "date": "2026-12-27"
   },
-  "native_one_thread": {
-   "compile the model": [0.8, 1.1, 1.1],
-   "simulate the replicates": [229.0, 37384.0, 1139.0],
-   "append and round the sample": [4.2, 25.5, 93.2],
-   "draw the halves": [4.5, 5.1, 18.0],
-   "evaluate the ECF rows": [133.0, 721.0, 1032.0],
-   "sum the halves, distances": [570.0, 2953.0, 3700.0],
-   "ECFs of the report": [20.7, 110.0, 38.2],
-   "write the report": [0.4, 2.4, 0.9],
-   "fastest whole run": [964.0, 41294.0, 6059.0]
-  },
-  "node": {
-   "append and round the sample": [4.5, 22.8, 126.0],
-   "test for reproducibility": [1066.0, 5634.0, 7420.0],
-   "ECFs of the report": [33.3, 170.0, 59.9],
-   "total": [1107.0, 5827.0, 7615.0]
-  },
-  "page": {
-   "compile": [284.0, 297.0, 289.0],
-   "load": [155.0, 174.0, 158.0],
-   "simulation": [73.0, 5215.0, 286.0],
-   "analysis": [312.0, 1002.0, 1351.0],
-   "fastest whole run": [852.0, 6859.0, 2210.0]
-  },
-  "simulation_engine": [
-   {"run": "`immigration_death`, all threads", "before": 25.1, "engine_0_107_0": 22.0, "change": "-12 %"},
-   {"run": "`seir`, all threads", "before": 3781.0, "engine_0_107_0": 3332.0, "change": "-12 %"},
-   {"run": "`bistable`, all threads (deterministic)", "before": 134.0, "engine_0_107_0": 122.0, "change": "within the noise"},
-   {"run": "`immigration_death`, one thread", "before": 272.0, "engine_0_107_0": 229.0, "change": "-16 %"},
-   {"run": "`seir`, one thread", "before": 39340.0, "engine_0_107_0": 37384.0, "change": "-5 %"},
-   {"run": "`bistable`, one thread (deterministic)", "before": 1156.0, "engine_0_107_0": 1139.0, "change": "-1 %"}
-  ]
- },
- "history": {
-  "native_all_threads": {
+  "runs": 7,
+  "threads": 20,
+  "examples": {
    "immigration_death": {
-    "compile the model": [1.0, 1.0, 1.0],
-    "simulate the replicates": [25.3, 24.9, 25.6],
-    "append and round the sample": [69.2, 1.5, 1.4],
-    "draw the halves": [15.3, 4.7, 4.8],
-    "evaluate the ECF rows": [28.2, 13.7, 12.8],
-    "sum the halves, distances": [237.0, 132.0, 71.7],
-    "ECFs of the report": [56.0, 2.1, 2.0],
-    "write the report": [0.5, 0.5, 0.5],
-    "analysis": [406.0, 155.0, 93.0],
-    "fastest whole run": [435.0, 181.0, 121.0]
+    "efect": {
+     "replicates": 10176,
+     "report_bytes": 216997,
+     "modeler": {
+      "compile": {
+       "median": 2.232,
+       "min": 1.474,
+       "max": 2.886
+      },
+      "simulation": {
+       "median": 44.722,
+       "min": 38.737,
+       "max": 66.254
+      },
+      "analysis": {
+       "median": 35.701,
+       "min": 31.56,
+       "max": 48.493
+      },
+      "process": {
+       "median": 86.394,
+       "min": 80.308,
+       "max": 122.078
+      }
+     },
+     "curator_replicates": 10176,
+     "curator": {
+      "compile": {
+       "median": 2.23,
+       "min": 1.483,
+       "max": 2.302
+      },
+      "simulation": {
+       "median": 41.688,
+       "min": 26.604,
+       "max": 53.645
+      },
+      "analysis": {
+       "median": 40.854,
+       "min": 32.234,
+       "max": 57.009
+      },
+      "process": {
+       "median": 100.572,
+       "min": 74.473,
+       "max": 109.559
+      }
+     },
+     "reproduced": true
+    },
+    "ks": {
+     "replicates": 3050,
+     "report_bytes": 26272,
+     "modeler": {
+      "compile": {
+       "median": 2.136,
+       "min": 1.389,
+       "max": 2.332
+      },
+      "simulation": {
+       "median": 13.286,
+       "min": 9.161,
+       "max": 20.452
+      },
+      "analysis": {
+       "median": 1.773,
+       "min": 1.538,
+       "max": 1.831
+      },
+      "process": {
+       "median": 19.026,
+       "min": 14.798,
+       "max": 26.462
+      }
+     },
+     "curator_replicates": 3050,
+     "curator": {
+      "compile": {
+       "median": 1.371,
+       "min": 1.299,
+       "max": 2.159
+      },
+      "simulation": {
+       "median": 16.331,
+       "min": 9.496,
+       "max": 18.795
+      },
+      "analysis": {
+       "median": 1.388,
+       "min": 1.292,
+       "max": 1.479
+      },
+      "process": {
+       "median": 21.334,
+       "min": 14.72,
+       "max": 23.862
+      }
+     },
+     "reproduced": true
+    },
+    "joint": {
+     "replicates": 4146,
+     "report_bytes": 296017,
+     "modeler": {
+      "compile": {
+       "median": 2.238,
+       "min": 1.486,
+       "max": 2.545
+      },
+      "simulation": {
+       "median": 15.278,
+       "min": 11.15,
+       "max": 18.137
+      },
+      "analysis": {
+       "median": 7.695,
+       "min": 6.167,
+       "max": 9.065
+      },
+      "process": {
+       "median": 24.582,
+       "min": 21.287,
+       "max": 32.869
+      }
+     },
+     "curator_replicates": 3146,
+     "curator": {
+      "compile": {
+       "median": 1.44,
+       "min": 1.321,
+       "max": 2.019
+      },
+      "simulation": {
+       "median": 7.691,
+       "min": 7.612,
+       "max": 11.657
+      },
+      "analysis": {
+       "median": 3.844,
+       "min": 3.606,
+       "max": 5.403
+      },
+      "process": {
+       "median": 16.853,
+       "min": 16.277,
+       "max": 23.594
+      }
+     },
+     "reproduced": true
+    }
    },
    "seir": {
-    "compile the model": [1.3, 1.4, 1.2],
-    "simulate the replicates": [3942.0, 3862.0, 3860.0],
-    "append and round the sample": [313.0, 12.8, 13.8],
-    "draw the halves": [18.7, 5.9, 6.1],
-    "evaluate the ECF rows": [146.0, 64.0, 61.5],
-    "sum the halves, distances": [1337.0, 755.0, 403.0],
-    "ECFs of the report": [320.0, 12.3, 13.2],
-    "write the report": [2.2, 2.0, 3.7],
-    "analysis": [2138.0, 852.0, 501.0],
-    "fastest whole run": [6082.0, 4718.0, 4373.0]
+    "efect": {
+     "replicates": 11304,
+     "report_bytes": 1076301,
+     "modeler": {
+      "compile": {
+       "median": 2.774,
+       "min": 1.792,
+       "max": 3.004
+      },
+      "simulation": {
+       "median": 4046.497,
+       "min": 3664.711,
+       "max": 5053.232
+      },
+      "analysis": {
+       "median": 300.989,
+       "min": 281.72,
+       "max": 375.034
+      },
+      "process": {
+       "median": 4370.287,
+       "min": 3961.301,
+       "max": 5448.219
+      }
+     },
+     "curator_replicates": 11304,
+     "curator": {
+      "compile": {
+       "median": 2.262,
+       "min": 2.199,
+       "max": 2.487
+      },
+      "simulation": {
+       "median": 4983.244,
+       "min": 4962.415,
+       "max": 5076.597
+      },
+      "analysis": {
+       "median": 175.626,
+       "min": 171.168,
+       "max": 177.161
+      },
+      "process": {
+       "median": 5196.327,
+       "min": 5171.991,
+       "max": 5281.992
+      }
+     },
+     "reproduced": true
+    },
+    "ks": {
+     "replicates": 3694,
+     "report_bytes": 225695,
+     "modeler": {
+      "compile": {
+       "median": 2.467,
+       "min": 2.344,
+       "max": 3.127
+      },
+      "simulation": {
+       "median": 1618.926,
+       "min": 1599.256,
+       "max": 1625.583
+      },
+      "analysis": {
+       "median": 9.056,
+       "min": 8.644,
+       "max": 9.458
+      },
+      "process": {
+       "median": 1633.814,
+       "min": 1614.456,
+       "max": 1641.229
+      }
+     },
+     "curator_replicates": 3694,
+     "curator": {
+      "compile": {
+       "median": 2.397,
+       "min": 2.226,
+       "max": 3.071
+      },
+      "simulation": {
+       "median": 1663.241,
+       "min": 1600.911,
+       "max": 1728.226
+      },
+      "analysis": {
+       "median": 12.171,
+       "min": 10.929,
+       "max": 12.336
+      },
+      "process": {
+       "median": 1688.459,
+       "min": 1626.317,
+       "max": 1756.113
+      }
+     },
+     "reproduced": true
+    },
+    "joint": {
+     "replicates": 4170,
+     "report_bytes": 301715,
+     "modeler": {
+      "compile": {
+       "median": 3.57,
+       "min": 3.373,
+       "max": 9.756
+      },
+      "simulation": {
+       "median": 1840.997,
+       "min": 1825.075,
+       "max": 1864.83
+      },
+      "analysis": {
+       "median": 18.663,
+       "min": 16.778,
+       "max": 20.146
+      },
+      "process": {
+       "median": 1867.339,
+       "min": 1855.033,
+       "max": 1893.4
+      }
+     },
+     "curator_replicates": 3170,
+     "curator": {
+      "compile": {
+       "median": 3.404,
+       "min": 1.796,
+       "max": 3.51
+      },
+      "simulation": {
+       "median": 1387.166,
+       "min": 1360.426,
+       "max": 1554.654
+      },
+      "analysis": {
+       "median": 11.678,
+       "min": 9.174,
+       "max": 12.678
+      },
+      "process": {
+       "median": 1413.806,
+       "min": 1383.936,
+       "max": 1577.332
+      }
+     },
+     "reproduced": true
+    }
    },
    "bistable": {
-    "compile the model": [1.4, 2.0, 2.0],
-    "simulate the replicates": [138.0, 177.0, 176.0],
-    "append and round the sample": [97.4, 17.0, 18.2],
-    "draw the halves": [75.0, 32.0, 31.4],
-    "evaluate the ECF rows": [235.0, 133.0, 138.0],
-    "sum the halves, distances": [2202.0, 1513.0, 793.0],
-    "ECFs of the report": [111.0, 5.3, 5.8],
-    "write the report": [0.9, 1.3, 1.5],
-    "analysis": [2722.0, 1701.0, 987.0],
-    "fastest whole run": [2861.0, 1884.0, 1166.0]
+    "efect": {
+     "replicates": 9906,
+     "report_bytes": 409688,
+     "modeler": {
+      "compile": {
+       "median": 2.623,
+       "min": 2.5,
+       "max": 3.689
+      },
+      "simulation": {
+       "median": 173.069,
+       "min": 169.409,
+       "max": 182.196
+      },
+      "analysis": {
+       "median": 324.027,
+       "min": 316.202,
+       "max": 336.026
+      },
+      "process": {
+       "median": 509.8,
+       "min": 499.15,
+       "max": 519.669
+      }
+     },
+     "curator_replicates": 9906,
+     "curator": {
+      "compile": {
+       "median": 2.638,
+       "min": 2.474,
+       "max": 3.712
+      },
+      "simulation": {
+       "median": 170.71,
+       "min": 168.223,
+       "max": 178.461
+      },
+      "analysis": {
+       "median": 287.576,
+       "min": 283.284,
+       "max": 292.665
+      },
+      "process": {
+       "median": 472.543,
+       "min": 468.631,
+       "max": 487.211
+      }
+     },
+     "reproduced": true
+    },
+    "ks": {
+     "replicates": 3326,
+     "report_bytes": 261025,
+     "modeler": {
+      "compile": {
+       "median": 3.337,
+       "min": 2.618,
+       "max": 3.571
+      },
+      "simulation": {
+       "median": 55.196,
+       "min": 51.924,
+       "max": 58.067
+      },
+      "analysis": {
+       "median": 11.245,
+       "min": 10.657,
+       "max": 12.34
+      },
+      "process": {
+       "median": 73.258,
+       "min": 69.825,
+       "max": 77.509
+      }
+     },
+     "curator_replicates": 3326,
+     "curator": {
+      "compile": {
+       "median": 2.444,
+       "min": 2.171,
+       "max": 3.146
+      },
+      "simulation": {
+       "median": 51.363,
+       "min": 50.651,
+       "max": 59.368
+      },
+      "analysis": {
+       "median": 9.396,
+       "min": 8.677,
+       "max": 9.991
+      },
+      "process": {
+       "median": 72.74,
+       "min": 69.273,
+       "max": 78.076
+      }
+     },
+     "reproduced": true
+    },
+    "joint": {
+     "replicates": 4146,
+     "report_bytes": 300443,
+     "modeler": {
+      "compile": {
+       "median": 3.247,
+       "min": 2.293,
+       "max": 3.472
+      },
+      "simulation": {
+       "median": 65.957,
+       "min": 64.795,
+       "max": 69.574
+      },
+      "analysis": {
+       "median": 14.753,
+       "min": 14.127,
+       "max": 15.258
+      },
+      "process": {
+       "median": 89.002,
+       "min": 85.377,
+       "max": 91.325
+      }
+     },
+     "curator_replicates": 3146,
+     "curator": {
+      "compile": {
+       "median": 2.892,
+       "min": 2.203,
+       "max": 3.08
+      },
+      "simulation": {
+       "median": 50.152,
+       "min": 49.571,
+       "max": 51.679
+      },
+      "analysis": {
+       "median": 9.919,
+       "min": 9.358,
+       "max": 10.937
+      },
+      "process": {
+       "median": 69.7,
+       "min": 68.936,
+       "max": 71.024
+      }
+     },
+     "reproduced": true
+    }
    }
-  },
-  "native_one_thread": {
-   "immigration_death": {
-    "compile the model": [0.7, 0.7, 0.7],
-    "simulate the replicates": [264.0, 270.0, 279.0],
-    "append and round the sample": [67.4, 3.3, 3.5],
-    "draw the halves": [14.9, 4.4, 4.6],
-    "evaluate the ECF rows": [345.0, 123.0, 134.0],
-    "sum the halves, distances": [2159.0, 1014.0, 592.0],
-    "ECFs of the report": [55.5, 21.0, 21.3],
-    "write the report": [0.5, 0.5, 0.5],
-    "analysis": [2643.0, 1167.0, 756.0],
-    "fastest whole run": [2910.0, 1438.0, 1035.0]
-   },
-   "bistable": {
-    "compile the model": [1.1, 1.1, 1.2],
-    "simulate the replicates": [1154.0, 1158.0, 1164.0],
-    "append and round the sample": [89.9, 92.1, 95.3],
-    "draw the halves": [62.3, 17.6, 18.3],
-    "evaluate the ECF rows": [2777.0, 931.0, 940.0],
-    "sum the halves, distances": [17785.0, 6880.0, 3847.0],
-    "ECFs of the report": [106.0, 37.5, 38.8],
-    "write the report": [0.9, 0.8, 0.8],
-    "analysis": [20821.0, 7959.0, 4940.0],
-    "fastest whole run": [21984.0, 9122.0, 6136.0]
-   }
-  },
-  "node": {
-   "append and round the sample": [[112.0, 5.0, 4.0], [455.0, 24.0, 24.0], [126.0, 129.0, 134.0]],
-   "test for reproducibility": [[4767.0, 1855.0, 1037.0], [26960.0, 10706.0, 5654.0], [40579.0, 15168.0, 7380.0]],
-   "ECFs of the report": [[52.0, 35.0, 34.0], [270.0, 166.0, 170.0], [100.0, 62.0, 59.0]],
-   "total": [[4930.0, 1895.0, 1075.0], [27688.0, 10897.0, 5855.0], [40805.0, 15361.0, 7572.0]]
-  },
-  "page": {
-   "compile": [[60.0, 61.0, 61.0], [67.0, 55.0, 66.0], [62.0, 69.0, 64.0]],
-   "load": [[98.0, 92.0, 113.0], [131.0, 144.0, 130.0], [151.0, 132.0, 127.0]],
-   "simulation": [[76.0, 73.0, 79.0], [4918.0, 5084.0, 5261.0], [356.0, 310.0, 291.0]],
-   "analysis": [[755.0, 406.0, 301.0], [3605.0, 1569.0, 1068.0], [5353.0, 2450.0, 1440.0]],
-   "total": [[989.0, 632.0, 553.0], [8720.0, 6852.0, 6524.0], [5922.0, 2961.0, 1922.0]]
   }
  },
- "engine": {
-  "source": "bench/stochastic/replicates.json of sbmlsim-core at its commit 088da301 (https://github.com/matthiaskoenig/sbmlsim-core/blob/088da301/bench/stochastic/replicates.json): the fastest of five rounds of each run, on the machine of sbmlsim-core with 32 threads",
-  "runs": [
-   {"engine": "before", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 2.386729116, "firings_per_second": 15916926},
-   {"engine": "before", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 32, "replicates": 20000, "firings": 37989391, "seconds": 0.139197706, "firings_per_second": 272916789},
-   {"engine": "before", "model": "immigration_death", "reactions": 2, "host": "wasm", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 4.087077311, "firings_per_second": 9295002},
-   {"engine": "before", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 14.23274764, "firings_per_second": 140552},
-   {"engine": "before", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 32, "replicates": 100, "firings": 2000444, "seconds": 1.001840148, "firings_per_second": 1996770},
-   {"engine": "before", "model": "ring1000", "reactions": 1000, "host": "wasm", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 20.288090655, "firings_per_second": 98602},
-   {"engine": "before", "model": "ring100", "reactions": 100, "host": "native", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 6.753665605, "firings_per_second": 1479712},
-   {"engine": "before", "model": "ring100", "reactions": 100, "host": "native", "threads": 32, "replicates": 1000, "firings": 9993481, "seconds": 0.423847887, "firings_per_second": 23577989},
-   {"engine": "before", "model": "ring100", "reactions": 100, "host": "wasm", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 10.508146445, "firings_per_second": 951022},
-   {"engine": "before", "model": "ring10", "reactions": 10, "host": "native", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 2.076238902, "firings_per_second": 9631458},
-   {"engine": "before", "model": "ring10", "reactions": 10, "host": "native", "threads": 32, "replicates": 5000, "firings": 19997208, "seconds": 0.142425173, "firings_per_second": 140405011},
-   {"engine": "before", "model": "ring10", "reactions": 10, "host": "wasm", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 3.686957333, "firings_per_second": 5423770},
-   {"engine": "0.107.0", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 1.937777713, "firings_per_second": 19604618},
-   {"engine": "0.107.0", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 32, "replicates": 20000, "firings": 37989391, "seconds": 0.124787593, "firings_per_second": 304432437},
-   {"engine": "0.107.0", "model": "immigration_death", "reactions": 2, "host": "wasm", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 4.220586376, "firings_per_second": 9000975},
-   {"engine": "0.107.0", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 0.461938447, "firings_per_second": 4330542},
-   {"engine": "0.107.0", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 32, "replicates": 100, "firings": 2000444, "seconds": 0.039365562, "firings_per_second": 50817108},
-   {"engine": "0.107.0", "model": "ring1000", "reactions": 1000, "host": "wasm", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 0.773594074, "firings_per_second": 2585909},
-   {"engine": "0.107.0", "model": "ring100", "reactions": 100, "host": "native", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 1.360026231, "firings_per_second": 7348006},
-   {"engine": "0.107.0", "model": "ring100", "reactions": 100, "host": "native", "threads": 32, "replicates": 1000, "firings": 9993481, "seconds": 0.078243645, "firings_per_second": 127722590},
-   {"engine": "0.107.0", "model": "ring100", "reactions": 100, "host": "wasm", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 2.6158771400000003, "firings_per_second": 3820317},
-   {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "native", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 1.707177484, "firings_per_second": 11713608},
-   {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "native", "threads": 32, "replicates": 5000, "firings": 19997208, "seconds": 0.120692883, "firings_per_second": 165686721},
-   {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "wasm", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 3.835892163, "firings_per_second": 5213183}
-  ]
+ "page": {
+  "machine": {
+   "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+   "threads": 20,
+   "system": "Linux x86_64",
+   "python": "3.12.16",
+   "date": "2026-12-27"
+  },
+  "runs": 7,
+  "examples": {
+   "immigration_death": {
+    "efect": {
+     "replicates": 10176,
+     "compile": {
+      "median": 411.6,
+      "min": 324.7,
+      "max": 620.7
+     },
+     "load": {
+      "median": 206.9,
+      "min": 161.7,
+      "max": 223.1
+     },
+     "simulation": {
+      "median": 78.7,
+      "min": 76.0,
+      "max": 81.1
+     },
+     "analysis": {
+      "median": 176.8,
+      "min": 171.0,
+      "max": 190.2
+     },
+     "total": {
+      "median": 870.9,
+      "min": 781.6,
+      "max": 1112.7
+     }
+    },
+    "ks": {
+     "replicates": 3050,
+     "compile": {
+      "median": 449.5,
+      "min": 298.4,
+      "max": 604.5
+     },
+     "load": {
+      "median": 203.9,
+      "min": 174.2,
+      "max": 228.0
+     },
+     "simulation": {
+      "median": 54.0,
+      "min": 50.5,
+      "max": 76.0
+     },
+     "analysis": {
+      "median": 18.7,
+      "min": 16.1,
+      "max": 22.8
+     },
+     "total": {
+      "median": 723.8,
+      "min": 580.1,
+      "max": 872.5
+     }
+    },
+    "joint": {
+     "replicates": 4146,
+     "compile": {
+      "median": 430.1,
+      "min": 317.3,
+      "max": 608.2
+     },
+     "load": {
+      "median": 197.4,
+      "min": 185.7,
+      "max": 206.9
+     },
+     "simulation": {
+      "median": 52.6,
+      "min": 52.1,
+      "max": 54.6
+     },
+     "analysis": {
+      "median": 245.8,
+      "min": 230.9,
+      "max": 255.8
+     },
+     "total": {
+      "median": 915.9,
+      "min": 817.2,
+      "max": 1114.2
+     }
+    }
+   },
+   "seir": {
+    "efect": {
+     "replicates": 11304,
+     "compile": {
+      "median": 366.7,
+      "min": 318.6,
+      "max": 447.3
+     },
+     "load": {
+      "median": 206.7,
+      "min": 186.9,
+      "max": 229.9
+     },
+     "simulation": {
+      "median": 6272.2,
+      "min": 5125.9,
+      "max": 6528.0
+     },
+     "analysis": {
+      "median": 747.6,
+      "min": 629.1,
+      "max": 762.4
+     },
+     "total": {
+      "median": 7623.0,
+      "min": 6306.0,
+      "max": 7794.3
+     }
+    },
+    "ks": {
+     "replicates": 3694,
+     "compile": {
+      "median": 372.8,
+      "min": 357.2,
+      "max": 522.4
+     },
+     "load": {
+      "median": 213.0,
+      "min": 185.5,
+      "max": 218.6
+     },
+     "simulation": {
+      "median": 1803.8,
+      "min": 1775.5,
+      "max": 2057.9
+     },
+     "analysis": {
+      "median": 51.7,
+      "min": 43.8,
+      "max": 66.3
+     },
+     "total": {
+      "median": 2440.7,
+      "min": 2369.9,
+      "max": 2828.5
+     }
+    },
+    "joint": {
+     "replicates": 4170,
+     "compile": {
+      "median": 419.3,
+      "min": 297.6,
+      "max": 538.5
+     },
+     "load": {
+      "median": 187.9,
+      "min": 170.7,
+      "max": 227.5
+     },
+     "simulation": {
+      "median": 2066.5,
+      "min": 1987.4,
+      "max": 2121.9
+     },
+     "analysis": {
+      "median": 269.4,
+      "min": 255.6,
+      "max": 284.9
+     },
+     "total": {
+      "median": 2944.0,
+      "min": 2819.3,
+      "max": 3054.2
+     }
+    }
+   },
+   "bistable": {
+    "efect": {
+     "replicates": 9906,
+     "compile": {
+      "median": 439.1,
+      "min": 327.7,
+      "max": 611.1
+     },
+     "load": {
+      "median": 197.6,
+      "min": 164.9,
+      "max": 226.5
+     },
+     "simulation": {
+      "median": 238.7,
+      "min": 230.8,
+      "max": 254.9
+     },
+     "analysis": {
+      "median": 574.5,
+      "min": 562.6,
+      "max": 607.1
+     },
+     "total": {
+      "median": 1462.3,
+      "min": 1352.5,
+      "max": 1644.1
+     }
+    },
+    "ks": {
+     "replicates": 3326,
+     "compile": {
+      "median": 491.9,
+      "min": 391.2,
+      "max": 713.4
+     },
+     "load": {
+      "median": 194.3,
+      "min": 165.3,
+      "max": 230.7
+     },
+     "simulation": {
+      "median": 132.2,
+      "min": 112.7,
+      "max": 141.8
+     },
+     "analysis": {
+      "median": 49.0,
+      "min": 43.7,
+      "max": 54.4
+     },
+     "total": {
+      "median": 856.6,
+      "min": 763.3,
+      "max": 1081.4
+     }
+    },
+    "joint": {
+     "replicates": 4146,
+     "compile": {
+      "median": 445.6,
+      "min": 381.6,
+      "max": 573.6
+     },
+     "load": {
+      "median": 195.4,
+      "min": 188.0,
+      "max": 235.9
+     },
+     "simulation": {
+      "median": 133.2,
+      "min": 118.9,
+      "max": 157.3
+     },
+     "analysis": {
+      "median": 253.4,
+      "min": 252.0,
+      "max": 292.3
+     },
+     "total": {
+      "median": 1041.4,
+      "min": 979.0,
+      "max": 1187.7
+     }
+    }
+   }
+  }
  },
- "tests": {
-  "source": "scripts/validation_study.py cost: the fastest of three runs of a modeler with the Python package on all threads, and the test of a curator",
-  "runs": {
-   "efect doubling": {
-    "replicates of the modeler": [10320, 11294, 10110],
-    "simulation [ms]": [29.5, 4048.6, 169.1],
-    "analysis [ms]": [112.1, 543.1, 947.7],
-    "whole run [ms]": [141.7, 4591.6, 1116.8],
-    "report [kB]": [217.1, 1076.2, 409.8],
-    "replicates of the curator": [10320, 11294, 10110],
-    "analysis of the curator [ms]": [114.3, 744.3, 364.9]
+ "libssr": {
+  "machine": {
+   "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+   "threads": 20,
+   "system": "Linux x86_64",
+   "python": "3.12.16",
+   "date": "2026-12-27"
+  },
+  "example": "seir",
+  "runs": 7,
+  "reference_runs": 3,
+  "evaluations": 20,
+  "halves": 10,
+  "versions": {
+   "efect": "0.2.0",
+   "libssr": "0.0.1",
+   "numba": "0.68.1",
+   "numpy": "2.5.5",
+   "scipy": "1.18.1"
+  },
+  "settings": {
+   "one_thread": {
+    "numba": false,
+    "replicates": 11304,
+    "cells": 255,
+    "ecf_cells": 250,
+    "ecf_libssr_first_call": {
+     "median": 7463.878,
+     "min": 7463.878,
+     "max": 7463.878
+    },
+    "ecf_libssr": {
+     "median": 7443.786,
+     "min": 7420.28,
+     "max": 7486.35
+    },
+    "ecf_efect": {
+     "median": 215.558,
+     "min": 214.661,
+     "max": 220.893
+    },
+    "ecf_deviation": 1.2774564739359562e-10,
+    "halves_libssr_first_call": {
+     "median": 7128.83,
+     "min": 7128.83,
+     "max": 7128.83
+    },
+    "halves_libssr": {
+     "median": 7183.998,
+     "min": 7116.441,
+     "max": 7340.914
+    },
+    "halves_efect": {
+     "median": 53.698,
+     "min": 53.529,
+     "max": 56.18
+    },
+    "halves_deviation": 4.0245584642661925e-16,
+    "test_efect": {
+     "median": 132.008,
+     "min": 130.622,
+     "max": 133.051
+    },
+    "test_libssr_first_call": {
+     "median": 145197.416,
+     "min": 145197.416,
+     "max": 145197.416
+    },
+    "test_libssr": {
+     "median": 144700.916,
+     "min": 143881.45,
+     "max": 146093.201
+    },
+    "test_mean_efect": 0.05903071568771952,
+    "test_mean_libssr": 0.05945221302359545,
+    "test_mean_deviation_in_standard_errors": 0.30788855474552634,
+    "curator_libssr": {
+     "median": 155501.157,
+     "min": 155429.453,
+     "max": 155514.673
+    },
+    "curator_efect": {
+     "median": 274.789,
+     "min": 267.307,
+     "max": 286.319
+    },
+    "curator_error_efect": 0.07084219048707956,
+    "curator_error_libssr": 0.0698232796118385,
+    "curator_p_efect": 0.3333333333333333,
+    "curator_p_libssr": 0.23809523809523808,
+    "scipy": {
+     "size": 3694,
+     "cells": 250,
+     "ks_efect": {
+      "median": 19.366,
+      "min": 19.307,
+      "max": 20.394
+     },
+     "ks_scipy": {
+      "median": 236.523,
+      "min": 234.988,
+      "max": 258.997
+     },
+     "ks_statistic_deviation": 1.0581813203458523e-16,
+     "ks_p_deviation": 5.551115123125783e-16,
+     "energy_efect": {
+      "median": 18.569,
+      "min": 18.423,
+      "max": 18.83
+     },
+     "energy_scipy": {
+      "median": 113.34,
+      "min": 112.582,
+      "max": 116.859
+     },
+     "energy_relative_deviation": 8.770526133916901e-15
+    }
    },
-   "efect pilot": {
-    "replicates of the modeler": [10176, 11304, 9906],
-    "simulation [ms]": [27.1, 4387.6, 163.6],
-    "analysis [ms]": [129.5, 1245.6, 323.6],
-    "whole run [ms]": [156.6, 5633.2, 487.2],
-    "report [kB]": [217.0, 1076.3, 409.7],
-    "replicates of the curator": [10176, 11304, 9906],
-    "analysis of the curator [ms]": [165.1, 552.2, 285.3]
+   "one_thread_numba": {
+    "numba": true,
+    "replicates": 11304,
+    "cells": 255,
+    "ecf_cells": 250,
+    "ecf_libssr_first_call": {
+     "median": 7945.406,
+     "min": 7945.406,
+     "max": 7945.406
+    },
+    "ecf_libssr": {
+     "median": 7246.623,
+     "min": 7237.656,
+     "max": 7246.915
+    },
+    "ecf_efect": {
+     "median": 214.818,
+     "min": 213.912,
+     "max": 222.996
+    },
+    "ecf_deviation": 7.848166561075232e-13,
+    "halves_libssr_first_call": {
+     "median": 8101.592,
+     "min": 8101.592,
+     "max": 8101.592
+    },
+    "halves_libssr": {
+     "median": 7297.294,
+     "min": 7271.682,
+     "max": 7309.828
+    },
+    "halves_efect": {
+     "median": 54.072,
+     "min": 53.225,
+     "max": 55.004
+    },
+    "halves_deviation": 1.0894063429134349e-15,
+    "test_efect": {
+     "median": 128.874,
+     "min": 127.995,
+     "max": 135.911
+    },
+    "test_libssr_first_call": {
+     "median": 143022.475,
+     "min": 143022.475,
+     "max": 143022.475
+    },
+    "test_libssr": {
+     "median": 142626.464,
+     "min": 142310.037,
+     "max": 142924.278
+    },
+    "test_mean_efect": 0.05903071568771952,
+    "test_mean_libssr": 0.06061766204976192,
+    "test_mean_deviation_in_standard_errors": 1.3058493320499902,
+    "curator_libssr": {
+     "median": 146767.77,
+     "min": 146369.539,
+     "max": 147232.397
+    },
+    "curator_efect": {
+     "median": 274.029,
+     "min": 266.237,
+     "max": 284.287
+    },
+    "curator_error_efect": 0.07084219048707956,
+    "curator_error_libssr": 0.06982327961183835,
+    "curator_p_efect": 0.3333333333333333,
+    "curator_p_libssr": 0.19047619047619047
    },
-   "ks": {
-    "replicates of the modeler": [3050, 3694, 3326],
-    "simulation [ms]": [6.7, 1624.6, 51.9],
-    "analysis [ms]": [1.0, 7.3, 7.9],
-    "whole run [ms]": [7.6, 1631.8, 59.9],
-    "report [kB]": [26.3, 225.7, 261.0],
-    "replicates of the curator": [3050, 3694, 3326],
-    "analysis of the curator [ms]": [0.8, 8.5, 8.1]
+   "all_threads": {
+    "numba": false,
+    "replicates": 11304,
+    "cells": 255,
+    "ecf_cells": 250,
+    "ecf_libssr_first_call": {
+     "median": 7503.533,
+     "min": 7503.533,
+     "max": 7503.533
+    },
+    "ecf_libssr": {
+     "median": 7519.634,
+     "min": 7490.247,
+     "max": 7524.766
+    },
+    "ecf_efect": {
+     "median": 216.323,
+     "min": 214.702,
+     "max": 223.076
+    },
+    "ecf_deviation": 1.2774564739359562e-10,
+    "halves_libssr_first_call": {
+     "median": 7219.311,
+     "min": 7219.311,
+     "max": 7219.311
+    },
+    "halves_libssr": {
+     "median": 7192.713,
+     "min": 7154.569,
+     "max": 7229.383
+    },
+    "halves_efect": {
+     "median": 6.957,
+     "min": 6.475,
+     "max": 8.781
+    },
+    "halves_deviation": 4.0245584642661925e-16,
+    "test_efect": {
+     "median": 16.919,
+     "min": 15.409,
+     "max": 22.013
+    },
+    "test_libssr_first_call": {
+     "median": 26644.701,
+     "min": 26644.701,
+     "max": 26644.701
+    },
+    "test_libssr": {
+     "median": 29853.887,
+     "min": 27408.387,
+     "max": 30267.805
+    },
+    "test_mean_efect": 0.05903071568771952,
+    "test_mean_libssr": 0.06073775148734064,
+    "test_mean_deviation_in_standard_errors": 1.2647315849559384,
+    "curator_libssr": {
+     "median": 40930.604,
+     "min": 40824.549,
+     "max": 41336.553
+    },
+    "curator_efect": {
+     "median": 41.704,
+     "min": 41.273,
+     "max": 56.467
+    },
+    "curator_error_efect": 0.07084219048707956,
+    "curator_error_libssr": 0.0698232796118385,
+    "curator_p_efect": 0.3333333333333333,
+    "curator_p_libssr": 0.14285714285714285
    },
-   "joint": {
-    "replicates of the modeler": [4146, 4170, 4146],
-    "simulation [ms]": [9.4, 1832.1, 64.3],
-    "analysis [ms]": [3.8, 12.2, 12.0],
-    "whole run [ms]": [13.2, 1844.3, 76.3],
-    "report [kB]": [296.0, 301.7, 300.4],
-    "replicates of the curator": [3146, 3170, 3146],
-    "analysis of the curator [ms]": [2.7, 9.6, 9.8]
+   "all_threads_numba": {
+    "numba": true,
+    "replicates": 11304,
+    "cells": 255,
+    "ecf_cells": 250,
+    "ecf_libssr_first_call": {
+     "median": 7960.136,
+     "min": 7960.136,
+     "max": 7960.136
+    },
+    "ecf_libssr": {
+     "median": 7217.745,
+     "min": 7215.37,
+     "max": 7222.776
+    },
+    "ecf_efect": {
+     "median": 215.346,
+     "min": 214.698,
+     "max": 220.056
+    },
+    "ecf_deviation": 7.848166561075232e-13,
+    "halves_libssr_first_call": {
+     "median": 8010.534,
+     "min": 8010.534,
+     "max": 8010.534
+    },
+    "halves_libssr": {
+     "median": 7283.318,
+     "min": 7254.381,
+     "max": 7401.318
+    },
+    "halves_efect": {
+     "median": 6.827,
+     "min": 6.468,
+     "max": 7.758
+    },
+    "halves_deviation": 1.0894063429134349e-15,
+    "test_efect": {
+     "median": 15.707,
+     "min": 14.928,
+     "max": 17.151
+    },
+    "test_libssr_first_call": {
+     "median": 25255.001,
+     "min": 25255.001,
+     "max": 25255.001
+    },
+    "test_libssr": {
+     "median": 26699.81,
+     "min": 25245.711,
+     "max": 27496.738
+    },
+    "test_mean_efect": 0.05903071568771952,
+    "test_mean_libssr": 0.06079293059976624,
+    "test_mean_deviation_in_standard_errors": 1.2081221296357925,
+    "curator_libssr": {
+     "median": 31110.073,
+     "min": 30490.567,
+     "max": 31806.031
+    },
+    "curator_efect": {
+     "median": 43.625,
+     "min": 41.349,
+     "max": 45.376
+    },
+    "curator_error_efect": 0.07084219048707956,
+    "curator_error_libssr": 0.06982327961183835,
+    "curator_p_efect": 0.3333333333333333,
+    "curator_p_libssr": 0.3333333333333333
    }
   }
  }

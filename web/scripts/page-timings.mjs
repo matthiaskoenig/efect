@@ -4,63 +4,90 @@
 //   npm run build && npm run preview -- --port 4173 &
 //   node scripts/page-timings.mjs http://localhost:4173 immigration_death seir bistable
 //
-// Every example runs three times in Chromium, on the workers the page takes by default (every
-// logical core), and the fastest run is printed as a table. `--schedule doubling` before the
-// URL measures the schedule of the version 0.1.
+// Every example runs three times in Chromium (`--repeat <n>` for another number), on the
+// workers the page takes by default (every logical core), and the fastest run is printed
+// as a table. The options stand before the URL: `--test ks|joint` runs another test than
+// `efect`, `--schedule doubling` the other schedule, and `--json` prints every run, in
+// milliseconds, for `scripts/performance_study.py`.
 
 import { chromium } from "@playwright/test";
 
 const argv = process.argv.slice(2);
-const schedule = argv[0] === "--schedule" ? argv.splice(0, 2)[1] : "pilot";
+const options = { test: "efect", schedule: "pilot", repeat: "3", json: false };
+while (argv[0]?.startsWith("--")) {
+  const name = argv.shift().slice(2);
+  if (!(name in options)) {
+    console.error(`no option --${name}`);
+    process.exit(2);
+  }
+  options[name] = name === "json" ? true : argv.shift();
+}
 const [base, ...ids] = argv;
-if (!base || ids.length === 0) {
-  console.error("usage: node scripts/page-timings.mjs <url of the page> <example>...");
+const repeat = Number(options.repeat);
+if (!base || ids.length === 0 || !Number.isInteger(repeat) || repeat < 1) {
+  console.error(
+    "usage: node scripts/page-timings.mjs [--test <test>] [--schedule <schedule>] " +
+      "[--repeat <n>] [--json] <url of the page> <example>...",
+  );
   process.exit(2);
 }
 const STAGES = ["compile", "load", "simulation", "analysis"];
-const REPEAT = 3;
 
 const browser = await chromium.launch();
-const runs = [];
+const examples = [];
 for (const id of ids) {
-  let best;
-  for (let i = 0; i < REPEAT; i++) {
+  const runs = [];
+  for (let i = 0; i < repeat; i++) {
     // a new context: nothing of the run before is compiled or cached in memory
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(`${base}/?example=${id}`);
     await page.locator("[data-opened]").waitFor();
-    if (schedule !== "pilot") {
+    if (options.test !== "efect") {
+      await page.locator(`[data-test='${options.test}'] input`).check();
+    }
+    if (options.schedule !== "pilot") {
       await page.locator("[data-advanced]").click();
-      await page.locator("[data-schedule]").selectOption(schedule);
+      await page.locator("[data-schedule]").selectOption(options.schedule);
     }
     await page.locator("[data-run]").click();
     await page.locator("[data-verdict]").waitFor({ timeout: 600_000 });
-    const run = { replicates: await page.locator("[data-metric='replicates']").innerText() };
+    const text = await page.locator("[data-metric='replicates']").innerText();
+    const run = { replicates: Number(text.replace(/\D/gu, "")) };
     for (const stage of STAGES) {
-      run[stage] = Number(
-        await page.locator(`[data-time='${stage}']`).getAttribute("data-seconds"),
-      );
+      const seconds = await page.locator(`[data-time='${stage}']`).getAttribute("data-seconds");
+      run[stage] = 1000 * Number(seconds);
     }
     run.total = STAGES.reduce((sum, stage) => sum + run[stage], 0);
     run.workers = await page.locator("[data-metric='workers']").innerText();
     run.analysisWorkers = await page.locator("[data-metric='analysis-workers']").innerText();
     await context.close();
-    if (best === undefined || run.total < best.total) {
-      best = run;
-    }
+    runs.push(run);
   }
-  runs.push(best);
+  examples.push({ example: id, runs });
 }
 await browser.close();
 
-const row = (label, cell) => console.log(`| ${label} | ${runs.map(cell).join(" | ")} |`);
-console.log(`| stage [ms] | ${ids.join(" | ")} |`);
-console.log(`|---|${ids.map(() => "---:").join("|")}|`);
-for (const stage of STAGES) {
-  row(stage, (run) => (1000 * run[stage]).toFixed(0));
+if (options.json) {
+  // every run of an example, stage by stage
+  const out = examples.map(({ example, runs }) => {
+    const entry = { example, replicates: runs[0].replicates, workers: runs[0].workers };
+    for (const stage of [...STAGES, "total"]) {
+      entry[stage] = runs.map((run) => run[stage]);
+    }
+    return entry;
+  });
+  console.log(JSON.stringify(out));
+} else {
+  const best = examples.map(({ runs }) => runs.reduce((a, b) => (b.total < a.total ? b : a)));
+  const row = (label, cell) => console.log(`| ${label} | ${best.map(cell).join(" | ")} |`);
+  console.log(`| stage [ms] | ${ids.join(" | ")} |`);
+  console.log(`|---|${ids.map(() => "---:").join("|")}|`);
+  for (const stage of STAGES) {
+    row(stage, (run) => run[stage].toFixed(0));
+  }
+  row("**total**", (run) => `**${run.total.toFixed(0)}**`);
+  row("replicates", (run) => String(run.replicates));
+  row("simulation workers", (run) => run.workers);
+  row("analysis workers", (run) => run.analysisWorkers);
 }
-row("**total**", (run) => `**${(1000 * run.total).toFixed(0)}**`);
-row("replicates", (run) => run.replicates.replace(/\D/gu, ""));
-row("simulation workers", (run) => run.workers);
-row("analysis workers", (run) => run.analysisWorkers);
