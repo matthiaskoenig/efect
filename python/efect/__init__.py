@@ -57,6 +57,7 @@ from efect._core import (
     efect_error,
     energy_distance,
     final_value,
+    get_threads,
     halves_error,
     holm,
     ks_p_value,
@@ -65,6 +66,7 @@ from efect._core import (
     p_value,
     read_report,
     sample_size,
+    set_threads,
     test_reproducibility,
 )
 from efect._external import ExternalSimulator
@@ -95,6 +97,7 @@ __all__ = [
     "efect_error",
     "energy_distance",
     "final_value",
+    "get_threads",
     "halves_error",
     "holm",
     "ks_p_value",
@@ -103,6 +106,7 @@ __all__ = [
     "p_value",
     "read_report",
     "sample_size",
+    "set_threads",
     "test_reproducibility",
 ]
 

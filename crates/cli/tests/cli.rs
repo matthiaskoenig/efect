@@ -115,6 +115,60 @@ fn a_modeler_writes_a_report_which_a_curator_tests() {
 }
 
 #[test]
+fn the_threads_of_a_run_change_no_result() {
+    let directory = scratch("threads");
+    let mut reports = Vec::new();
+    for threads in ["1", "3"] {
+        let report = directory.join(format!("report-{threads}.json"));
+        let run = efect(&[
+            "modeler",
+            MODEL,
+            "--end",
+            "50",
+            "--steps",
+            "10",
+            "--threads",
+            threads,
+            "--report",
+            report.to_str().unwrap(),
+            "--json",
+        ]);
+        assert!(run.status.success(), "{}", text(&run.stderr));
+        let result: serde_json::Value = serde_json::from_slice(&run.stdout).unwrap();
+        assert_eq!(result["throughput"]["threads"].to_string(), threads);
+        reports.push(std::fs::read(&report).unwrap());
+    }
+    assert_eq!(reports[0], reports[1]);
+
+    // every command takes the option, before its name or after it: the analysis of a sample
+    // runs on as many threads
+    let sample = directory.join("sample.csv");
+    let sample = sample.to_str().unwrap();
+    let simulated = efect(&[
+        "--threads",
+        "2",
+        "simulate",
+        MODEL,
+        "--end",
+        "50",
+        "--steps",
+        "5",
+        "-n",
+        "400",
+        "--sample",
+        sample,
+    ]);
+    assert!(simulated.status.success(), "{}", text(&simulated.stderr));
+    let one = efect(&["test", sample, "--json", "--threads", "1"]);
+    let all = efect(&["test", sample, "--json"]);
+    assert!(one.status.code().is_some_and(|code| code < 2));
+    assert_eq!(text(&one.stdout), text(&all.stdout));
+
+    let none = efect(&["test", sample, "--threads", "0"]);
+    assert_eq!(none.status.code(), Some(2));
+}
+
+#[test]
 fn a_failure_is_the_exit_code_2_with_its_reason() {
     let missing = efect(&["modeler", "no_such_model.xml", "--end", "1"]);
     assert_eq!(missing.status.code(), Some(2));

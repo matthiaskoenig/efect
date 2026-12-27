@@ -18,4 +18,6 @@ efect-core = { workspace = true, features = ["parallel"] }
 efect-sim.workspace = true
 pyo3.workspace = true
 numpy.workspace = true
+# the pool of the analysis, of the size of `set_threads`
+rayon.workspace = true
 serde_json.workspace = true

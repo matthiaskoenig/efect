@@ -454,7 +454,8 @@ class Simulator:
             concentration. Without, every species which reactions or rules change, as
             amounts.
         seed: The seed of the replicates.
-        threads: The number of threads. Without, every CPU.
+        threads: The number of threads of the simulations. Without, the threads of
+            `set_threads`, which are every CPU by default.
         values: Values set before the initialization of the model, by id.
         negative_propensity: What a negative kinetic law does with the method of
             Gillespie: `"error"` fails the replicate, `"reverse"` fires the reaction in
@@ -540,6 +541,29 @@ class Simulator:
         `firings_per_second` of the reactions with the method of Gillespie. A rate is
         `None` before a simulation, the firings are `None` for the deterministic method.
         """
+
+def set_threads(threads: int | None = None) -> None:
+    """Sets the number of threads of the package.
+
+    The analysis (the tests for reproducibility, the reports and the comparisons) runs on
+    as many threads, and a `Simulator` created afterwards without `threads` simulates on as
+    many. No result depends on the number.
+
+    Args:
+        threads: The number of threads, 1 or more. `None` is every CPU, the default.
+
+    Raises:
+        ValueError: For fewer than one thread.
+        RuntimeError: If the threads do not start.
+    """
+
+def get_threads() -> int:
+    """The number of threads of the package: the one of `set_threads`, or the CPUs.
+
+    Returns:
+        The number of threads of the analysis, and of a `Simulator` created without
+        `threads`.
+    """
 
 def final_value(values: npt.ArrayLike, periods: float = 5.0) -> float:
     """The final value of the transform variable of the ECF of values.

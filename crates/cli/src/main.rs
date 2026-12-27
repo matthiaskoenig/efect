@@ -35,9 +35,17 @@ use serde_json::json;
     about = "EFECT: the reproducibility of stochastic simulations"
 )]
 struct Cli {
+    /// The number of threads of the simulations and of the analysis, every CPU by default.
+    /// The results do not depend on it.
+    #[arg(long, global = true, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
+    threads: Option<u64>,
     #[command(subcommand)]
     command: Command,
 }
+
+/// The threads of `--threads`, not set for every CPU: the simulators take as many as the
+/// analysis, which runs on the global pool of rayon.
+static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 
 #[derive(Subcommand)]
 enum Command {
@@ -169,9 +177,6 @@ struct SimulationArgs {
     /// The seed of the replicates.
     #[arg(long, default_value_t = 0)]
     seed: u64,
-    /// The number of threads, every CPU by default.
-    #[arg(long)]
-    threads: Option<usize>,
     /// A value set before the initialization of the model, `id=value`; repeatable.
     #[arg(long = "set", value_name = "ID=VALUE")]
     values: Vec<String>,
@@ -308,9 +313,6 @@ struct CuratorArgs {
     /// differs from the one of `efect modeler`.
     #[arg(long, default_value_t = 1)]
     seed: u64,
-    /// The number of threads, every CPU by default.
-    #[arg(long)]
-    threads: Option<usize>,
     /// A value set before the initialization of the model, `id=value`; repeatable.
     #[arg(long = "set", value_name = "ID=VALUE")]
     values: Vec<String>,
@@ -460,7 +462,7 @@ fn setup(simulation: &SimulationArgs, output: &OutputArgs) -> Result<Setup> {
         variables: output.variables.clone(),
         times,
         seed: simulation.seed,
-        threads: simulation.threads,
+        threads: THREADS.get().copied(),
         values: values(&simulation.values)?,
         negative_propensity: negative_propensity(simulation.negative_propensity),
         system_size: simulation.system_size,
@@ -791,7 +793,7 @@ fn curator_sample(
                 variables: variables.to_vec(),
                 times: times.to_vec(),
                 seed: args.seed,
-                threads: args.threads,
+                threads: THREADS.get().copied(),
                 values: values(&args.values)?,
                 negative_propensity: negative_propensity(args.negative_propensity),
                 system_size: args.system_size,
@@ -1219,7 +1221,21 @@ fn run_validate(path: &Path) -> Result<bool> {
 }
 
 fn main() -> std::process::ExitCode {
-    let outcome = match Cli::parse().command {
+    let cli = Cli::parse();
+    if let Some(threads) = cli.threads {
+        let threads = usize::try_from(threads).unwrap_or(usize::MAX);
+        if let Err(error) = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build_global()
+        {
+            eprintln!("error: {threads} threads: {error}");
+            return std::process::ExitCode::from(2);
+        }
+        THREADS
+            .set(threads)
+            .expect("the threads are set once, here");
+    }
+    let outcome = match cli.command {
         Command::Modeler(args) => run_modeler(&args),
         Command::Curator(args) => run_curator(&args),
         Command::Simulate(args) => run_simulate(&args).map(|()| true),

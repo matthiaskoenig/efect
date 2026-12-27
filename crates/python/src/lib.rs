@@ -14,6 +14,7 @@
 //! for Python: in the style of Google, with the shapes of the arrays.
 
 use std::path::PathBuf;
+use std::sync::{Arc, PoisonError, RwLock};
 
 mod distribution;
 
@@ -40,6 +41,66 @@ type Values2<'py> = PyArrayLike2<'py, f64, AllowTypeChange>;
 type Values3<'py> = PyArrayLike3<'py, f64, AllowTypeChange>;
 /// An array of doubles of four dimensions, or anything numpy converts to one.
 type Values4<'py> = PyArrayLike4<'py, f64, AllowTypeChange>;
+
+/// The pool of the analysis once [`set_threads`] named a number of threads. Without, the
+/// analysis runs on the global pool of rayon: on every CPU.
+static POOL: RwLock<Option<Arc<rayon::ThreadPool>>> = RwLock::new(None);
+
+/// The pool of [`set_threads`], if there is one.
+fn pool() -> Option<Arc<rayon::ThreadPool>> {
+    POOL.read().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+/// Runs `work`, which touches no Python object, with the interpreter detached and on the
+/// threads of [`set_threads`]: the cells of a sample are analysed on as many.
+pub(crate) fn detached<T: Send>(py: Python<'_>, work: impl FnOnce() -> T + Send) -> T {
+    let pool = pool();
+    py.detach(|| match pool {
+        Some(pool) => pool.install(work),
+        None => work(),
+    })
+}
+
+/// Sets the number of threads of the package.
+///
+/// The analysis (the tests for reproducibility, the reports and the comparisons) runs on
+/// as many threads, and a `Simulator` created afterwards without `threads` simulates on as
+/// many. No result depends on the number.
+///
+/// Args:
+///     threads: The number of threads, 1 or more. `None` is every CPU, the default.
+///
+/// Raises:
+///     ValueError: For fewer than one thread.
+///     RuntimeError: If the threads do not start.
+#[pyfunction]
+#[pyo3(signature = (threads=None))]
+fn set_threads(threads: Option<usize>) -> PyResult<()> {
+    let pool = match threads {
+        None => None,
+        Some(0) => return Err(PyValueError::new_err("a thread at least")),
+        Some(threads) => Some(Arc::new(
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|e| PyRuntimeError::new_err(e.to_string()))?,
+        )),
+    };
+    *POOL.write().unwrap_or_else(PoisonError::into_inner) = pool;
+    Ok(())
+}
+
+/// The number of threads of the package: the one of `set_threads`, or the CPUs.
+///
+/// Returns:
+///     The number of threads of the analysis, and of a `Simulator` created without
+///     `threads`.
+#[pyfunction]
+fn get_threads() -> usize {
+    pool().map_or_else(rayon::current_num_threads, |pool| {
+        pool.current_num_threads()
+    })
+}
 
 /// The replicates a simulator simulates at once, so the values of a large sample are not
 /// held twice and an interrupt of the keyboard is seen between them.
@@ -247,7 +308,7 @@ impl PySample {
     ///     OSError: If the file cannot be written.
     #[pyo3(signature = (path=None))]
     fn to_csv(&self, py: Python<'_>, path: Option<PathBuf>) -> PyResult<Option<String>> {
-        let text = py.detach(|| self.inner.to_csv());
+        let text = detached(py, || self.inner.to_csv());
         match path {
             Some(path) => write_file(&path, &text).map(|()| None),
             None => Ok(Some(text)),
@@ -548,7 +609,7 @@ impl PyEfectReport {
     ) -> PyResult<Self> {
         let options = ecf_options(count, periods)?;
         let sample = &sample.inner;
-        py.detach(|| {
+        detached(py, || {
             EfectReport::new(
                 sample,
                 &options,
@@ -573,7 +634,7 @@ impl PyEfectReport {
     ///     ValueError: For a text which is no JSON of a complete and consistent report.
     #[staticmethod]
     fn from_json(py: Python<'_>, text: &str) -> PyResult<Self> {
-        py.detach(|| EfectReport::from_json(text))
+        detached(py, || EfectReport::from_json(text))
             .map(|inner| Self { inner })
             .map_err(analysis_error)
     }
@@ -583,7 +644,7 @@ impl PyEfectReport {
     /// Returns:
     ///     The JSON text. Its doubles are read back to the bit.
     fn to_json(&self, py: Python<'_>) -> String {
-        py.detach(|| self.inner.to_json())
+        detached(py, || self.inner.to_json())
     }
 
     /// Reads the JSON file of a report.
@@ -977,7 +1038,8 @@ impl PyModelerOutcome {
 ///         concentration. Without, every species which reactions or rules change, as
 ///         amounts.
 ///     seed: The seed of the replicates.
-///     threads: The number of threads. Without, every CPU.
+///     threads: The number of threads of the simulations. Without, the threads of
+///         `set_threads`, which are every CPU by default.
 ///     values: Values set before the initialization of the model, by id.
 ///     negative_propensity: What a negative kinetic law does with the method of
 ///         Gillespie: `"error"` fails the replicate, `"reverse"` fires the reaction in
@@ -1096,7 +1158,8 @@ impl PySimulator {
             variables: variables.unwrap_or_default(),
             times: times.as_array().iter().copied().collect(),
             seed,
-            threads,
+            // the threads of the package where the simulator names none
+            threads: threads.or_else(|| pool().map(|pool| pool.current_num_threads())),
             values,
             negative_propensity,
             system_size,
@@ -1258,7 +1321,7 @@ fn ecf_of<'py>(
             "the final value of the transform variable is not finite",
         ));
     }
-    let evaluations = py.detach(|| {
+    let evaluations = detached(py, || {
         let last = final_value
             .unwrap_or_else(|| ecf::final_value(ecf::mean_stdev(&values).1, options.periods));
         ecf::ecf(&values, last, options.count)
@@ -1343,7 +1406,7 @@ fn test_reproducibility(
 ) -> PyResult<PyErrorSample> {
     let options = sampling_options(count, periods, increment, tolerance, max_evaluations, seed)?;
     let sample = &sample.inner;
-    py.detach(|| reproducibility::sample_error(sample, &options))
+    detached(py, || reproducibility::sample_error(sample, &options))
         .map(|inner| PyErrorSample { inner })
         .map_err(analysis_error)
 }
@@ -1376,8 +1439,10 @@ fn efect_error(
 ) -> PyResult<f64> {
     let options = ecf_options(count, periods)?;
     let (reference, other) = (&reference.inner, &other.inner);
-    py.detach(|| reproducibility::error_of_samples(reference, other, &options))
-        .map_err(analysis_error)
+    detached(py, || {
+        reproducibility::error_of_samples(reference, other, &options)
+    })
+    .map_err(analysis_error)
 }
 
 /// The EFECT error of two halves of one sample: one evaluation of the test for reproducibility.
@@ -1410,8 +1475,10 @@ fn halves_error(
     let options = ecf_options(count, periods)?;
     half.sort_unstable();
     let sample = &sample.inner;
-    py.detach(|| reproducibility::error_of_halves(sample, &half, &options))
-        .map_err(analysis_error)
+    detached(py, || {
+        reproducibility::error_of_halves(sample, &half, &options)
+    })
+    .map_err(analysis_error)
 }
 
 /// The probability that the error of a comparison is drawn from a distribution of errors.
@@ -1501,15 +1568,13 @@ fn compare(
     let sample = &sample.inner;
     if let Ok(report) = report.cast::<distribution::PyKsReport>() {
         let report = &report.get().inner;
-        let inner = py
-            .detach(|| efect_core::ks::compare(report, sample, alpha))
+        let inner = detached(py, || efect_core::ks::compare(report, sample, alpha))
             .map_err(analysis_error)?;
         return Ok(Py::new(py, distribution::PyKsComparison { inner })?.into_any());
     }
     if let Ok(report) = report.cast::<distribution::PyJointReport>() {
         let report = &report.get().inner;
-        let inner = py
-            .detach(|| efect_core::joint::compare(report, sample, alpha))
+        let inner = detached(py, || efect_core::joint::compare(report, sample, alpha))
             .map_err(analysis_error)?;
         return Ok(Py::new(py, distribution::PyJointComparison { inner })?.into_any());
     }
@@ -1530,9 +1595,8 @@ fn compare(
         )?,
         alpha,
     };
-    let inner = py
-        .detach(|| efect_core::compare(report, sample, &options))
-        .map_err(analysis_error)?;
+    let inner =
+        detached(py, || efect_core::compare(report, sample, &options)).map_err(analysis_error)?;
     Ok(Py::new(py, PyComparison { inner })?.into_any())
 }
 
@@ -1800,16 +1864,12 @@ fn modeler<'py>(
             source.extend(py, &mut grown, size)?;
             grown.round_from(from, sig_figs);
         }
-        let test = py
-            .detach(|| modeler.test(&grown).cloned())
-            .map_err(analysis_error)?;
+        let test = detached(py, || modeler.test(&grown).cloned()).map_err(analysis_error)?;
         if let Some(progress) = progress {
             progress.call1((PySizeTest { inner: test },))?;
         }
     }
-    let report = py
-        .detach(|| modeler.report(&grown))
-        .map_err(analysis_error)?;
+    let report = detached(py, || modeler.report(&grown)).map_err(analysis_error)?;
     let errors = modeler.last_errors().cloned().expect("a tested size");
     let power_law = modeler
         .power_law()
@@ -1915,6 +1975,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyPowerLaw>()?;
     m.add_class::<PyModelerOutcome>()?;
     m.add_class::<PySimulator>()?;
+    m.add_function(wrap_pyfunction!(set_threads, m)?)?;
+    m.add_function(wrap_pyfunction!(get_threads, m)?)?;
     m.add_function(wrap_pyfunction!(final_value, m)?)?;
     m.add_function(wrap_pyfunction!(ecf_of, m)?)?;
     m.add_function(wrap_pyfunction!(ecf_compare, m)?)?;

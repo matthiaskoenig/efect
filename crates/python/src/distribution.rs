@@ -303,7 +303,7 @@ impl PyKsReport {
             sig_figs,
         };
         let sample = &sample.inner;
-        py.detach(|| KsReport::new(sample, &options))
+        crate::detached(py, || KsReport::new(sample, &options))
             .map(|inner| Self { inner })
             .map_err(analysis_error)
     }
@@ -320,7 +320,7 @@ impl PyKsReport {
     ///     ValueError: For a text which is no JSON of a complete and consistent report.
     #[staticmethod]
     fn from_json(py: Python<'_>, text: &str) -> PyResult<Self> {
-        py.detach(|| KsReport::from_json(text))
+        crate::detached(py, || KsReport::from_json(text))
             .map(|inner| Self { inner })
             .map_err(analysis_error)
     }
@@ -330,7 +330,7 @@ impl PyKsReport {
     /// Returns:
     ///     The JSON text. Its doubles are read back to the bit.
     fn to_json(&self, py: Python<'_>) -> String {
-        py.detach(|| self.inner.to_json())
+        crate::detached(py, || self.inner.to_json())
     }
 
     /// Reads the JSON file of a report.
@@ -535,7 +535,7 @@ impl PyJointReport {
             seed,
         };
         let (calibration, sample) = (&calibration.inner, &sample.inner);
-        py.detach(|| JointReport::new(calibration, sample, &options))
+        crate::detached(py, || JointReport::new(calibration, sample, &options))
             .map(|inner| Self { inner })
             .map_err(analysis_error)
     }
@@ -552,7 +552,7 @@ impl PyJointReport {
     ///     ValueError: For a text which is no JSON of a complete and consistent report.
     #[staticmethod]
     fn from_json(py: Python<'_>, text: &str) -> PyResult<Self> {
-        py.detach(|| JointReport::from_json(text))
+        crate::detached(py, || JointReport::from_json(text))
             .map(|inner| Self { inner })
             .map_err(analysis_error)
     }
@@ -562,7 +562,7 @@ impl PyJointReport {
     /// Returns:
     ///     The JSON text. Its doubles are read back to the bit.
     fn to_json(&self, py: Python<'_>) -> String {
-        py.detach(|| self.inner.to_json())
+        crate::detached(py, || self.inner.to_json())
     }
 
     /// Reads the JSON file of a report.
@@ -768,9 +768,8 @@ impl PyJointReport {
             ));
         }
         let projector = self.inner.projector();
-        let projections = py
-            .detach(|| projector.project(sample, 0))
-            .map_err(analysis_error)?;
+        let projections =
+            crate::detached(py, || projector.project(sample, 0)).map_err(analysis_error)?;
         let rows = projector.tested_directions();
         Ok(Array2::from_shape_vec((rows, sample.size()), projections)
             .expect("a projection per direction and replicate")
@@ -1161,9 +1160,8 @@ pub fn compare_samples<'py>(
     };
     match test {
         "ks" => {
-            let result = py
-                .detach(|| efect_core::ks::samples(a, b))
-                .map_err(analysis_error)?;
+            let result =
+                crate::detached(py, || efect_core::ks::samples(a, b)).map_err(analysis_error)?;
             dict.set_item("statistic", result.statistic)?;
             dict.set_item("p_value", result.p_value)?;
             dict.set_item("p_value_method", method(result.p_value_method))?;
@@ -1175,8 +1173,7 @@ pub fn compare_samples<'py>(
             )?;
         }
         "joint" => {
-            let result = py
-                .detach(|| efect_core::joint::samples(a, b, directions, seed))
+            let result = crate::detached(py, || efect_core::joint::samples(a, b, directions, seed))
                 .map_err(analysis_error)?;
             dict.set_item("statistic", result.statistic)?;
             dict.set_item("p_value", result.p_value)?;
@@ -1210,9 +1207,8 @@ pub fn compare_samples<'py>(
 #[pyfunction]
 pub fn read_report(py: Python<'_>, path: std::path::PathBuf) -> PyResult<Py<PyAny>> {
     let text = read_file(&path)?;
-    let report = py
-        .detach(|| efect_core::Report::from_json(&text))
-        .map_err(analysis_error)?;
+    let report =
+        crate::detached(py, || efect_core::Report::from_json(&text)).map_err(analysis_error)?;
     Ok(match report {
         efect_core::Report::Efect(inner) => Py::new(py, super::PyEfectReport { inner })?.into_any(),
         efect_core::Report::Ks(inner) => Py::new(py, PyKsReport { inner })?.into_any(),
