@@ -13,7 +13,6 @@ publication at every step of the simulation, which `scripts/external_figures.py`
 from __future__ import annotations
 
 import json
-from itertools import accumulate
 from pathlib import Path
 
 import numpy as np
@@ -72,9 +71,8 @@ def main() -> None:
                 for t in outcome.tests
             ]
 
-    # the publication tests the values of every step. The times are the sums of the
-    # steps, so that sde-core takes exactly one step from one time to the next
-    steps = simulator(times=np.array(list(accumulate([DT] * STEPS, initial=0.0))))
+    # the publication tests the values of every step
+    steps = simulator(times=np.arange(STEPS + 1) * DT)
     errors = []
     for size, (mean, stdev) in PUBLICATION.items():
         sample = efect.test_reproducibility(steps.sample(2 * size))

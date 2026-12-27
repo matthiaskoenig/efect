@@ -44,7 +44,7 @@ dev = [
     { name = "ruff", specifier = "==0.17.4" },
     { name = "scipy", specifier = ">=1.18,<2" },
 ]
-examples = [{ name = "sde-core", marker = "python_full_version >= '3.13'", specifier = ">=0.1.3" }]
+examples = [{ name = "sde-core", marker = "python_full_version >= '3.13'", specifier = ">=0.1.4" }]
 
 [[package]]
 name = "execnet"
@@ -292,13 +292,13 @@ wheels = [
 
 [[package]]
 name = "sde-core"
-version = "0.1.3"
+version = "0.1.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/3c/ac/43b1cb0c633157052fb7ab66c715b6030a67254223e2ce9d22e8f87367f9/sde_core-0.1.3.tar.gz", hash = "sha256:2bd96c884faf4c6f7461288aba52237542e4b75a3f1e6a13bc8655df292fd6ac", size = 202843, upload-time = "2026-12-27T12:37:02.102Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/50/1f/31cc6dbff27cdb432f38c618512d018ebfd7724676b9d81ff3b30f68d5bc/sde_core-0.1.4.tar.gz", hash = "sha256:a98a883f84d7ccec8a70db917071a085b62c7a65e88e724496cb36b6b5457879", size = 203178, upload-time = "2026-12-27T17:38:34.892Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/89/8f/249f23c0eabd170dddb637bc0136c03b3d99232dbc9988c4b2b1c7f001b3/sde_core-0.1.3-cp313-abi3-macosx_10_12_x86_64.whl", hash = "sha256:e3769b7d0f200634f19fec53ee2a58269b23ed4d4c715e2d22f111a7a46c2205", size = 533429, upload-time = "2026-12-27T12:36:54.89Z" },
-    { url = "https://files.pythonhosted.org/packages/63/10/3762d3046a84c24c06ab2b431afa29dd438d904d6627c4ee25bf86781c45/sde_core-0.1.3-cp313-abi3-macosx_11_0_arm64.whl", hash = "sha256:c08e02c9b5bc48b195dc707712a957c4ee2c6d97b2805f19f96b6cc658f520bf", size = 517083, upload-time = "2026-12-27T12:36:56.555Z" },
-    { url = "https://files.pythonhosted.org/packages/0c/9a/ffdff87853c02556ee241c160262708d497dfc8c2f16d93092910ff06e26/sde_core-0.1.3-cp313-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:fdb93caf039ae352ee754c4015deb96bc83654194787613aedf095e81dba6390", size = 561350, upload-time = "2026-12-27T12:36:57.856Z" },
-    { url = "https://files.pythonhosted.org/packages/e2/80/0e97598132bbdd7585567931ef53530e65e2d9d8b6d9e5593e7c216c5a46/sde_core-0.1.3-cp313-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:773b83d8da11c66ab023fffb4f18b0d4019253cc37568127bcbcae0f0d7c805a", size = 573614, upload-time = "2026-12-27T12:36:59.238Z" },
-    { url = "https://files.pythonhosted.org/packages/97/d2/507511425a5c47c8ce875939c9b436057266797eee7e4ab35e0f8b5d5248/sde_core-0.1.3-cp313-abi3-win_amd64.whl", hash = "sha256:d7195d436cd71bb0d915ca14c9307c23ace3a6afd5bd0f53712fc04d0747c36a", size = 435714, upload-time = "2026-12-27T12:37:00.668Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/5b/49aa40fcb880a14ae1e908f7a5949b7c427bab18171cb1e8475be386004a/sde_core-0.1.4-cp313-abi3-macosx_10_12_x86_64.whl", hash = "sha256:608bb623a5de6376d35d21ce09ccbb3a0792b7a89b879d1f9e3b05f8fb318959", size = 533418, upload-time = "2026-12-27T17:38:26.902Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/eb/7a5e9940b86298028b14115dddb577c7599749af285db068f62b4d5e72d6/sde_core-0.1.4-cp313-abi3-macosx_11_0_arm64.whl", hash = "sha256:175690fb2c81daaa3ef1d8e7a2cf9eab9e029bf8ba7060166fa04694f805704f", size = 517145, upload-time = "2026-12-27T17:38:28.401Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/70/f6230796a55b7ef9b5091498393bd1f812f3f19b1d4abe29cfc00a50ade2/sde_core-0.1.4-cp313-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:45d249e438a88ce886d1fce59c870b8fc5705e969e9c91e63a5f0a433528399f", size = 561505, upload-time = "2026-12-27T17:38:29.835Z" },
+    { url = "https://files.pythonhosted.org/packages/58/e1/eb5ee8a02938fd7d528b6cd4644082a3c760cfedd53a0d66f2f097527bea/sde_core-0.1.4-cp313-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:4826ebd7cdcfa68807b8b470a63d6aceba28bc44ee3f12ca5b85f920ef80109f", size = 573715, upload-time = "2026-12-27T17:38:31.451Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/df/7b8b800b8dd42799e13c31b9c8a6c39c3b5fff717847a5ba7f1c4dd795e7/sde_core-0.1.4-cp313-abi3-win_amd64.whl", hash = "sha256:0b2d93be65c414f673e5d29c2996c196565580b80d37bccb809f8c8e166eb6c5", size = 435750, upload-time = "2026-12-27T17:38:33.657Z" },
 ]

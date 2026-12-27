@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
-from itertools import accumulate, pairwise
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -138,11 +138,17 @@ def test_the_efect_error_is_the_one_of_the_publication() -> None:
     stated = {entry["size"]: entry for entry in results["errors"]}
     for entry in stated.values():
         assert entry["mean"] == pytest.approx(entry["publication_mean"], rel=0.015)
-    steps = simulator(times=np.array(list(accumulate([DT] * 1000, initial=0.0))))
-    # one step of sde-core from one time to the next: the values at every 50th time
-    # are the ones of the 21 times
+    every = np.arange(1001) * DT
+    steps = simulator(times=every)
+    # sde-core takes one step from one time to the next: the values at every 50th time
+    # are the ones of the 21 times, and the trajectories are the paths of `sde.simulate`
     coarse = simulator().replicates(0, 20)
-    assert np.allclose(steps.replicates(0, 20)[:, ::50], coarse, rtol=1e-9)
+    fine = steps.replicates(0, 20)
+    assert np.allclose(fine[:, ::50], coarse, rtol=1e-9)
+    paths = sde.simulate(din2020_sde.MODEL, t_end=10.0, dt=DT, trajectories=20, seed=0)
+    assert paths["times"] == every.tolist()
+    assert paths["model"]["state_ids"] == VARIABLES
+    assert np.array_equal(np.array(paths["paths"]), fine)
     errors = efect.test_reproducibility(steps.sample(200))
     assert errors.mean == pytest.approx(stated[100]["mean"], rel=0.05)
     assert errors.mean == pytest.approx(stated[100]["publication_mean"], rel=0.02)

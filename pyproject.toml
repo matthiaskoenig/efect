@@ -44,7 +44,7 @@ dev = ["pytest>=9.2,<10", "pytest-xdist>=3.8,<4", "ruff==0.17.4", "scipy>=1.18,<
 # sde-core is the separate simulator of the example `examples/sde` and of its tests. It
 # needs Python 3.13: below it the group is empty and the tests of the example are skipped.
 # efect itself does not depend on it.
-examples = ["sde-core>=0.1.3; python_version >= '3.13'"]
+examples = ["sde-core>=0.1.4; python_version >= '3.13'"]
 
 [tool.uv]
 default-groups = ["dev", "examples"]

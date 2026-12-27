@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.13"
-# dependencies = ["matplotlib==3.11.2", "numpy==2.4.4", "sde-core>=0.1.3"]
+# dependencies = ["matplotlib==3.11.2", "numpy==2.4.4", "sde-core>=0.1.4"]
 # ///
 """Draws the figures of the external simulator of `docs/external.md`.
 
@@ -42,14 +42,12 @@ STEPS = 1000
 
 def trajectories(plt: Any) -> Any:
     """The replicates of every variable over the time."""
-    from itertools import accumulate
-
     import numpy as np
     import sde
 
     # the replicates 0 up to 1000 of the seed 0, as the example simulates them, at every
-    # step: the times are the sums of the steps
-    times = np.array(list(accumulate([DT] * STEPS, initial=0.0)))
+    # step
+    times = np.arange(STEPS + 1) * DT
     values = np.asarray(
         sde.simulate_array(
             (EXAMPLE / "din2020.xml").read_text(encoding="utf-8"),
