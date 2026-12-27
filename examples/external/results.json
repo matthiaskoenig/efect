@@ -1,0 +1,109 @@
+{
+ "changed": {
+  "beta": 0.6
+ },
+ "tests": {
+  "efect": {
+   "accepted": true,
+   "sample_size": 9950,
+   "report_sample_size": 4975,
+   "curator": {
+    "reproduced": true,
+    "p_value": 1.0
+   },
+   "curator_changed": {
+    "reproduced": false,
+    "p_value": 0.001996007984031936
+   },
+   "sizes": [
+    {
+     "size": 1000,
+     "mean": 0.1859397366037176,
+     "stdev": 0.014613713751976532
+    },
+    {
+     "size": 9950,
+     "mean": 0.05838122709475084,
+     "stdev": 0.004076667000213392
+    }
+   ]
+  },
+  "ks": {
+   "accepted": true,
+   "sample_size": 3248,
+   "report_sample_size": 3248,
+   "curator": {
+    "reproduced": true,
+    "p_value": 1.0
+   },
+   "curator_changed": {
+    "reproduced": false,
+    "p_value": 4.1790074840068157e-38
+   }
+  },
+  "joint": {
+   "accepted": true,
+   "sample_size": 4146,
+   "report_sample_size": 3146,
+   "curator": {
+    "reproduced": true,
+    "p_value": 1.0
+   },
+   "curator_changed": {
+    "reproduced": false,
+    "p_value": 5.394220434424146e-22
+   }
+  }
+ },
+ "errors": [
+  {
+   "size": 10,
+   "mean": 1.4795345116583518,
+   "stdev": 0.05846753643237109,
+   "publication_mean": 1.4771119188892428,
+   "publication_stdev": 0.05868347119558217
+  },
+  {
+   "size": 50,
+   "mean": 0.6992307959539377,
+   "stdev": 0.033062546914517515,
+   "publication_mean": 0.7020854792261175,
+   "publication_stdev": 0.038055041693526796
+  },
+  {
+   "size": 100,
+   "mean": 0.4986495312399572,
+   "stdev": 0.02594763101452128,
+   "publication_mean": 0.4984055654484102,
+   "publication_stdev": 0.027231381343921914
+  },
+  {
+   "size": 500,
+   "mean": 0.22418873669143274,
+   "stdev": 0.011233782976011266,
+   "publication_mean": 0.22526320443123168,
+   "publication_stdev": 0.01188466522876333
+  },
+  {
+   "size": 1000,
+   "mean": 0.15879581347576588,
+   "stdev": 0.00795396626960641,
+   "publication_mean": 0.1582045954842288,
+   "publication_stdev": 0.00840271332703549
+  },
+  {
+   "size": 5000,
+   "mean": 0.07100102899488261,
+   "stdev": 0.003787956368725074,
+   "publication_mean": 0.07104791103626074,
+   "publication_stdev": 0.003998395704962941
+  },
+  {
+   "size": 10000,
+   "mean": 0.05033140296523739,
+   "stdev": 0.0026356272705902123,
+   "publication_mean": 0.05036617587381738,
+   "publication_stdev": 0.0024820387523811
+  }
+ ]
+}
