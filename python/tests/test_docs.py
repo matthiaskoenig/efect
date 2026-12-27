@@ -10,16 +10,19 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.parametrize(("page", "examples"), [("python.md", 30), ("external.md", 30)])
 def test_the_examples_of_the_documentation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    page: str, examples: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # the examples run from the root of the repository and write beside it: here into
     # a directory of their own, with the models of the repository
     for directory in ("examples", "crates"):
         (tmp_path / directory).symlink_to(ROOT / directory, target_is_directory=True)
     monkeypatch.chdir(tmp_path)
+    # a page imports the generator of an example: the next page gets its own
+    monkeypatch.syspath_prepend(str(tmp_path))
     results = doctest.testfile(
-        str(ROOT / "docs" / "python.md"), module_relative=False, encoding="utf-8"
+        str(ROOT / "docs" / page), module_relative=False, encoding="utf-8"
     )
-    assert results.attempted > 30
+    assert results.attempted > examples
     assert results.failed == 0

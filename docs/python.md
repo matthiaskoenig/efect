@@ -263,7 +263,9 @@ report.
 The source of `modeler` can be any callable `(start, stop)` which returns the replicates
 `start` up to `stop` as an array of the shape `(stop - start, times, variables)`. `modeler`
 then also needs the names of the variables and the times. The replicate of an index must
-have the same values in every call. Here the simulator is a Wiener process in numpy:
+have the same values in every call. `efect.ExternalSimulator` does this seeding for a
+generator of replicates and runs the modeler on it ([External simulators](external.md)).
+Here the simulator is a Wiener process in numpy:
 
 ```python
 >>> times = np.linspace(0.0, 2.0, 5)

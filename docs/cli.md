@@ -315,6 +315,21 @@ The test `joint` scales every variable and time by the mean and the standard dev
 both samples together. The exit code is 0 in every case: `compare` reports and does not
 decide.
 
+## Samples of another simulator
+
+Three commands work on files of replicates, whatever simulated them. The file has the
+header `replicate,time,<variables>` and one row per replicate and time.
+
+| step | command |
+|---|---|
+| a modeler tests a sample and writes its report | `efect test sample.csv --test <test> -r report.json` |
+| a curator tests a sample against a report | `efect curator report.json --sample sample.csv` |
+| two samples are compared without a report | `efect compare sample.csv other.csv --test <test>` |
+
+`efect test` cannot simulate more replicates, so a sample which is not reproducible needs a
+larger file. [External simulators](external.md#files-and-the-command-line) runs the three
+tests on the files of a stochastic differential equation simulated in Python.
+
 ## validate
 
 ```console

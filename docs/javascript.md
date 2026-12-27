@@ -7,6 +7,9 @@ curator. The [Web application](in-the-browser.md) computes with this package.
 The package is a WebAssembly module (`efect.wasm`) with a JavaScript wrapper (`efect.mjs`).
 The module declares no imports, so it has no access to the network, to files or to a clock.
 It does not simulate: you push the values of replicates from any simulator into a sample.
+`efect.sampleFromCsv` reads the file of a sample which another tool wrote, and
+`efect.compare` tests it against a report of the Python package or the command line
+([External simulators](external.md#files-and-the-command-line)).
 
 ## Install
 
