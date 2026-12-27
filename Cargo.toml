@@ -31,9 +31,9 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py312"] }
 numpy = "0.30"
 # sbmlsim-core has no crates on crates.io: its crates are read from its repository, by the
 # tag of a release (`tag = "v0.108.0"`) or, before the release is tagged, by its commit (`rev`).
-sbmlsim-abi = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "5e6b015e858740ca96b2c3b515604e7e48df99ab" }
-sbmlsim-host = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "5e6b015e858740ca96b2c3b515604e7e48df99ab", default-features = false, features = ["native"] }
-sbmlsim-batch = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", rev = "5e6b015e858740ca96b2c3b515604e7e48df99ab" }
+sbmlsim-abi = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", tag = "v0.108.0" }
+sbmlsim-host = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", tag = "v0.108.0", default-features = false, features = ["native"] }
+sbmlsim-batch = { git = "https://github.com/matthiaskoenig/sbmlsim-core.git", tag = "v0.108.0" }
 
 # the analysis is numeric: its tests run optimized
 [profile.dev.package.efect-core]
