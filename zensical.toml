@@ -12,6 +12,8 @@ repo_url = "https://github.com/matthiaskoenig/efect"
 repo_name = "matthiaskoenig/efect"
 edit_uri = "edit/main/docs/"
 
+extra_css = ["stylesheets/figures.css"]
+
 extra_javascript = [
   "javascripts/mathjax.js",
   "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-mml-chtml.js",
@@ -27,10 +29,6 @@ nav = [
   { "JavaScript" = "javascript.md" },
   { "Examples" = "examples.md" },
   { "Performance" = "performance.md" },
-  { "Development" = [
-    { "Design and plan" = "plans/efect.md" },
-    { "Web application: development" = "web.md" },
-  ] },
 ]
 
 [project.theme]

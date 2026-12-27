@@ -190,7 +190,7 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
   any simulator are analysed. See `docs/python.md`.
 - WebAssembly: `allocate`, `call(request, data)`, `deallocate`; samples and workflows live
   in the module behind handles. See `js/efect.mjs`.
-- Web: `docs/web.md`.
+- Web: `dev/web.md`.
 - Throughput: `Simulator::throughput` counts the replicates, the values, the firings of the
   method of Gillespie (the steps the engine reports) and the seconds of the compilation and
   of the simulations. The command line prints it after a run and in `--json`, Python has

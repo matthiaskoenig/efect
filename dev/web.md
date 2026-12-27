@@ -148,7 +148,7 @@ against the command line on all cores:
 
 About 0.2 s of a run compile the model and load the engines. A run of the three examples
 took 12, 34 and 46 s with the analysis in one worker, and 1.4, 5.9 and 8.9 s with the analysis
-in parts of the times before the sums of the halves were optimized. [Performance](performance.md) has the stages, the
+in parts of the times before the sums of the halves were optimized. [Performance](../docs/performance.md) has the stages, the
 measurements and what was done.
 
 The ECF plot opens on the part of the domain in which the function has not decayed
