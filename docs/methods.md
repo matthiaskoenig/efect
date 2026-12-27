@@ -2,6 +2,7 @@
 
 efect compares two samples of a model in three ways. Each of them is a *test*: a modeler
 runs it and publishes a report, a curator simulates the model again and tests the report.
+The tests `ks` and `joint` are part of efect since the version 0.2.0.
 
 | test | compares | name |
 |---|---|---|

@@ -22,6 +22,10 @@ The command line is a single binary per platform in the archives of the
 [releases](https://github.com/matthiaskoenig/efect/releases) of the repository, with their
 `SHA256SUMS`; see [Command line](cli.md).
 
+The schedule `pilot` and the tests `ks` and `joint` ([The three tests](methods.md)) are part
+of the version 0.2.0 and newer; the version 0.1.1 has the test `efect` with the schedule
+`doubling`.
+
 ## From the repository
 
 A developer builds everything from the repository, which needs
