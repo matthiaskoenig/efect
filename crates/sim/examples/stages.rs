@@ -13,9 +13,8 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use efect_core::reproducibility::{self, Sampler};
-use efect_core::{Modeler, ModelerOptions, Schedule, ecf};
-use efect_sim::{Method, Setup, Simulator, uniform_times};
-use rayon::prelude::*;
+use efect_core::{Modeler, ModelerOptions, Schedule};
+use efect_sim::{Method, NegativePropensity, Setup, Simulator, uniform_times};
 
 /// The seconds of the stages of one run.
 #[derive(Debug, Clone, Copy, Default)]
@@ -24,34 +23,31 @@ struct Stages {
     simulate: f64,
     bookkeeping: f64,
     halves: f64,
-    rows: f64,
-    sums: f64,
+    errors: f64,
     fit: f64,
     report: f64,
     write: f64,
 }
 
 impl Stages {
-    const NAMES: [&str; 9] = [
+    const NAMES: [&str; 8] = [
         "compile the model",
         "simulate the replicates",
         "append and round the sample",
         "draw the halves",
-        "evaluate the ECF rows",
-        "sum the halves, distances",
+        "errors of the halves",
         "fit, next size",
         "ECFs of the report",
         "write the report",
     ];
 
-    fn values(&self) -> [f64; 9] {
+    fn values(&self) -> [f64; 8] {
         [
             self.compile,
             self.simulate,
             self.bookkeeping,
             self.halves,
-            self.rows,
-            self.sums,
+            self.errors,
             self.fit,
             self.report,
             self.write,
@@ -107,26 +103,18 @@ fn run(
         drop(values);
         let mut sampler = Sampler::new(size, &options.sampling)?;
         while let Some(increment) = sampler.next() {
-            // the halves and the rows are a part of `increment_errors`: they are repeated
-            // here on their own, and the rest of an increment is the sums of the halves
+            // the halves are a part of `increment_errors`: they are drawn here once more on
+            // their own, and the rest of an increment is the errors of the halves
             let mut all = 0.0;
             let errors = timed(&mut all, || {
                 reproducibility::increment_errors(&sample, &options.sampling, increment)
             })?;
-            let (mut halves, mut rows) = (0.0, 0.0);
+            let mut halves = 0.0;
             timed(&mut halves, || {
                 reproducibility::halves_of(size, &options.sampling, increment)
             });
-            timed(&mut rows, || {
-                sample.cells().par_iter().for_each(|cell| {
-                    let (_, stdev) = ecf::mean_stdev(cell);
-                    let last = ecf::final_value(stdev, options.sampling.ecf.periods);
-                    std::hint::black_box(ecf::ecf(cell, last, options.sampling.ecf.count));
-                });
-            });
             stages.halves += halves;
-            stages.rows += rows;
-            stages.sums += (all - halves - rows).max(0.0);
+            stages.errors += (all - halves).max(0.0);
             sampler.push(&errors)?;
         }
         evaluations += sampler.evaluations();
@@ -203,7 +191,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             seed: example["seed"].as_u64().ok_or("seed")?,
             threads,
             values: Vec::new(),
-            ..Setup::default()
+            negative_propensity: if example["negative_propensity"] == "reverse" {
+                NegativePropensity::Reverse
+            } else {
+                NegativePropensity::Error
+            },
+            system_size: example["system_size"].as_f64(),
         };
         let sbml = std::fs::read_to_string(examples.join(id).join("model.xml"))?;
         let mut best: Option<Run> = None;

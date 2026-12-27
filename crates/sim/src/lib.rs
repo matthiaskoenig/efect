@@ -226,6 +226,7 @@ impl Simulator {
         } else {
             setup.variables.clone()
         };
+        // the table of a simulation of sbmlsim-core always begins with the column of the time
         let mut selections = vec!["time".to_string()];
         selections.extend(variables.iter().cloned());
         let request = SimulationRequest {
@@ -325,18 +326,17 @@ impl Simulator {
         let started = Instant::now();
         let points: Vec<u64> = replicates.clone().collect();
         let (n_times, n_variables) = (self.times.len(), self.variables.len());
+        // one batch of the pool of sbmlsim-core: every thread simulates the points it takes
+        // on its own engine instance, and a point answers with the table of its replicate,
+        // which is not copied before it is appended to the values of the batch
+        let columns = n_variables + 1;
         let outcomes = self.workers.map(&points, |instance, point| {
             let result = instance.simulate_prepared_at(&self.prepared, &[], *point)?;
-            let columns = n_variables + 1;
             if result.n_rows != n_times || result.values.len() != n_times * columns {
                 return Err(sbmlsim_abi::EngineError::Internal(format!(
                     "{} rows for {n_times} simulation times",
                     result.n_rows
                 )));
-            }
-            let mut values = Vec::with_capacity(n_times * n_variables);
-            for row in result.values.chunks_exact(columns) {
-                values.extend_from_slice(&row[1..]);
             }
             // the steps of a stochastic simulation are the firings of its reactions
             let firings = if self.stochastic {
@@ -344,7 +344,7 @@ impl Simulator {
             } else {
                 0
             };
-            Ok((values, firings))
+            Ok((result.values, firings))
         });
         let mut values = Vec::with_capacity(points.len() * n_times * n_variables);
         let mut firings = 0;
@@ -353,7 +353,10 @@ impl Simulator {
                 replicate,
                 message: e.to_string(),
             })?;
-            values.extend(replicate_values);
+            // without the column of the time
+            for row in replicate_values.chunks_exact(columns) {
+                values.extend_from_slice(&row[1..]);
+            }
             firings += replicate_firings;
         }
         self.replicates
