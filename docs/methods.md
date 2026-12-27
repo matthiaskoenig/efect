@@ -33,7 +33,7 @@ simulates the model again and tests whether the new sample reproduces the report
 | sees a difference of the dependence between times or variables | no | no | yes |
 | sample size of the modeler | searched: the size at which two halves agree | from the tolerance and the number of cells, before any simulation | as `ks`, plus the calibration replicates |
 | p-value of the curator | a bound of the inequality of Chebyshev, conservative | exact, per cell, adjusted over the cells | exact, per direction, adjusted over the directions |
-| report | the one of libSSR, which other tools read | of efect | of efect |
+| report | the one of [libSSR](references.md#libssr), which other tools read | of efect | of efect |
 | size of the report | grows with the cells | grows with the cells, smaller | nearly the same for every model |
 
 The page [Validation](validation.md) has the measured numbers of every row: the replicates,
@@ -43,7 +43,8 @@ rejected.
 ## Which test
 
 - `efect` is the default. Take it to publish a report which libSSR and the tools built on
-  it read, and for the criterion of the publication of EFECT.
+  it read, and for the criterion of the publication of EFECT
+  ([Sego et al. 2026](references.md#sego2026)).
 - Take `ks` for a second, independent statement on the same question with a third of the
   replicates. Its sample size follows from a tolerance you choose, its p-values are exact,
   and a rejection names the variable and the time. In the validation it rejected a slightly

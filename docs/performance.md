@@ -2,7 +2,8 @@
 
 This page says how long a run takes: a modeler and a curator of each of the three
 [tests](methods.md), on the command line and in the web application, and the analysis of
-efect against libSSR, the reference implementation of EFECT. All numbers are measured. They
+efect against [libSSR](references.md#libssr), the reference implementation of EFECT
+([Sego et al. 2026](references.md#sego2026)). All numbers are measured. They
 are in [`performance.json`](data/performance.json), from which the tables and the figures of
 this page are written.
 
@@ -14,8 +15,9 @@ median with the smallest and the largest value in brackets. The machine is a des
 other work shares, so the spread says how far a single number can be trusted.
 
 The numbers are from 2026-12-27, of a desktop with an Intel Core i7-12700 (8 performance and
-4 efficiency cores, 20 threads) and Linux, with efect 0.2.0, libSSR 0.0.1, numba 0.68.1,
-numpy 2.5.5, scipy 1.18.1, Python 3.12 and the Chromium of Playwright.
+4 efficiency cores, 20 threads) and Linux, with efect 0.2.0, libSSR 0.0.1, numba 0.68.1
+([Lam et al. 2015](references.md#lam2015)), numpy 2.5.5 ([Harris et al. 2020](references.md#harris2020)), scipy 1.18.1
+([Virtanen et al. 2020](references.md#virtanen2020)), Python 3.12 and the Chromium of Playwright.
 
 Three examples are measured:
 

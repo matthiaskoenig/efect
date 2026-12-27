@@ -1,7 +1,8 @@
 # Distribution functions: the test `ks`
 
 The test `ks` compares the empirical distribution function (EDF) of every cell of two
-samples with the two-sample test of Kolmogorov and Smirnov. This page defines its statistic,
+samples with the two-sample test of Kolmogorov and Smirnov
+([Kolmogorov 1933](references.md#kolmogorov1933); [Smirnov 1939](references.md#smirnov1939)). This page defines its statistic,
 the sample size of the modeler, the report and the test of a curator.
 
 The modeler chooses a tolerance, and the sample size follows from it before any simulation.
@@ -27,7 +28,7 @@ of a comparison is \(D = \max_c D_c\).
 
 If both samples are independent draws of one continuous distribution, the distribution of
 \(D_c\) does not depend on that distribution. For equal sizes it is known in closed form
-(Gnedenko and Korolyuk 1951): for \(k = 1, \dots, n\),
+([Gnedenko and Korolyuk 1951](references.md#gnedenko1951)): for \(k = 1, \dots, n\),
 
 \[
 P\left( D_{n,n} \ge \frac{k}{n} \right)
@@ -36,23 +37,24 @@ P\left( D_{n,n} \ge \frac{k}{n} \right)
 
 which efect evaluates without an approximation. A curator always compares equal sizes, so
 its p-values are exact. For unequal sizes (two samples of your own, `efect compare`) efect
-uses the
-limit distribution of Kolmogorov (1933) and Smirnov (1939),
+uses the limit distribution of Kolmogorov and Smirnov
+([Kolmogorov 1933](references.md#kolmogorov1933); [Smirnov 1939](references.md#smirnov1939)),
 \(Q(\lambda) = 2 \sum_{j \ge 1} (-1)^{j-1} e^{-2 j^2 \lambda^2}\) with
 \(\lambda = \sqrt{nm/(n+m)} \, D\).
 
 The amounts of a simulation of Gillespie are counts, so a cell has many equal values and its
 distribution is not continuous. The statistic is then stochastically smaller than for a
-continuous distribution (Noether 1963), and the p-value above is an upper bound of the true
+continuous distribution ([Noether 1963](references.md#noether1963)), and the p-value above is an upper bound of the true
 one: with equal values the test is conservative. efect applies no correction.
 
 ## The sample size follows from a tolerance
 
 The modeler of the test `ks` computes its sample size and does not search for it. For two
 independent
-samples of the size \(n \ge 458\) of one distribution (Wei and Dudley 2012: the two-sample
-form of the inequality of Dvoretzky, Kiefer and Wolfowitz 1956 with the constant of Massart
-1990),
+samples of the size \(n \ge 458\) of one distribution ([Wei and Dudley 2012](references.md#wei2012):
+the two-sample form of the inequality of Dvoretzky, Kiefer and Wolfowitz,
+[Dvoretzky et al. 1956](references.md#dvoretzky1956), with the constant of
+[Massart 1990](references.md#massart1990)),
 
 \[
 P\left( D_{n,n} > \varepsilon \right) \le 2 \, e^{-n \varepsilon^2} .
@@ -135,7 +137,8 @@ of the report.
 
 1. For every cell: \(D_c^{-}\) and \(D_c^{+}\) against the reported EDF, and the exact
    p-value \(p_c = P(D_{n,n} \ge D_c^{-})\).
-2. The p-values are adjusted by the procedure of Holm (1979), which controls the probability
+2. The p-values are adjusted by the procedure of Holm
+   ([Holm 1979](references.md#holm1979)), which controls the probability
    of one false rejection or more under any dependence of the cells: with
    \(p_{(1)} \le \dots \le p_{(M)}\),
 
@@ -215,23 +218,3 @@ the largest \((a_j - 1)/n\), \(j \ge 2\), of its compressed EDFs, the share of r
 between two knots of which the report keeps no value. It is about \(1/K\), 0.005 for 200
 knots, unless many values are equal. `knots: 0` stores every EDF exactly, which makes the
 report larger.
-
-## References
-
-- Dvoretzky A, Kiefer J, Wolfowitz J (1956). Asymptotic minimax character of the sample
-  distribution function and of the classical multinomial estimator. Ann Math Statist
-  27(3):642-669. [doi:10.1214/aoms/1177728174](https://doi.org/10.1214/aoms/1177728174)
-- Gnedenko BV, Korolyuk VS (1951). On the maximum discrepancy between two empirical
-  distributions. Dokl Akad Nauk SSSR 80:525-528.
-- Holm S (1979). A simple sequentially rejective multiple test procedure. Scand J Statist
-  6(2):65-70.
-- Kolmogorov A (1933). Sulla determinazione empirica di una legge di distribuzione. G Ist
-  Ital Attuari 4:83-91.
-- Massart P (1990). The tight constant in the Dvoretzky-Kiefer-Wolfowitz inequality. Ann
-  Probab 18(3):1269-1283. [doi:10.1214/aop/1176990746](https://doi.org/10.1214/aop/1176990746)
-- Noether GE (1963). Note on the Kolmogorov statistic in the discrete case. Metrika
-  7:115-116. [doi:10.1007/BF02613966](https://doi.org/10.1007/BF02613966)
-- Smirnov NV (1939). On the estimation of the discrepancy between empirical curves of
-  distribution for two independent samples. Bull Math Univ Moscou 2(2):3-14.
-- Wei F, Dudley RM (2012). Two-sample Dvoretzky-Kiefer-Wolfowitz inequalities. Statist
-  Probab Lett 82(3):636-644. [doi:10.1016/j.spl.2011.11.012](https://doi.org/10.1016/j.spl.2011.11.012)

@@ -1,0 +1,66 @@
+cff-version: 1.2.0
+message: >-
+  If you use efect, please cite the software and the publication of the method
+  (Sego et al. 2026).
+title: "efect: reproducibility of stochastic simulations"
+type: software
+authors:
+  - family-names: König
+    given-names: Matthias
+version: 0.2.1
+date-released: "2026-12-27"
+license: MIT
+repository-code: "https://github.com/matthiaskoenig/efect"
+url: "https://matthiaskoenig.github.io/efect/docs/"
+abstract: >-
+  EFECT, the empirical characteristic function equality convergence test, and two tests
+  of distribution functions for the reproducibility of stochastic simulations: a command
+  line, a Python package, a JavaScript module and a web application.
+keywords:
+  - SBML
+  - EFECT
+  - reproducibility
+  - stochastic simulation
+  - systems biology
+references:
+  - type: article
+    title: >-
+      EFECT enables reliable and reproducible stochastic simulations across disciplines
+    authors:
+      - family-names: Sego
+        given-names: T. J.
+      - family-names: König
+        given-names: M.
+      - family-names: Fonseca
+        given-names: L. L.
+      - family-names: Pathirana
+        given-names: D.
+      - family-names: Bergmann
+        given-names: F. T.
+      - family-names: Grecco
+        given-names: H. E.
+      - family-names: Silberberg
+        given-names: M.
+      - family-names: Ray
+        given-names: S.
+      - family-names: Fain
+        given-names: B.
+      - family-names: Knapp
+        given-names: A. C.
+      - family-names: Tiwari
+        given-names: K.
+      - family-names: Hermjakob
+        given-names: H.
+      - family-names: Sauro
+        given-names: H. M.
+      - family-names: Glazier
+        given-names: J. A.
+      - family-names: Laubenbacher
+        given-names: R. C.
+      - family-names: Malik-Sheriff
+        given-names: R. S.
+    journal: npj Complexity
+    volume: 3
+    start: 33
+    year: 2026
+    doi: 10.1038/s44260-026-00094-y

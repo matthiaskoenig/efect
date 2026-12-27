@@ -287,9 +287,9 @@ The per-cell tests cannot see a difference in the dependence between times or va
 The joint test compares the distribution of a whole replicate, a point of
 \(\mathbb{R}^{M}\).
 
-**Background.** (i) Cramer and Wold (1936): two distributions on \(\mathbb{R}^d\) are equal
+**Background.** (i) Cramér and Wold (1936): two distributions on \(\mathbb{R}^d\) are equal
 if and only if the distributions of all projections \(u \cdot X\) are. (ii) The energy
-distance of Szekely and Rizzo (2013; the same statistic in Baringhaus and Franz 2004),
+distance of Székely and Rizzo (2013; the same statistic in Baringhaus and Franz 2004),
 
 \[
 \mathcal{E}(X, Y) = 2 \operatorname{E}|X - Y| - \operatorname{E}|X - X'| - \operatorname{E}|Y - Y'| \ge 0 ,
@@ -359,7 +359,7 @@ standard deviations. It is the effect size of the test, and has no p-value of it
 Each has its exact p-value of Kolmogorov and Smirnov; the procedure of Holm adjusts them;
 the report is reproduced if and only if no hypothesis is rejected at \(\alpha\). The
 p-values are valid for any fixed set of directions; random directions are what makes the
-test see, with enough of them, every difference (Cramer and Wold).
+test see, with enough of them, every difference (Cramér and Wold).
 
 **A permutation test of the energy statistic** was the alternative: pool both samples,
 permute the labels, compare \(\hat{\mathcal{E}}\) with its permutation distribution. It is
@@ -450,29 +450,19 @@ them. And \(L\) directions are a finite sample of all directions.
 
 ## References
 
-- Baringhaus L, Franz C (2004). On a new multivariate two-sample test. J Multivariate Anal
-  88(1):190-206. doi:10.1016/S0047-259X(03)00079-4
-- Cramer H, Wold H (1936). Some theorems on distribution functions. J London Math Soc
-  s1-11(4):290-294. doi:10.1112/jlms/s1-11.4.290
-- Dvoretzky A, Kiefer J, Wolfowitz J (1956). Asymptotic minimax character of the sample
-  distribution function and of the classical multinomial estimator. Ann Math Statist
-  27(3):642-669. doi:10.1214/aoms/1177728174
-- Gnedenko BV, Korolyuk VS (1951). On the maximum discrepancy between two empirical
-  distributions. Dokl Akad Nauk SSSR 80:525-528.
-- Holm S (1979). A simple sequentially rejective multiple test procedure. Scand J Statist
-  6(2):65-70.
-- Kolmogorov A (1933). Sulla determinazione empirica di una legge di distribuzione. G Ist
-  Ital Attuari 4:83-91.
-- Massart P (1990). The tight constant in the Dvoretzky-Kiefer-Wolfowitz inequality. Ann
-  Probab 18(3):1269-1283. doi:10.1214/aop/1176990746
-- Noether GE (1963). Note on the Kolmogorov statistic in the discrete case. Metrika
-  7:115-116. doi:10.1007/BF02613966
-- Smirnov NV (1939). On the estimation of the discrepancy between empirical curves of
-  distribution for two independent samples. Bull Math Univ Moscou 2(2):3-14.
-- Szekely GJ, Rizzo ML (2013). Energy statistics: a class of statistics based on
-  distances. J Statist Plann Inference 143(8):1249-1272. doi:10.1016/j.jspi.2013.03.018
-- Wei F, Dudley RM (2012). Two-sample Dvoretzky-Kiefer-Wolfowitz inequalities. Statist
-  Probab Lett 82(3):636-644. doi:10.1016/j.spl.2011.11.012
+<!-- references: baringhaus2004 cramer1936 dvoretzky1956 gnedenko1951 holm1979 kolmogorov1933 massart1990 noether1963 smirnov1939 szekely2013 wei2012 -->
+- Baringhaus, L. and Franz, C. (2004). On a new multivariate two-sample test. *Journal of Multivariate Analysis* 88, 190-206. [doi:10.1016/S0047-259X(03)00079-4](https://doi.org/10.1016/S0047-259X(03)00079-4)
+- Cramér, H. and Wold, H. (1936). Some theorems on distribution functions. *Journal of the London Mathematical Society* s1-11, 290-294. [doi:10.1112/jlms/s1-11.4.290](https://doi.org/10.1112/jlms/s1-11.4.290)
+- Dvoretzky, A., Kiefer, J. and Wolfowitz, J. (1956). Asymptotic minimax character of the sample distribution function and of the classical multinomial estimator. *The Annals of Mathematical Statistics* 27, 642-669. [doi:10.1214/aoms/1177728174](https://doi.org/10.1214/aoms/1177728174)
+- Gnedenko, B. V. and Korolyuk, V. S. (1951). On the maximum discrepancy between two empirical distributions. *Doklady Akademii Nauk SSSR* 80, 525-528. <https://zbmath.org/3068085>
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6, 65-70. <https://zbmath.org/3624650>
+- Kolmogorov, A. N. (1933). Sulla determinazione empirica di una legge di distribuzione. *Giornale dell'Istituto Italiano degli Attuari* 4, 83-91. <https://zbmath.org/3008134>
+- Massart, P. (1990). The tight constant in the Dvoretzky-Kiefer-Wolfowitz inequality. *The Annals of Probability* 18, 1269-1283. [doi:10.1214/aop/1176990746](https://doi.org/10.1214/aop/1176990746)
+- Noether, G. E. (1963). Note on the Kolmogorov statistic in the discrete case. *Metrika* 7, 115-116. [doi:10.1007/BF02613966](https://doi.org/10.1007/BF02613966)
+- Smirnov, N. V. (1939). On the estimation of the discrepancy between empirical curves of distribution for two independent samples. *Bulletin Mathématique de l'Université de Moscou* 2(2). <https://zbmath.org/3037724>
+- Székely, G. J. and Rizzo, M. L. (2013). Energy statistics: A class of statistics based on distances. *Journal of Statistical Planning and Inference* 143, 1249-1272. [doi:10.1016/j.jspi.2013.03.018](https://doi.org/10.1016/j.jspi.2013.03.018)
+- Wei, F. and Dudley, R. M. (2012). Two-sample Dvoretzky-Kiefer-Wolfowitz inequalities. *Statistics & Probability Letters* 82, 636-644. [doi:10.1016/j.spl.2011.11.012](https://doi.org/10.1016/j.spl.2011.11.012)
+<!-- /references -->
 
 ## Measured
 

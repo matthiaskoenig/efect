@@ -34,17 +34,19 @@ INTRO = """\
 # Examples
 
 The repository holds {count} examples in [`examples/`]({tree}): the test cases of
-[Sego et al. 2026](https://doi.org/10.1038/s44260-026-00094-y) from
+[Sego et al. 2026](references.md#sego2026) from
 [tjsego/ssr_project_2024](https://github.com/tjsego/ssr_project_2024) (MIT license) as SBML
-models which carry their own randomness, its three cases of BioModels as BioModels serves
-them (`banerjee2008`, `liu2012` and `lo2005`, CC0), and two models of our own
-(`immigration_death` and `dosing`, which shows an event in a stochastic simulation). Each
+models which carry their own randomness, its three cases of BioModels
+([Malik-Sheriff et al. 2020](references.md#maliksheriff2020)) as BioModels serves them (`banerjee2008`, `liu2012` and `lo2005`, CC0), and two models of our own
+(`immigration_death` and `dosing`, which shows an event in a stochastic simulation). The
+model `chain` is the example model of tellurium ([Choi et al. 2018](references.md#choi2018)). Each
 has its model `model.xml`, the EFECT report `efect_report.json` which the command line wrote,
 and `tests.json`, the sample sizes tested on the way to it. Four of them also have the
 reports of the [tests of distribution functions](#the-tests-of-distribution-functions). The
 web application offers all of them: the name of an example opens it there.
 
-The randomness of an example is either the firings of its reactions (the method `gillespie`)
+The randomness of an example is either the firings of its reactions (the method `gillespie`,
+[Gillespie 1976](references.md#gillespie1976); [Gillespie 1977](references.md#gillespie1977))
 or a parameter or initial value which the model draws from a distribution (the SBML package
 distrib, with the method `deterministic`). The three models of BioModels are models of rate
 equations with amounts on the scale of concentrations: they run as models of particles with a
@@ -79,13 +81,14 @@ OUTRO = """\
 {distributions}## A model which is no SBML model
 
 The examples above are SBML models, which efect simulates itself. The directory
-[`examples/external/`](https://github.com/matthiaskoenig/efect/tree/main/examples/external)
+[`examples/sde/`](https://github.com/matthiaskoenig/efect/tree/main/examples/sde)
 has a model of another kind: the stochastic differential equations of an epidemic of
-Din et al. 2020, a case of the publication, as a generator in numpy. efect tests its
-trajectories with the same three tests. [External simulators](external.md#a-stochastic-differential-equation)
+[Din et al. 2020](references.md#din2020), a case of the publication, simulated by the package
+[sde-core](references.md#sdecore). efect tests its trajectories with the
+same three tests. [External simulators](external.md#a-stochastic-differential-equation-with-sde-core)
 shows the code and the results.
 
-![The first 1000 replicates of the stochastic differential equations of Din et al. 2020 over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, I, Q and N](images/external/din2020-trajectories.svg){{ .figure }}
+![The first 1000 replicates of the stochastic differential equations of Din et al. 2020 over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, I, Q and N](images/external/din2020-trajectories.svg){ .figure }
 
 ## Reproduce the reports
 
@@ -121,9 +124,9 @@ SHA-256), and the README of each has its source, its licence and the reasons of 
 
 | example | model | variables, end | system size | negative propensity | the publication |
 |---|---|---|---:|---|---|
-| [`banerjee2008`](#banerjee2008) ([README]({tree}/banerjee2008)) | Banerjee 2008, immunotherapy, [MODEL2001130001](https://www.ebi.ac.uk/biomodels/MODEL2001130001) | `x`, `y`, `z` to 10 | 200 | `error` | the same variables and end, 1000 times |
-| [`liu2012`](#liu2012) ([README]({tree}/liu2012)) | Liu et al. 2012, cell cycle, [MODEL2004140002](https://www.ebi.ac.uk/biomodels/MODEL2004140002) | the 8 species to 100 | 10 | `reverse` | the same variables to 1800, 1800 times |
-| [`lo2005`](#lo2005) ([README]({tree}/lo2005)) | Lo et al. 2005, blood coagulation, [MODEL1805160001](https://www.ebi.ac.uk/biomodels/MODEL1805160001) | the 34 species to 1200 | 1e10 | `error` | the same variables and end, 1200 times |
+| [`banerjee2008`](#banerjee2008) ([README]({tree}/banerjee2008)) | [Banerjee 2008](references.md#banerjee2008), immunotherapy, [MODEL2001130001](https://www.ebi.ac.uk/biomodels/MODEL2001130001) | `x`, `y`, `z` to 10 | 200 | `error` | the same variables and end, 1000 times |
+| [`liu2012`](#liu2012) ([README]({tree}/liu2012)) | [Liu et al. 2012](references.md#liu2012), cell cycle, [MODEL2004140002](https://www.ebi.ac.uk/biomodels/MODEL2004140002) | the 8 species to 100 | 10 | `reverse` | the same variables to 1800, 1800 times |
+| [`lo2005`](#lo2005) ([README]({tree}/lo2005)) | [Lo et al. 2005](references.md#lo2005), blood coagulation, [MODEL1805160001](https://www.ebi.ac.uk/biomodels/MODEL1805160001) | the 34 species to 1200 | 1e10 | `error` | the same variables and end, 1200 times |
 
 All three are models of rate equations whose amounts are on the scale of concentrations:
 `VIIa` of `lo2005` starts at 1e-10, `z` of `banerjee2008` at 0.005, `Mx` of `liu2012` at 6.4.

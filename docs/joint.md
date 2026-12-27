@@ -22,15 +22,16 @@ its storage in a report and the bounds of a compressed EDF are defined in
 ## Background
 
 1. Two distributions on \(\mathbb{R}^d\) are equal if and only if the distributions of all
-   their projections \(u \cdot X\) on a direction \(u\) are (Cramer and Wold 1936).
-2. The energy distance (Szekely and Rizzo 2013; the same statistic in Baringhaus and Franz
-   2004)
+   their projections \(u \cdot X\) on a direction \(u\) are ([Cramér and Wold 1936](references.md#cramer1936)).
+2. The energy distance ([Székely and Rizzo 2013](references.md#szekely2013); the same statistic in
+   [Baringhaus and Franz 2004](references.md#baringhaus2004))
 
     \[
     \mathcal{E}(X, Y) = 2 \operatorname{E}|X - Y| - \operatorname{E}|X - X'| - \operatorname{E}|Y - Y'| \ge 0
     \]
 
-    with independent copies \(X'\), \(Y'\) is 0 if and only if the distributions are equal.
+    with independent copies \(X'\), \(Y'\) is 0 if and only if the distributions are equal,
+    for distributions with a finite mean.
     In one dimension \(\mathcal{E}_1 = 2 \int (F - G)^2 \, dx\).
 3. For a fixed vector \(w \in \mathbb{R}^d\) and a direction \(u\) which is uniform on the
    unit sphere, \(\operatorname{E}_u |u \cdot w| = |w| \operatorname{E}|u_1|\) with
@@ -44,9 +45,12 @@ its storage in a report and the bounds of a compressed EDF are defined in
     \]
 
     with \(\gamma_1 = 1\), \(\gamma_2 = \pi/2\) and \(\gamma_{d+2} = \gamma_d \, (d+1)/d\).
+    A distance which is averaged over random directions in this way is called *sliced*, a
+    construction introduced for Wasserstein distances ([Rabin et al. 2012](references.md#rabin2012);
+    [Bonneel et al. 2015](references.md#bonneel2015)).
 
 The energy distance of efect is the one above, a squared distance.
-`scipy.stats.energy_distance` returns its square root in one dimension,
+`scipy.stats.energy_distance` ([Virtanen et al. 2020](references.md#virtanen2020)) returns its square root in one dimension,
 \(\sqrt{2 \int (F-G)^2 \, dx}\).
 
 ## Calibration replicates
@@ -83,10 +87,11 @@ function and costs no validity.
 ## Statistics and decision
 
 For every direction, the test computes two numbers between the EDFs of the projections of
-the two samples: the statistic \(D_l\) of Kolmogorov and Smirnov and the energy distance
+the two samples: the statistic \(D_l\) of Kolmogorov and Smirnov
+([Kolmogorov 1933](references.md#kolmogorov1933); [Smirnov 1939](references.md#smirnov1939)) and the energy distance
 \(\mathcal{E}_1^{(l)}\). The hypotheses of the test are the \(L\) directions and the \(M_0\)
 cells without variance. Each has its exact p-value of Kolmogorov and Smirnov, the procedure
-of Holm adjusts them over the \(L + M_0\) hypotheses, and the report is *reproduced* if none
+of Holm ([Holm 1979](references.md#holm1979)) adjusts them over the \(L + M_0\) hypotheses, and the report is *reproduced* if none
 is rejected at the level \(\alpha\). The p-values hold for any fixed set of directions.
 Because the directions are random, the test sees, with enough of them, any difference of two
 distributions.
@@ -149,14 +154,3 @@ variation and show the difference more clearly than the cell itself. And \(L\) d
 are a finite sample of all directions: a difference which no drawn direction shows is not
 seen. The [validation](validation.md#a-curator-of-a-changed-model) has all three cases
 measured.
-
-## References
-
-- Baringhaus L, Franz C (2004). On a new multivariate two-sample test. J Multivariate Anal
-  88(1):190-206. [doi:10.1016/S0047-259X(03)00079-4](https://doi.org/10.1016/S0047-259X(03)00079-4)
-- Cramer H, Wold H (1936). Some theorems on distribution functions. J London Math Soc
-  s1-11(4):290-294. [doi:10.1112/jlms/s1-11.4.290](https://doi.org/10.1112/jlms/s1-11.4.290)
-- Holm S (1979). A simple sequentially rejective multiple test procedure. Scand J Statist
-  6(2):65-70.
-- Szekely GJ, Rizzo ML (2013). Energy statistics: a class of statistics based on distances.
-  J Statist Plann Inference 143(8):1249-1272. [doi:10.1016/j.jspi.2013.03.018](https://doi.org/10.1016/j.jspi.2013.03.018)

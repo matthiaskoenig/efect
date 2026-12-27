@@ -1,0 +1,691 @@
+{
+ "about": "The references of the documentation of efect: the methods, the models and the software. Every record was checked against Crossref, Europe PMC, the zbMATH Open API or the repository of the software. scripts/references_doc.py writes docs/references.md and the list of dev/methods.md from this file.",
+ "references": {
+  "banerjee2008": {
+   "authors": [
+    "Banerjee, S."
+   ],
+   "container": "International Journal of Applied Mathematics and Computer Science",
+   "doi": "10.2478/v10006-008-0035-6",
+   "label": "Banerjee 2008",
+   "pages": "389-398",
+   "title": "Immunotherapy with interleukin-2: A study based on mathematical modeling",
+   "type": "article",
+   "volume": "18",
+   "year": 2008
+  },
+  "baringhaus2004": {
+   "authors": [
+    "Baringhaus, L.",
+    "Franz, C."
+   ],
+   "container": "Journal of Multivariate Analysis",
+   "doi": "10.1016/S0047-259X(03)00079-4",
+   "label": "Baringhaus and Franz 2004",
+   "pages": "190-206",
+   "title": "On a new multivariate two-sample test",
+   "type": "article",
+   "volume": "88",
+   "year": 2004
+  },
+  "bonneel2015": {
+   "authors": [
+    "Bonneel, N.",
+    "Rabin, J.",
+    "Peyré, G.",
+    "Pfister, H."
+   ],
+   "container": "Journal of Mathematical Imaging and Vision",
+   "doi": "10.1007/s10851-014-0506-3",
+   "label": "Bonneel et al. 2015",
+   "pages": "22-45",
+   "title": "Sliced and Radon Wasserstein barycenters of measures",
+   "type": "article",
+   "volume": "51",
+   "year": 2015
+  },
+  "choi2018": {
+   "authors": [
+    "Choi, K.",
+    "Medley, J. K.",
+    "König, M.",
+    "Stocking, K.",
+    "Smith, L.",
+    "Gu, S.",
+    "Sauro, H. M."
+   ],
+   "container": "Biosystems",
+   "doi": "10.1016/j.biosystems.2018.07.006",
+   "label": "Choi et al. 2018",
+   "pages": "74-79",
+   "title": "Tellurium: An extensible python-based modeling environment for systems and synthetic biology",
+   "type": "article",
+   "volume": "171",
+   "year": 2018
+  },
+  "cramer1936": {
+   "authors": [
+    "Cramér, H.",
+    "Wold, H."
+   ],
+   "container": "Journal of the London Mathematical Society",
+   "doi": "10.1112/jlms/s1-11.4.290",
+   "label": "Cramér and Wold 1936",
+   "pages": "290-294",
+   "title": "Some theorems on distribution functions",
+   "type": "article",
+   "volume": "s1-11",
+   "year": 1936
+  },
+  "din2020": {
+   "authors": [
+    "Din, A.",
+    "Khan, A.",
+    "Baleanu, D."
+   ],
+   "container": "Chaos, Solitons & Fractals",
+   "doi": "10.1016/j.chaos.2020.110036",
+   "label": "Din et al. 2020",
+   "pages": "110036",
+   "title": "Stationary distribution and extinction of stochastic coronavirus (COVID-19) epidemic model",
+   "type": "article",
+   "volume": "139",
+   "year": 2020
+  },
+  "dvoretzky1956": {
+   "authors": [
+    "Dvoretzky, A.",
+    "Kiefer, J.",
+    "Wolfowitz, J."
+   ],
+   "container": "The Annals of Mathematical Statistics",
+   "doi": "10.1214/aoms/1177728174",
+   "label": "Dvoretzky et al. 1956",
+   "pages": "642-669",
+   "title": "Asymptotic minimax character of the sample distribution function and of the classical multinomial estimator",
+   "type": "article",
+   "volume": "27",
+   "year": 1956
+  },
+  "gillespie1976": {
+   "authors": [
+    "Gillespie, D. T."
+   ],
+   "container": "Journal of Computational Physics",
+   "doi": "10.1016/0021-9991(76)90041-3",
+   "label": "Gillespie 1976",
+   "pages": "403-434",
+   "title": "A general method for numerically simulating the stochastic time evolution of coupled chemical reactions",
+   "type": "article",
+   "volume": "22",
+   "year": 1976
+  },
+  "gillespie1977": {
+   "authors": [
+    "Gillespie, D. T."
+   ],
+   "container": "The Journal of Physical Chemistry",
+   "doi": "10.1021/j100540a008",
+   "label": "Gillespie 1977",
+   "pages": "2340-2361",
+   "title": "Exact stochastic simulation of coupled chemical reactions",
+   "type": "article",
+   "volume": "81",
+   "year": 1977
+  },
+  "gnedenko1951": {
+   "authors": [
+    "Gnedenko, B. V.",
+    "Korolyuk, V. S."
+   ],
+   "container": "Doklady Akademii Nauk SSSR",
+   "label": "Gnedenko and Korolyuk 1951",
+   "pages": "525-528",
+   "title": "On the maximum discrepancy between two empirical distributions",
+   "type": "article",
+   "url": "https://zbmath.org/3068085",
+   "volume": "80",
+   "year": 1951
+  },
+  "harris2020": {
+   "authors": [
+    "Harris, C. R.",
+    "Millman, K. J.",
+    "van der Walt, S. J.",
+    "Gommers, R.",
+    "Virtanen, P.",
+    "Cournapeau, D.",
+    "Wieser, E.",
+    "Taylor, J.",
+    "Berg, S.",
+    "Smith, N. J.",
+    "Kern, R.",
+    "Picus, M.",
+    "Hoyer, S.",
+    "van Kerkwijk, M. H.",
+    "Brett, M.",
+    "Haldane, A.",
+    "del Río, J. F.",
+    "Wiebe, M.",
+    "Peterson, P.",
+    "Gérard-Marchant, P.",
+    "Sheppard, K.",
+    "Reddy, T.",
+    "Weckesser, W.",
+    "Abbasi, H.",
+    "Gohlke, C.",
+    "Oliphant, T. E."
+   ],
+   "container": "Nature",
+   "doi": "10.1038/s41586-020-2649-2",
+   "label": "Harris et al. 2020",
+   "pages": "357-362",
+   "title": "Array programming with NumPy",
+   "type": "article",
+   "volume": "585",
+   "year": 2020
+  },
+  "hindmarsh2005": {
+   "authors": [
+    "Hindmarsh, A. C.",
+    "Brown, P. N.",
+    "Grant, K. E.",
+    "Lee, S. L.",
+    "Serban, R.",
+    "Shumaker, D. E.",
+    "Woodward, C. S."
+   ],
+   "container": "ACM Transactions on Mathematical Software",
+   "doi": "10.1145/1089014.1089020",
+   "label": "Hindmarsh et al. 2005",
+   "pages": "363-396",
+   "title": "SUNDIALS: Suite of nonlinear and differential/algebraic equation solvers",
+   "type": "article",
+   "volume": "31",
+   "year": 2005
+  },
+  "holm1979": {
+   "authors": [
+    "Holm, S."
+   ],
+   "container": "Scandinavian Journal of Statistics",
+   "label": "Holm 1979",
+   "pages": "65-70",
+   "title": "A simple sequentially rejective multiple test procedure",
+   "type": "article",
+   "url": "https://zbmath.org/3624650",
+   "volume": "6",
+   "year": 1979
+  },
+  "hucka2003": {
+   "authors": [
+    "Hucka, M.",
+    "Finney, A.",
+    "Sauro, H. M.",
+    "Bolouri, H.",
+    "Doyle, J. C.",
+    "Kitano, H.",
+    "Arkin, A. P.",
+    "Bornstein, B. J.",
+    "Bray, D.",
+    "Cornish-Bowden, A.",
+    "Cuellar, A. A.",
+    "Dronov, S.",
+    "Gilles, E. D.",
+    "Ginkel, M.",
+    "Gor, V.",
+    "Goryanin, I. I.",
+    "Hedley, W. J.",
+    "Hodgman, T. C.",
+    "Hofmeyr, J.-H.",
+    "Hunter, P. J.",
+    "Juty, N. S.",
+    "Kasberger, J. L.",
+    "Kremling, A.",
+    "Kummer, U.",
+    "Le Novère, N.",
+    "Loew, L. M.",
+    "Lucio, D.",
+    "Mendes, P.",
+    "Minch, E.",
+    "Mjolsness, E. D.",
+    "Nakayama, Y.",
+    "Nelson, M. R.",
+    "Nielsen, P. F.",
+    "Sakurada, T.",
+    "Schaff, J. C.",
+    "Shapiro, B. E.",
+    "Shimizu, T. S.",
+    "Spence, H. D.",
+    "Stelling, J.",
+    "Takahashi, K.",
+    "Tomita, M.",
+    "Wagner, J.",
+    "Wang, J."
+   ],
+   "container": "Bioinformatics",
+   "doi": "10.1093/bioinformatics/btg015",
+   "label": "Hucka et al. 2003",
+   "pages": "524-531",
+   "title": "The systems biology markup language (SBML): a medium for representation and exchange of biochemical network models",
+   "type": "article",
+   "volume": "19",
+   "year": 2003
+  },
+  "keating2020": {
+   "authors": [
+    "Keating, S. M.",
+    "Waltemath, D.",
+    "König, M.",
+    "Zhang, F.",
+    "Dräger, A.",
+    "Chaouiya, C.",
+    "Bergmann, F. T.",
+    "Finney, A.",
+    "Gillespie, C. S.",
+    "Helikar, T.",
+    "Hoops, S.",
+    "Malik-Sheriff, R. S.",
+    "Moodie, S. L.",
+    "Moraru, I. I.",
+    "Myers, C. J.",
+    "Naldi, A.",
+    "Olivier, B. G.",
+    "Sahle, S.",
+    "Schaff, J. C.",
+    "Smith, L. P.",
+    "Swat, M. J.",
+    "Thieffry, D.",
+    "Watanabe, L.",
+    "Wilkinson, D. J.",
+    "Blinov, M. L.",
+    "Begley, K.",
+    "Faeder, J. R.",
+    "Gómez, H. F.",
+    "Hamm, T. M.",
+    "Inagaki, Y.",
+    "Liebermeister, W.",
+    "Lister, A. L.",
+    "Lucio, D.",
+    "Mjolsness, E.",
+    "Proctor, C. J.",
+    "Raman, K.",
+    "Rodriguez, N.",
+    "Shaffer, C. A.",
+    "Shapiro, B. E.",
+    "Stelling, J.",
+    "Swainston, N.",
+    "Tanimura, N.",
+    "Wagner, J.",
+    "Meier-Schellersheim, M.",
+    "Sauro, H. M.",
+    "Palsson, B.",
+    "Bolouri, H.",
+    "Kitano, H.",
+    "Funahashi, A.",
+    "Hermjakob, H.",
+    "Doyle, J. C.",
+    "Hucka, M.",
+    "SBML Level 3 Community members"
+   ],
+   "container": "Molecular Systems Biology",
+   "doi": "10.15252/msb.20199110",
+   "label": "Keating et al. 2020",
+   "pages": "e9110",
+   "title": "SBML Level 3: an extensible format for the exchange and reuse of biological models",
+   "type": "article",
+   "volume": "16",
+   "year": 2020
+  },
+  "kloeden1992": {
+   "authors": [
+    "Kloeden, P. E.",
+    "Platen, E."
+   ],
+   "container": "Springer",
+   "doi": "10.1007/978-3-662-12616-5",
+   "label": "Kloeden and Platen 1992",
+   "pages": "",
+   "title": "Numerical Solution of Stochastic Differential Equations",
+   "type": "book",
+   "volume": "",
+   "year": 1992
+  },
+  "kolmogorov1933": {
+   "authors": [
+    "Kolmogorov, A. N."
+   ],
+   "container": "Giornale dell'Istituto Italiano degli Attuari",
+   "label": "Kolmogorov 1933",
+   "pages": "83-91",
+   "title": "Sulla determinazione empirica di una legge di distribuzione",
+   "type": "article",
+   "url": "https://zbmath.org/3008134",
+   "volume": "4",
+   "year": 1933
+  },
+  "lam2015": {
+   "authors": [
+    "Lam, S. K.",
+    "Pitrou, A.",
+    "Seibert, S."
+   ],
+   "container": "Proceedings of the Second Workshop on the LLVM Compiler Infrastructure in HPC",
+   "doi": "10.1145/2833157.2833162",
+   "label": "Lam et al. 2015",
+   "pages": "1-6",
+   "title": "Numba: a LLVM-based Python JIT compiler",
+   "type": "article",
+   "volume": "",
+   "year": 2015
+  },
+  "libssr": {
+   "authors": [
+    "Sego, T. J."
+   ],
+   "container": "software",
+   "label": "libSSR",
+   "pages": "",
+   "title": "libSSR: Library for Stochastic Simulation Reproducibility",
+   "type": "software",
+   "url": "https://github.com/tjsego/libSSR",
+   "volume": "",
+   "year": 2025
+  },
+  "liu2012": {
+   "authors": [
+    "Liu, Z.",
+    "Pu, Y.",
+    "Li, F.",
+    "Shaffer, C. A.",
+    "Hoops, S.",
+    "Tyson, J. J.",
+    "Cao, Y."
+   ],
+   "container": "The Journal of Chemical Physics",
+   "doi": "10.1063/1.3677190",
+   "label": "Liu et al. 2012",
+   "pages": "034105",
+   "title": "Hybrid modeling and simulation of stochastic effects on progression through the eukaryotic cell cycle",
+   "type": "article",
+   "volume": "136",
+   "year": 2012
+  },
+  "lo2005": {
+   "authors": [
+    "Lo, K.",
+    "Denney, W. S.",
+    "Diamond, S. L."
+   ],
+   "container": "Pathophysiology of Haemostasis and Thrombosis",
+   "doi": "10.1159/000089929",
+   "label": "Lo et al. 2005",
+   "pages": "80-90",
+   "title": "Stochastic modeling of blood coagulation initiation",
+   "type": "article",
+   "volume": "34",
+   "year": 2005
+  },
+  "lukacs1972": {
+   "authors": [
+    "Lukacs, E."
+   ],
+   "container": "Advances in Applied Probability",
+   "doi": "10.2307/1425805",
+   "label": "Lukacs 1972",
+   "pages": "1-37",
+   "title": "A survey of the theory of characteristic functions",
+   "type": "article",
+   "volume": "4",
+   "year": 1972
+  },
+  "maliksheriff2020": {
+   "authors": [
+    "Malik-Sheriff, R. S.",
+    "Glont, M.",
+    "Nguyen, T. V. N.",
+    "Tiwari, K.",
+    "Roberts, M. G.",
+    "Xavier, A.",
+    "Vu, M. T.",
+    "Men, J.",
+    "Maire, M.",
+    "Kananathan, S.",
+    "Fairbanks, E. L.",
+    "Meyer, J. P.",
+    "Arankalle, C.",
+    "Varusai, T. M.",
+    "Knight-Schrijver, V.",
+    "Li, L.",
+    "Dueñas-Roca, C.",
+    "Dass, G.",
+    "Keating, S. M.",
+    "Park, Y. M.",
+    "Buso, N.",
+    "Rodriguez, N.",
+    "Hucka, M.",
+    "Hermjakob, H."
+   ],
+   "container": "Nucleic Acids Research",
+   "doi": "10.1093/nar/gkz1055",
+   "label": "Malik-Sheriff et al. 2020",
+   "pages": "D407-D415",
+   "title": "BioModels - 15 years of sharing computational models in life science",
+   "type": "article",
+   "volume": "48",
+   "year": 2020
+  },
+  "maruyama1955": {
+   "authors": [
+    "Maruyama, G."
+   ],
+   "container": "Rendiconti del Circolo Matematico di Palermo",
+   "doi": "10.1007/BF02846028",
+   "label": "Maruyama 1955",
+   "pages": "48-90",
+   "title": "Continuous Markov processes and stochastic equations",
+   "type": "article",
+   "volume": "4",
+   "year": 1955
+  },
+  "massart1990": {
+   "authors": [
+    "Massart, P."
+   ],
+   "container": "The Annals of Probability",
+   "doi": "10.1214/aop/1176990746",
+   "label": "Massart 1990",
+   "pages": "1269-1283",
+   "title": "The tight constant in the Dvoretzky-Kiefer-Wolfowitz inequality",
+   "type": "article",
+   "volume": "18",
+   "year": 1990
+  },
+  "noether1963": {
+   "authors": [
+    "Noether, G. E."
+   ],
+   "container": "Metrika",
+   "doi": "10.1007/BF02613966",
+   "label": "Noether 1963",
+   "pages": "115-116",
+   "title": "Note on the Kolmogorov statistic in the discrete case",
+   "type": "article",
+   "volume": "7",
+   "year": 1963
+  },
+  "rabin2012": {
+   "authors": [
+    "Rabin, J.",
+    "Peyré, G.",
+    "Delon, J.",
+    "Bernot, M."
+   ],
+   "container": "Scale Space and Variational Methods in Computer Vision, Lecture Notes in Computer Science",
+   "doi": "10.1007/978-3-642-24785-9_37",
+   "label": "Rabin et al. 2012",
+   "pages": "435-446",
+   "title": "Wasserstein barycenter and its application to texture mixing",
+   "type": "article",
+   "volume": "",
+   "year": 2012
+  },
+  "saw1984": {
+   "authors": [
+    "Saw, J. G.",
+    "Yang, M. C. K.",
+    "Mo, T. C."
+   ],
+   "container": "The American Statistician",
+   "doi": "10.1080/00031305.1984.10483182",
+   "label": "Saw et al. 1984",
+   "pages": "130-132",
+   "title": "Chebyshev inequality with estimated mean and variance",
+   "type": "article",
+   "volume": "38",
+   "year": 1984
+  },
+  "sbmlsimcore": {
+   "authors": [
+    "König, M."
+   ],
+   "container": "software",
+   "label": "sbmlsim-core",
+   "pages": "",
+   "title": "sbmlsim-core",
+   "type": "software",
+   "url": "https://github.com/matthiaskoenig/sbmlsim-core",
+   "volume": "",
+   "year": 2026
+  },
+  "sdecore": {
+   "authors": [
+    "König, M."
+   ],
+   "container": "software",
+   "label": "sde-core",
+   "pages": "",
+   "title": "sde-core",
+   "type": "software",
+   "url": "https://github.com/matthiaskoenig/sde",
+   "volume": "",
+   "year": 2026
+  },
+  "sego2026": {
+   "authors": [
+    "Sego, T. J.",
+    "König, M.",
+    "Fonseca, L. L.",
+    "Pathirana, D.",
+    "Bergmann, F. T.",
+    "Grecco, H. E.",
+    "Silberberg, M.",
+    "Ray, S.",
+    "Fain, B.",
+    "Knapp, A. C.",
+    "Tiwari, K.",
+    "Hermjakob, H.",
+    "Sauro, H. M.",
+    "Glazier, J. A.",
+    "Laubenbacher, R. C.",
+    "Malik-Sheriff, R. S."
+   ],
+   "container": "npj Complexity",
+   "doi": "10.1038/s44260-026-00094-y",
+   "label": "Sego et al. 2026",
+   "pages": "33",
+   "title": "EFECT enables reliable and reproducible stochastic simulations across disciplines",
+   "type": "article",
+   "volume": "3",
+   "year": 2026
+  },
+  "smirnov1939": {
+   "authors": [
+    "Smirnov, N. V."
+   ],
+   "container": "Bulletin Mathématique de l'Université de Moscou",
+   "label": "Smirnov 1939",
+   "pages": "",
+   "title": "On the estimation of the discrepancy between empirical curves of distribution for two independent samples",
+   "type": "article",
+   "url": "https://zbmath.org/3037724",
+   "volume": "2(2)",
+   "year": 1939
+  },
+  "szekely2013": {
+   "authors": [
+    "Székely, G. J.",
+    "Rizzo, M. L."
+   ],
+   "container": "Journal of Statistical Planning and Inference",
+   "doi": "10.1016/j.jspi.2013.03.018",
+   "label": "Székely and Rizzo 2013",
+   "pages": "1249-1272",
+   "title": "Energy statistics: A class of statistics based on distances",
+   "type": "article",
+   "volume": "143",
+   "year": 2013
+  },
+  "virtanen2020": {
+   "authors": [
+    "Virtanen, P.",
+    "Gommers, R.",
+    "Oliphant, T. E.",
+    "Haberland, M.",
+    "Reddy, T.",
+    "Cournapeau, D.",
+    "Burovski, E.",
+    "Peterson, P.",
+    "Weckesser, W.",
+    "Bright, J.",
+    "van der Walt, S. J.",
+    "Brett, M.",
+    "Wilson, J.",
+    "Millman, K. J.",
+    "Mayorov, N.",
+    "Nelson, A. R. J.",
+    "Jones, E.",
+    "Kern, R.",
+    "Larson, E.",
+    "Carey, C. J.",
+    "Polat, İ.",
+    "Feng, Y.",
+    "Moore, E. W.",
+    "VanderPlas, J.",
+    "Laxalde, D.",
+    "Perktold, J.",
+    "Cimrman, R.",
+    "Henriksen, I.",
+    "Quintero, E. A.",
+    "Harris, C. R.",
+    "Archibald, A. M.",
+    "Ribeiro, A. H.",
+    "Pedregosa, F.",
+    "van Mulbregt, P.",
+    "SciPy 1.0 Contributors"
+   ],
+   "container": "Nature Methods",
+   "doi": "10.1038/s41592-019-0686-2",
+   "label": "Virtanen et al. 2020",
+   "pages": "261-272",
+   "title": "SciPy 1.0: fundamental algorithms for scientific computing in Python",
+   "type": "article",
+   "volume": "17",
+   "year": 2020
+  },
+  "wei2012": {
+   "authors": [
+    "Wei, F.",
+    "Dudley, R. M."
+   ],
+   "container": "Statistics & Probability Letters",
+   "doi": "10.1016/j.spl.2011.11.012",
+   "label": "Wei and Dudley 2012",
+   "pages": "636-644",
+   "title": "Two-sample Dvoretzky-Kiefer-Wolfowitz inequalities",
+   "type": "article",
+   "volume": "82",
+   "year": 2012
+  }
+ }
+}

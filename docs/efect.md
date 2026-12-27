@@ -6,8 +6,8 @@ and the test of a curator. Read it to know what a result of the test claims and 
 number in a report is computed.
 
 EFECT, the Empirical Characteristic Function Equality Convergence Test, was introduced by
-[Sego et al. 2026](https://doi.org/10.1038/s44260-026-00094-y). Its reference implementation
-is the Python library [libSSR](https://github.com/tjsego/libSSR), and the code and the test
+[Sego et al. 2026](references.md#sego2026). Its reference implementation
+is the Python library [libSSR](references.md#libssr), and the code and the test
 cases of the publication are in
 [tjsego/ssr_project_2024](https://github.com/tjsego/ssr_project_2024). The formulas of this
 page are the ones of the code in
@@ -31,7 +31,7 @@ every \(X_{v,t}\) has the same distribution in both.
 
 ## The characteristic function
 
-The characteristic function of a real random variable \(X\) is
+The characteristic function of a real random variable \(X\) ([Lukacs 1972](references.md#lukacs1972)) is
 
 \[
 \varphi_X(\tau) = \operatorname{E}\left[ e^{i \tau X} \right]
@@ -45,7 +45,8 @@ Three of its properties make it suitable for the comparison:
   because \(|e^{i \tau X}| = 1\). Therefore \(|\varphi_X(\tau)| \le 1\) and
   \(\varphi_X(0) = 1\).
 - It identifies the distribution: two random variables have the same distribution if and only
-  if their characteristic functions are equal for every \(\tau\) (the uniqueness theorem).
+  if their characteristic functions are equal for every \(\tau\) (the uniqueness theorem,
+  [Lukacs 1972](references.md#lukacs1972)).
 - It is bounded and has no unit, so the distance of two characteristic functions has the
   same meaning for a count of molecules, a concentration or an angle.
 
@@ -258,7 +259,7 @@ rounded to the significant figures of the report.
 3. The p-value. The null hypothesis is that \(E_{\text{cmp}}\) is one more draw of the
    distribution of step 1. Nothing is assumed about that distribution, so the p-value is the
    bound of the inequality of Chebyshev for a mean and a variance which are estimated from
-   \(M\) draws (Saw, Yang and Mo 1984). It is 1 for \(E_{\text{cmp}} < \mu_C\), and otherwise
+   \(M\) draws ([Saw et al. 1984](references.md#saw1984)). It is 1 for \(E_{\text{cmp}} < \mu_C\), and otherwise
 
     \[
     p = \min\left( 1,\; \frac{1}{M + 1} \left\lfloor \frac{M + 1}{M} \left( \frac{M - 1}{\lambda^2} + 1 \right) \right\rfloor \right),
@@ -277,8 +278,7 @@ the report, which tests nothing. The tools therefore default to another seed for
 
 ## The seeds of the replicates
 
-efect simulates the replicates with
-[sbmlsim-core](https://github.com/matthiaskoenig/sbmlsim-core). A replicate is a function of
+efect simulates the replicates with [sbmlsim-core](references.md#sbmlsimcore). A replicate is a function of
 the seed \(s\) of the simulator and its index \(i\) alone. It does not depend on the number
 of threads or workers, on the replicates simulated before it, or on whether it runs natively
 or in a browser, so the command line, the Python package and the web application grow the
@@ -287,7 +287,7 @@ same sample from the same seed.
 The seed of a replicate drives everything random in it:
 
 - with the method `gillespie`, the firings of the stochastic simulation algorithm of Gillespie
-  (the direct method): the waiting time to the next firing and the reaction which fires;
+  (the direct method, [Gillespie 1976](references.md#gillespie1976); [Gillespie 1977](references.md#gillespie1977)): the waiting time to the next firing and the reaction which fires;
 - with either method, the draws of the distributions in the initial assignments and in the
   event assignments of the model (the SBML package distrib), for example a parameter drawn
   from a normal distribution, and the order of simultaneous events of equal priority.
@@ -319,7 +319,7 @@ The limits of these statements:
 
 ## Differences to libSSR and the publication
 
-efect is validated against libSSR (`python/tests/test_libssr.py`): ECFs, final values,
+efect is validated against [libSSR](https://github.com/tjsego/libSSR) (`python/tests/test_libssr.py`): ECFs, final values,
 distances, p-values and reports agree to the rounding of doubles. It differs in these points.
 
 - The halves are drawn from a seed. libSSR shuffles with the global generator of numpy, so

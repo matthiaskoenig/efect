@@ -125,7 +125,8 @@ away, because the sample grows.
 ## Agreement with scipy
 
 The statistic of Kolmogorov and Smirnov, its exact and asymptotic p-values and the energy
-distance in one dimension are compared with `scipy.stats` on random samples with and without
+distance in one dimension are compared with `scipy.stats`
+([Virtanen et al. 2020](references.md#virtanen2020)) on random samples with and without
 equal values, of sizes from 10 to 5000.
 
 <!-- table: agreement -->
@@ -374,8 +375,8 @@ python scripts/validation_study.py
 uv run scripts/methods_doc.py
 ```
 
-The studies need the Python package of the repository with scipy
-([Install](install.md)). They are deterministic: every model, seed and permutation is fixed
+The studies need the Python package built from the repository, with scipy
+([CONTRIBUTING.md](https://github.com/matthiaskoenig/efect/blob/main/CONTRIBUTING.md#build-from-the-repository)). They are deterministic: every model, seed and permutation is fixed
 in the scripts. `validation_study.py` takes the names of its parts as arguments
 (`agreement`, `calibration`, `power`, `cost`, `seeds`, `dependence`). The calibration and the power
 each take about half an hour on a desktop with 20 threads.
