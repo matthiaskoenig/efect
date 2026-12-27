@@ -40,7 +40,7 @@ Repository = "https://github.com/matthiaskoenig/efect"
 
 [dependency-groups]
 # scipy is the reference of the statistics of the tests `ks` and `joint`
-dev = ["pytest>=9.2,<10", "ruff==0.17.4", "scipy>=1.18,<2"]
+dev = ["pytest>=9.2,<10", "pytest-xdist>=3.8,<4", "ruff==0.17.4", "scipy>=1.18,<2"]
 # sde-core is the separate simulator of the example `examples/sde` and of its tests. It
 # needs Python 3.13: below it the group is empty and the tests of the example are skipped.
 # efect itself does not depend on it.

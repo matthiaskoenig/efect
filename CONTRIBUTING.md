@@ -195,5 +195,8 @@ No token is stored in the repository: both registries trust the OIDC token of th
 | `python` | `ruff check`, `ruff format --check` and `pytest` against the package built in place, on Python 3.12, the oldest of the package, and on 3.13, where the tests of the example `examples/sde` and of the page on external simulators run with sde-core (they are skipped on 3.12, which sde-core does not support) |
 | `js` | the build of `js/efect.wasm` and the tests of `js/` |
 | `docs` | the page of the examples is the one `scripts/examples_doc.py` writes and the tables of the performance page the ones `scripts/performance_doc.py` writes, the tables of the pages on the tests the ones `scripts/methods_doc.py` writes, every figure of these pages exists, and the strict build of the documentation |
-| `web` | lint, type check, unit tests and the end-to-end tests of the web application |
+| `web` | lint, type check and unit tests of the web application |
+| `e2e` | the end-to-end tests of the web application, with the browser of playwright from a cache |
 | `site`, `deploy` | the web application and the documentation in one directory, deployed to GitHub Pages for a push to `main` |
+
+The jobs run side by side, and `deploy` waits for all of them. `web` and `e2e` take `js/efect.wasm` from a cache of its sources (`.github/actions/wasm`) and build it only when the sources changed; `js` and `site` always build it. The tests of Python run on every core (`pytest -n auto`).

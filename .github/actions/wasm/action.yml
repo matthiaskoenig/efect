@@ -1,0 +1,18 @@
+# js/efect.wasm for a job which needs the module and does not test its build: the file of
+# a build before of the same sources from the cache, or else the build. The job `js` of
+# ci.yml always builds the module from the sources.
+name: The WebAssembly module
+description: js/efect.wasm, from the cache of the same sources or built
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: js/efect.wasm
+        key: wasm-${{ hashFiles('crates/core/**', 'crates/wasm/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.cargo/config.toml', 'js/build.mjs') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: Swatinem/rust-cache@v2
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: node js/build.mjs

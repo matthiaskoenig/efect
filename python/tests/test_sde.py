@@ -55,18 +55,22 @@ def test_the_replicates_are_the_trajectories_of_sde_core() -> None:
 
 @pytest.mark.parametrize("block", [1, 64, 1000, 4096])
 def test_the_replicates_depend_on_no_split_and_no_block(block: int) -> None:
-    whole = trajectories(0, 2500)
+    # a block of one replicate is one call of sde-core per replicate: fewer of them
+    size = 300 if block == 1 else 2500
+    whole = trajectories(0, size)
     source = efect.ExternalSimulator.indexed(
         lambda first, size, seed: trajectories(first, size, seed),
         variables=VARIABLES,
         times=TIMES,
         block=block,
     )
-    for cuts in ([7], [1000], [1, 999, 1000, 2499]):
-        bounds = [0, *cuts, 2500]
+    for cuts in ([7], [size // 2], [1, 99, 100, size - 1]):
+        bounds = [0, *cuts, size]
         parts = [source.replicates(a, b) for a, b in pairwise(bounds)]
         assert np.array_equal(np.concatenate(parts), whole)
-    assert np.array_equal(source.replicates(2400, 2500), trajectories(2400, 100))
+    assert np.array_equal(
+        source.replicates(size - 100, size), trajectories(size - 100, 100)
+    )
 
 
 def test_the_replicates_depend_on_the_seed_and_not_on_the_threads() -> None:
