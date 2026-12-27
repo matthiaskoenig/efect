@@ -4,7 +4,7 @@
 # ///
 """Writes the SBML models of the examples and their index.
 
-    uv run examples/build.py
+    uv run examples/build.py [--fetch]
 
 The examples are the test cases of Sego et al. 2026 (https://doi.org/10.1038/s44260-026-00094-y,
 code at https://github.com/tjsego/ssr_project_2024, `code/stochastic_models.py` and
@@ -17,14 +17,24 @@ code at https://github.com/tjsego/ssr_project_2024, `code/stochastic_models.py` 
   directions here: the propensity of a reaction is not negative, and a net rate which fires
   in reverse (`negative_propensity`) is another process, with less noise.
 
-An example may name `negative_propensity` ("reverse"), which the index then carries for the
-reports, the web application and a curator; none does so far. `dosing` is no case of the
-paper: it shows an event in a simulation of Gillespie.
+The three BioModels cases of the paper (`banerjee2008`, `liu2012`, `lo2005`) are not written
+from a text: their `model.xml` is the file BioModels serves, unchanged, which its SHA-256
+holds here (`uv run examples/build.py --fetch` downloads them again). They are models of rate
+equations with amounts on the scale of concentrations, which run as models of particles with
+a system size.
+
+An example may name the settings of the method of Gillespie which are not the default,
+`negative_propensity` ("reverse") and `system_size`, which the index then carries for the
+reports, the web application and a curator. `dosing` is no case of the paper: it shows an
+event in a simulation of Gillespie.
 
 The reports of the examples are written by `examples/reports.sh` with the command line.
 """
 
+import hashlib
 import json
+import sys
+import urllib.request
 from pathlib import Path
 
 import antimony
@@ -105,6 +115,96 @@ EXAMPLES = [
             ka = 0.5; ke = 0.2; dose = 100; t_dose = 12;
             depot = 100; central = 0;
         """,
+    },
+    {
+        "id": "banerjee2008",
+        "title": "Immunotherapy with IL-2 (Banerjee 2008)",
+        "description": "Effector cells, tumor cells and interleukin-2, a model of rate "
+        "equations of BioModels as it is served, run as a model of particles with the "
+        "system size 200.",
+        "method": "gillespie",
+        "variables": ["x", "y", "z"],
+        "end": 10.0,
+        "system_size": 200,
+        "source": "Banerjee 2008, https://doi.org/10.2478/v10006-008-0035-6, BioModels "
+        "MODEL2001130001 (CC0); a case of " + SOURCE,
+        "biomodels": {
+            "id": "MODEL2001130001",
+            "file": "Banerjee2008.xml",
+            "sha256": "82accccf1f81110f2253fd2c2bbf864b94f9cd03f3f609b30bd7913d8687f117",
+        },
+    },
+    {
+        "id": "liu2012",
+        "title": "Eukaryotic cell cycle (Liu 2012)",
+        "description": "The proteins and mRNAs of a cell cycle model in a growing volume, a "
+        "model of rate equations of BioModels as it is served, run with the system size 10 "
+        "and its net rates fired in reverse.",
+        "method": "gillespie",
+        "variables": ["X", "V", "Y", "Z", "YT", "Mx", "My", "Mz"],
+        "end": 100.0,
+        "negative_propensity": "reverse",
+        "system_size": 10,
+        "source": "Liu et al. 2012, https://doi.org/10.1063/1.3677190, BioModels "
+        "MODEL2004140002 (CC0); a case of " + SOURCE,
+        "biomodels": {
+            "id": "MODEL2004140002",
+            "file": "Liu2012.xml",
+            "sha256": "6e92b34addb0fab2367fd30a43a9b274d79fa25d2d7cf63e90f7c8d8f7222c1f",
+        },
+    },
+    {
+        "id": "lo2005",
+        "title": "Initiation of blood coagulation (Lo 2005)",
+        "description": "The 34 species of the initiation of blood coagulation by tissue "
+        "factor, a model of mass action in molar amounts of BioModels as it is served, run "
+        "with the system size 1e10.",
+        "method": "gillespie",
+        "variables": [
+            "TF",
+            "TF_VII",
+            "VII",
+            "TF_VIIa",
+            "VIIa",
+            "Xa",
+            "IIa",
+            "TF_VIIa_X",
+            "X",
+            "TF_VIIa_Xa",
+            "IX",
+            "TF_VIIa_IX",
+            "IXa",
+            "II",
+            "VIII",
+            "VIIIa",
+            "IXa_VIIIa",
+            "IXa_VIIIa_X",
+            "VIIIa_1_L",
+            "VIIIa_2",
+            "V",
+            "Va",
+            "Xa_Va",
+            "Xa_Va_II",
+            "mIIa",
+            "TFPI",
+            "Xa_TFPI",
+            "TF_VIIa_Xa_TFPI",
+            "ATIII",
+            "Xa_ATIII",
+            "mIIa_ATIII",
+            "IXa_ATIII",
+            "IIa_ATIII",
+            "TF_VIIa_ATIII",
+        ],
+        "end": 1200.0,
+        "system_size": 10_000_000_000,
+        "source": "Lo et al. 2005, https://doi.org/10.1159/000089929, BioModels "
+        "MODEL1805160001 (CC0); a case of " + SOURCE,
+        "biomodels": {
+            "id": "MODEL1805160001",
+            "file": "Lo2005.xml",
+            "sha256": "8f272975da8e79a94d5cba228221b303175e199c1f287e976011adc55a80ff46",
+        },
     },
     {
         "id": "chain_parameter",
@@ -297,13 +397,42 @@ def sbml(example: dict) -> str:
     return antimony.getSBMLString(example["id"])
 
 
+#: Where BioModels serves the file of a model.
+BIOMODELS = "https://www.ebi.ac.uk/biomodels/model/download/{id}?filename={file}"
+
+
+def biomodels(example: dict, fetch: bool) -> None:
+    """Holds that `model.xml` of an example of BioModels is the file BioModels serves.
+
+    The model is not written from a text here: it is the file of BioModels, byte for byte,
+    which its SHA-256 holds. With `fetch` it is downloaded first.
+    """
+    entry = example["biomodels"]
+    path = HERE / example["id"] / "model.xml"
+    if fetch:
+        with urllib.request.urlopen(BIOMODELS.format(**entry), timeout=60) as answer:
+            path.write_bytes(answer.read())
+    if not path.is_file():
+        raise SystemExit(f"{path} is missing: uv run examples/build.py --fetch")
+    found = hashlib.sha256(path.read_bytes()).hexdigest()
+    if found != entry["sha256"]:
+        raise SystemExit(
+            f"{path} is not {entry['file']} of {entry['id']} as BioModels served it: "
+            f"SHA-256 {found} for {entry['sha256']}"
+        )
+
+
 def main() -> None:
     """Writes `<id>/model.xml` of every example and `index.json`."""
+    fetch = "--fetch" in sys.argv[1:]
     index = []
     for example in EXAMPLES:
         directory = HERE / example["id"]
         directory.mkdir(exist_ok=True)
-        (directory / "model.xml").write_text(sbml(example))
+        if "biomodels" in example:
+            biomodels(example, fetch)
+        else:
+            (directory / "model.xml").write_text(sbml(example))
         entry = {
             "id": example["id"],
             "title": example["title"],
@@ -319,6 +448,8 @@ def main() -> None:
         # the setting of the run, which a curator needs: named only where it is not the error
         if example.get("negative_propensity", "error") != "error":
             entry["negative_propensity"] = example["negative_propensity"]
+        if "system_size" in example:
+            entry["system_size"] = example["system_size"]
         index.append(entry)
     (HERE / "index.json").write_text(json.dumps({"examples": index}, indent=2) + "\n")
     print(f"{len(index)} examples")

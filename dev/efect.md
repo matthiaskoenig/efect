@@ -174,6 +174,21 @@ reverse* of the page (shown for the method of Gillespie) and `negative_propensit
 entry of `examples/index.json`. An EFECT report is the one of libSSR and holds no setup, so a
 curator gives the setting of the modeler as they give the method.
 
+`system_size` (`Option<f64>`, not set by default, since sbmlsim-core 0.108.0) follows the
+same path: `--system-size`, `Simulator(system_size=...)`, the field *System size* of the page
+and `system_size` of an entry of the index. It is the number of particles which one unit of
+the amounts of the model stands for: an amount `x` is `omega * x` particles, the propensity
+of a reaction is `omega` times its kinetic law at the values of the model, a firing changes
+`x` by the stoichiometry over `omega`, and every value stays in the units of the model. It
+runs a model of rate equations, whose amounts are on the scale of concentrations, without a
+change of the model. The engine does the scaling and counts whole particles; `efect` hands
+the setting on and refuses a value which is not positive and finite as an error of the
+setup, with either method. The initial amounts must be whole numbers of particles; the
+simulation is the exact one of the particles for laws of mass action of the order 0 and 1
+(and of the second order in two different species) and differs by terms of the order
+`1 / omega` for a law of a higher order in one species. A setup without it is serialized as
+before and gives the bits of before.
+
 The events of a model execute in a simulation of Gillespie with the rules of a
 deterministic one. Draws of distrib are drawn in initial assignments and in event
 assignments.
@@ -198,41 +213,54 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 
 ## First version: limits
 
-- The crates depend on the tag `v0.107.0` of sbmlsim-core (`Cargo.toml`), which has no crates
-  on crates.io, and the web application on its npm package (`web/package.json`).
+- The crates depend on sbmlsim-core 0.108.0 (`Cargo.toml`), which has no crates on
+  crates.io, and the web application on its npm package (`web/package.json`).
 - What the method of Gillespie of sbmlsim-core simulates since 0.107.0: the events of a
   model (triggers of the state, and triggers which compare the time with a value), draws of
   distrib in event assignments, and, on request, a negative kinetic law as a firing in
-  reverse. It evaluates only the propensities a firing changes, which is faster
-  (`docs/performance.md`); the reports of the 13 examples of the first version, written
-  again with it, are the same files to the bit.
+  reverse; since 0.108.0, on request, a model of rate equations with a system size. It
+  evaluates only the propensities a firing changes, which is faster
+  (`docs/performance.md`); the reports of the 14 examples before the system size, written
+  again with 0.108.0, are the same files to the bit.
 - What it refuses: rate rules, algebraic rules, delays, kinetic laws which depend on the
   time, and a trigger which reads the time other than by a comparison with a value. A
   negative propensity (by default) and a negative amount end a run; nothing is clamped.
-- The three BioModels cases of the paper (Liu2012 `MODEL2004140002`, Lo2005
-  `MODEL1805160001`, Banerjee2008 `MODEL2001130001`) are not included. They are models of
-  rate equations whose amounts are on the scale of concentrations (`VII` starts at 1e-8, `z`
-  at 0.005, `Mx` at 6.4), and a firing changes an amount by one whole particle, so the first
-  firing which consumes such a species takes it below zero:
+- The three BioModels cases of the paper are examples with the files BioModels serves,
+  unchanged (`examples/build.py` holds their SHA-256), and a system size:
 
-  | case | `negative_propensity: error` | `reverse` |
-  |---|---|---|
-  | Liu2012 | `the propensity of the reaction reaction_for_Y is -6.000923076923076` (t = 0.2756) | `the reaction reaction_for_Mx_consumption takes the amount of Mx from 0.40000000000000036 to -0.5999999999999996` (t = 1.537) |
-  | Lo2005 | `the reaction R01_forward takes the amount of VII from 0.00000001 to -0.99999999` (t = 3.449) | the same |
-  | Banerjee2008 | `the reaction Removal_of_the_interleukin_production takes the amount of z from 0.005 to -0.995` (t = 1.575) | the same |
+  | example | model | variables, end | system size | negative propensity | EFECT sample size | command line, page |
+  |---|---|---|---:|---|---:|---|
+  | `banerjee2008` | Banerjee2008, `MODEL2001130001` | `x`, `y`, `z` to 10 | 200 | `error` | 11434 | 1.0 s, 3.0 s |
+  | `liu2012` | Liu2012, `MODEL2004140002` | the 8 species to 100 | 10 | `reverse` | 12824 | 7.8 s, 16 s |
+  | `lo2005` | Lo2005, `MODEL1805160001` | the 34 species to 1200 | 1e10 | `error` | 12044 | 20 s, 35 s |
 
-  (`efect simulate`, seed 0, replicate 0, the variables and the end of the paper, 51 times.)
-  Firing in reverse does not help: it is no matter of the sign of a law. What is needed is a
-  conversion to particle numbers with a system size `omega`: amounts times `omega`, and
-  every law `v(x)` as `omega * v(x / omega)`. The models do not state the size, and it sets
-  the noise, so the converted model would be one of ours. The models are not bent; a
-  conversion as a tool of its own is open (step 11). The paper ran them with another
-  simulator, the Gillespie integrator of libRoadRunner, which simulates them as written,
-  with amounts which leave the non-negative whole numbers. `docs/examples.md` states the
-  same for a reader of the documentation.
-- The examples compare at 51 times instead of the 1001 of the paper.
+  (20 logical cores; the page in Chromium with 19 simulation workers.) They are models of
+  rate equations whose amounts are on the scale of concentrations (`VIIa` starts at 1e-10,
+  `z` at 0.005, `Mx` at 6.4), which as models of particles end with the first firing which
+  takes such an amount below zero. What is a choice of ours and what it means:
+    - The system size. No model states it, and it sets the noise. Each example has the
+      smallest one for which the initial amounts are whole numbers of particles; every
+      multiple runs too. A report is the one of the model with this system size.
+    - `liu2012` fires its net rates in reverse. The file has one reaction per rate equation
+      whose law is a synthesis minus a degradation, both active at once, so this is an
+      interpretation and not the process of the separate reactions: the firings which
+      cancel are left out and the noise is smaller.
+    - `liu2012` ends at 100, where the paper ends at 1800. The file has no cell division:
+      the volume and the amounts grow exponentially (`X` reaches 2e12 at 1800), and the
+      firings with them, so that end is out of reach for a simulation of every firing.
+    - `lo2005` is mass action of the first order or of the second order in two different
+      species, so its simulation is the one of the particles. The laws of the other two are
+      no mass action: their propensities are defined by the scaling and by nothing else.
+    - With 34 variables the report of `lo2005` is 6.4 MB.
+
+  The paper ran the three models as they are written, without a system size, with the
+  Gillespie integrator of libRoadRunner, where a firing changes an amount like 0.005 by one
+  whole unit and the amounts leave the non-negative numbers. Those runs are not repeated.
+  `docs/examples.md` and the README of each example state the same for a reader.
+- The examples compare at 51 times instead of the 100 to 2000 of the paper.
 - The stochastic differential equation and agent based cases of the paper are not included.
-- Nothing is published: no crate, wheel, npm package or site.
+- No crate is published on crates.io. The first release of all packages is 0.1.1: the npm
+  package `efect-core` 0.1.0 was published by hand before it, to set up trusted publishing.
 
 ## Implementation plan
 
@@ -242,7 +270,8 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
 3. Done - `efect-cli` with end to end tests.
 4. Done - `efect-wasm` and `js/` with tests in Node.
 5. Done - `examples/`: 13 models from the paper with reports written by the command line,
-   and `dosing`, a model with an event in a simulation of Gillespie.
+   `dosing`, a model with an event in a simulation of Gillespie, and the three BioModels
+   cases of the paper (step 12).
 6. Done - `efect-python` with the validation against libSSR (`python/tests`).
 7. Done - `web/`: modeler and curator in the browser, the analysis in parts of the times on
    all cores.
@@ -255,9 +284,10 @@ In the browser a page does the same with the JavaScript package of sbmlsim-core:
    and npm, deployment of the site in the CI.
 10. Done - events in the method of Gillespie and the propensities of the changed reactions
    only (sbmlsim-core), with the setting `negative_propensity` in every interface.
-11. Open - a benchmark against libSSR, the examples at the 1001 times of the paper, tau
-   leaping, and a conversion of a model of rate equations to particle numbers with a system
-   size, which the three BioModels cases of the paper need.
+11. Open - a benchmark against libSSR, the examples at the times of the paper, tau leaping.
+12. Done - the system size of the method of Gillespie (sbmlsim-core 0.108.0) with the
+   setting `system_size` in every interface, and with it the three BioModels cases of the
+   paper as examples, their models unchanged.
 
 ## Acceptance
 

@@ -40,6 +40,8 @@ from examples_doc import EXAMPLES, FIGURES, THRESHOLD, power_law
 REPLICATES = 1000
 #: The single replicates it shows.
 SINGLE = 3
+#: The most variables which are drawn below each other, in one column.
+MANY = 12
 
 
 def simulate(efect: Path, example: dict, directory: Path) -> tuple[list[float], Any]:
@@ -61,6 +63,11 @@ def simulate(efect: Path, example: dict, directory: Path) -> tuple[list[float], 
         str(example["steps"]),
         "--negative-propensity",
         example.get("negative_propensity", "error"),
+        *(
+            ["--system-size", str(example["system_size"])]
+            if "system_size" in example
+            else []
+        ),
         "--size",
         str(REPLICATES),
         "--sample",
@@ -85,15 +92,25 @@ def trajectories(example: dict, times: list[float], values: Any, plt: Any) -> An
     import numpy as np
 
     variables = example["variables"]
+    # one column of panels, and three for an example of many variables
+    columns = 1 if len(variables) <= MANY else 3
+    rows = math.ceil(len(variables) / columns)
     figure, axes = plt.subplots(
-        len(variables),
-        1,
-        figsize=(style.WIDTH, 0.75 + 1.0 * len(variables)),
+        rows,
+        columns,
+        # the columns of many variables take the width of two figures side by side
+        figsize=(
+            style.WIDTH * (1 if columns == 1 else 2),
+            0.75 + (1.0 if columns == 1 else 1.15) * rows,
+        ),
         sharex=True,
         squeeze=False,
     )
+    panels = list(axes.flat)
+    for axis in panels[len(variables) :]:
+        axis.set_visible(False)
     colors = [style.RED, style.GREEN, style.YELLOW]
-    for index, (axis, variable) in enumerate(zip(axes[:, 0], variables, strict=True)):
+    for index, (axis, variable) in enumerate(zip(panels, variables, strict=False)):
         cell = values[:, :, index]
         low, median, high = np.quantile(cell, [0.05, 0.5, 0.95], axis=0)
         axis.fill_between(
@@ -114,10 +131,24 @@ def trajectories(example: dict, times: list[float], values: Any, plt: Any) -> An
                 label="single replicates" if replicate == 0 else None,
             )
         axis.plot(times, median, color=style.BLUE, label="median")
-        axis.set_ylabel(variable)
+        if columns == 1:
+            axis.set_ylabel(variable)
+        else:
+            # above the power of ten of the axis
+            axis.set_title(variable, fontsize="small", pad=11)
         axis.margins(x=0)
-        axis.ticklabel_format(axis="y", scilimits=(-3, 4))
-    axes[-1, 0].set_xlabel("time")
+        axis.ticklabel_format(axis="y", scilimits=(-3, 4), useOffset=False)
+        # a variable which changes by less than the digits of a tick is drawn as constant
+        span, level = float(cell.max() - cell.min()), float(np.abs(cell).max())
+        if 0 < span < 1e-4 * level:
+            axis.set_ylim(median[0] - 0.05 * level, median[0] + 0.05 * level)
+    for column in range(columns):
+        # the lowest panel of a column which holds a variable
+        last = max(
+            row for row in range(rows) if row * columns + column < len(variables)
+        )
+        axes[last, column].set_xlabel("time")
+        axes[last, column].tick_params(labelbottom=True)
     figure.align_ylabels()
     handles, labels = axes[0, 0].get_legend_handles_labels()
     order = [

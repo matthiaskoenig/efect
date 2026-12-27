@@ -23,6 +23,7 @@ EXAMPLES = ROOT / "examples"
 PAGE = ROOT / "docs" / "examples.md"
 FIGURES = ROOT / "docs" / "images" / "examples"
 APP = "https://matthiaskoenig.github.io/efect/"
+TREE = "https://github.com/matthiaskoenig/efect/tree/main/examples"
 #: The threshold of the EFECT convergence point.
 THRESHOLD = 0.075
 
@@ -34,15 +35,18 @@ INTRO = """\
 The repository holds {count} examples in [`examples/`]({tree}): the test cases of
 [Sego et al. 2026](https://doi.org/10.1038/s44260-026-00094-y) from
 [tjsego/ssr_project_2024](https://github.com/tjsego/ssr_project_2024) (MIT license) as SBML
-models which carry their own randomness, and two models of our own (`immigration_death` and
-`dosing`, which shows an event in a stochastic simulation). Each
+models which carry their own randomness, its three cases of BioModels as BioModels serves
+them (`banerjee2008`, `liu2012` and `lo2005`, CC0), and two models of our own
+(`immigration_death` and `dosing`, which shows an event in a stochastic simulation). Each
 has its model `model.xml`, the EFECT report `efect_report.json` which the command line wrote,
 and `tests.json`, the sample sizes tested on the way to it. The web application offers all of
 them: the name of an example opens it there.
 
 The randomness of an example is either the firings of its reactions (the method `gillespie`)
 or a parameter or initial value which the model draws from a distribution (the SBML package
-distrib, with the method `deterministic`).
+distrib, with the method `deterministic`). The three models of BioModels are models of rate
+equations with amounts on the scale of concentrations: they run as models of particles with a
+[system size](cli.md#system-size), see [The cases of BioModels](#the-cases-of-biomodels).
 
 ## Overview
 
@@ -75,8 +79,9 @@ examples/reports.sh target/release/efect
 ```
 
 writes the report of every example with `efect modeler` and tests each as a curator with
-another seed. `uv run examples/build.py` writes the models and the index from their Antimony
-text.
+another seed and the settings of the example. `uv run examples/build.py` writes the models
+and the index from their Antimony text, and holds that the three models of BioModels are the
+files BioModels serves (`--fetch` downloads them again).
 
 ## Differences to the publication
 
@@ -86,50 +91,70 @@ text.
   publication writes it, but as another process, with less noise ([Net rates](cli.md#net-rates)).
 - `lorenz` draws its initial values from distributions. The publication runs it with a
   stochastic simulation, which has no meaning for its negative rates.
-- The simulations are compared at 51 times, not 1001, which keeps a report below a megabyte.
-- The three BioModels cases of the publication are missing, see below.
+- The simulations are compared at 51 times, not at the 100 to 2000 of the publication, which
+  keeps a report of up to five variables at about a megabyte. The reports of `liu2012`
+  (8 variables) and `lo2005` (34 variables) are 1.7 and 6.4 MB.
+- The three models of BioModels run with a system size, and `liu2012` to another end, see
+  below.
+
+## The cases of BioModels
+
+The publication tests three models of BioModels with a stochastic simulation. They are
+examples here with the file BioModels serves, unchanged (`examples/build.py` holds its
+SHA-256), and the README of each has its source, its licence and the reasons of its setup:
+
+| example | model | variables, end | system size | negative propensity | the publication |
+|---|---|---|---:|---|---|
+| [`banerjee2008`](#banerjee2008) ([README]({tree}/banerjee2008)) | Banerjee 2008, immunotherapy, [MODEL2001130001](https://www.ebi.ac.uk/biomodels/MODEL2001130001) | `x`, `y`, `z` to 10 | 200 | `error` | the same variables and end, 1000 times |
+| [`liu2012`](#liu2012) ([README]({tree}/liu2012)) | Liu et al. 2012, cell cycle, [MODEL2004140002](https://www.ebi.ac.uk/biomodels/MODEL2004140002) | the 8 species to 100 | 10 | `reverse` | the same variables to 1800, 1800 times |
+| [`lo2005`](#lo2005) ([README]({tree}/lo2005)) | Lo et al. 2005, blood coagulation, [MODEL1805160001](https://www.ebi.ac.uk/biomodels/MODEL1805160001) | the 34 species to 1200 | 1e10 | `error` | the same variables and end, 1200 times |
+
+All three are models of rate equations whose amounts are on the scale of concentrations:
+`VIIa` of `lo2005` starts at 1e-10, `z` of `banerjee2008` at 0.005, `Mx` of `liu2012` at 6.4.
+A firing of the method of Gillespie changes an amount by the stoichiometry of its reaction,
+one whole particle, so as models of particles they end with the first firing which takes such
+an amount below zero; the engine does not clamp it. They run with a
+[system size](cli.md#system-size) `omega`, the particles which one unit of the amounts stands
+for: an amount `x` is `omega * x` particles, the propensity of a reaction is `omega` times
+its kinetic law at the values of the model, and a firing changes `x` by the stoichiometry
+over `omega`. The model is not changed and every value stays in its units.
+
+- **The system size is a choice of ours.** No model states one, and it sets the noise. Each
+  example has the smallest system size for which its initial amounts are whole numbers of
+  particles (1 particle of `z`, 5 of `Mz`, 1 of `VIIa`); every multiple runs too, with firings
+  in proportion. A report is the report of the model with this system size, and a curator
+  needs it like the method, since a report does not hold it.
+- **What is exact.** The simulation is the exact one of the scaled process. For `lo2005`,
+  whose laws are mass action of the first order or of the second order in two different
+  species, this is the process of the particles. The laws of `banerjee2008` and `liu2012` are
+  no mass action, so their propensities are defined by this rule and by nothing else.
+- **`liu2012` fires its net rates in reverse**, which is an interpretation and not exact
+  there: the file has one reaction per rate equation, whose law is a synthesis minus a
+  degradation with both active at once, so the firings which cancel are left out and the
+  noise is smaller than the one of a model with a reaction per process
+  ([Net rates](cli.md#net-rates)).
+- **`liu2012` ends at 100, not at 1800.** The file has no cell division, so the volume and
+  the amounts grow exponentially (`X` reaches 2e12 at 1800) and the firings with them. The
+  example ends before the volume has doubled.
+
+The publication ran the three models as they are written, without a system size, with the
+Gillespie integrator of libRoadRunner
+([`code/sim_lib.py`](https://github.com/tjsego/ssr_project_2024/blob/main/code/sim_lib.py)):
+a firing changes an amount like 0.005 by one whole unit there, and the amounts leave the
+non-negative numbers. Those runs are not repeated, and their reports are not comparable with
+the ones here.
 
 ## Cases of the publication which are not included
 
-The publication tests three models of BioModels with a stochastic simulation. None of them is
-an example here, because none runs as a model of particles. Each was run with `efect simulate`
-(seed 0, the variables and the end of the publication, 51 times) on the model as BioModels
-serves it, with both settings of the [negative propensity](cli.md#net-rates). The replicate 0
-ends with these errors of the engine:
-
-| case | variables, end | `error` (default) | `reverse` |
-|---|---|---|---|
-| Liu2012, cell cycle, [MODEL2004140002](https://www.ebi.ac.uk/biomodels/MODEL2004140002) | `X`, `V`, `Y`, `Z`, `YT`, `Mx`, `My`, `Mz` to 1800 | at t = 0.2756: `the propensity of the reaction reaction_for_Y is -6.000923076923076` | at t = 1.537: `the reaction reaction_for_Mx_consumption takes the amount of Mx from 0.40000000000000036 to -0.5999999999999996: its kinetic law does not vanish with its reactant` |
-| Lo2005, blood coagulation, [MODEL1805160001](https://www.ebi.ac.uk/biomodels/MODEL1805160001) | `TF`, `TF_VII`, `VII`, `TF_VIIa`, `VIIa` to 1200 | at t = 3.449: `the reaction R01_forward takes the amount of VII from 0.00000001 to -0.99999999: its kinetic law does not vanish with its reactant` | the same error |
-| Banerjee2008, immunotherapy, [MODEL2001130001](https://www.ebi.ac.uk/biomodels/MODEL2001130001) | `x`, `y`, `z` to 10 | at t = 1.575: `the reaction Removal_of_the_interleukin_production takes the amount of z from 0.005 to -0.995: its kinetic law does not vanish with its reactant` | the same error |
-
-The reason is the same for all three. They are models of rate equations whose amounts are on
-the scale of concentrations: `VII` starts at 1e-8, `z` at 0.005, `Mx` at 6.4. A firing of the
-method of Gillespie changes an amount by the stoichiometry of its reaction, one whole
-particle, so the first firing which consumes such a species takes it below zero. The engine
-ends the run there and does not clamp the amount. Firing a negative law in reverse does not
-help: it removes the negative propensity of Liu2012, whose run then ends at the first such
-firing, and the other two never have a negative propensity.
-
-To run them, a model has to be converted to particle numbers with a system size `omega` (the
-particles per unit of concentration, the volume times the constant of Avogadro for molar
-units): every amount `x` becomes `omega * x`, and every kinetic law `v(x)` becomes
-`omega * v(x / omega)`. The models do not state this size, and it sets the noise, so the
-conversion would be a model of ours and not the one of BioModels. We do not bend the models;
-they stay out until a conversion is part of the tools. The publication ran them with another
-simulator, the Gillespie integrator of libRoadRunner
-([`code/sim_lib.py`](https://github.com/tjsego/ssr_project_2024/blob/main/code/sim_lib.py)),
-which simulates them as they are written, with amounts which leave the non-negative whole numbers.
-
 The publication also has cases of stochastic differential equations and of agent based
-models. They are no SBML models of reactions and are not included either; their results can
-be tested from files ([`efect test`](cli.md#test)).
+models. They are no SBML models of reactions and are not examples; their results can be
+tested from files ([`efect test`](cli.md#test)).
 """
 
 
 def number(value: float) -> str:
-    """A float without a trailing `.0`."""
-    return f"{value:g}"
+    """A float without a trailing `.0`, a large one with its power of ten (`1e10`)."""
+    return f"{value:g}".replace("e+", "e")
 
 
 def power_law(tests: list[dict]) -> tuple[float, float] | None:
@@ -167,7 +192,7 @@ def page() -> str:
         INTRO.format(
             count=len(examples),
             times=times,
-            tree="https://github.com/matthiaskoenig/efect/tree/main/examples",
+            tree=TREE,
         )
     ]
     details = []
@@ -193,9 +218,20 @@ def page() -> str:
         seed = "" if example["seed"] == 0 else f" --seed {example['seed']}"
         # the setting of the run which a curator needs too, named where it is not the default
         negative = example.get("negative_propensity", "error")
+        setting = ""
+        if "system_size" in example:
+            size = number(example["system_size"])
+            method += f" --system-size {size}"
+            setting += f", system size {size}"
         if negative != "error":
             method += f" --negative-propensity {negative}"
-        setting = "" if negative == "error" else f", negative propensity `{negative}`"
+            setting += f", negative propensity `{negative}`"
+        readme = ""
+        if (EXAMPLES / name / "README.md").is_file():
+            readme = (
+                f"- The [README of the example]({TREE}/{name}) has its source, its "
+                f"licence and the reasons of its setup.\n"
+            )
         details.append(
             f"### {name}\n\n"
             f"**{example['title']}.** {example['description']}\n\n"
@@ -208,6 +244,7 @@ def page() -> str:
             f"{report['errorMetricStDev']:.6f}, statistic {last['statistic']:.6f}, from "
             f"{last['evaluations']} evaluations.\n"
             f"- Source: {example['source']}.\n"
+            f"{readme}"
             f"- [Open it in the web application]({APP}?example={name}).\n\n"
             f"![The first 1000 replicates of {name} over the time: the median, the "
             f"band from the 5 % to the 95 % quantile and three single replicates of "
@@ -223,7 +260,7 @@ def page() -> str:
         )
     parts.append(FIGURES_INTRO)
     parts.extend(details)
-    parts.append(OUTRO)
+    parts.append(OUTRO.replace("{tree}", TREE))
     return "".join(parts)
 
 

@@ -9,18 +9,23 @@
 set -euo pipefail
 efect="${1:-efect}"
 here="$(cd "$(dirname "$0")" && pwd)"
-python3 - "$here/index.json" <<'PY' | while IFS=$'\t' read -r id method end steps seed negative variables; do
+# the settings of the method of an example: the negative propensity, and the system size
+# where the index names one. A curator simulates with the settings of the modeler.
+python3 - "$here/index.json" <<'PY' | while IFS=$'\t' read -r id method end steps seed settings variables; do
 import json, sys
 for e in json.load(open(sys.argv[1]))["examples"]:
-    negative = e.get("negative_propensity", "error")
+    settings = f"--negative-propensity {e.get('negative_propensity', 'error')}"
+    if "system_size" in e:
+        settings += f" --system-size {e['system_size']}"
     variables = " ".join(f"-v {v}" for v in e["variables"])
-    print(e["id"], e["method"], e["end"], e["steps"], e["seed"], negative, variables, sep="\t")
+    print(e["id"], e["method"], e["end"], e["steps"], e["seed"], settings, variables, sep="\t")
 PY
   echo "== $id"
   # shellcheck disable=SC2086
   "$efect" modeler "$here/$id/model.xml" --method "$method" --end "$end" --steps "$steps" \
-    --seed "$seed" --negative-propensity "$negative" $variables \
+    --seed "$seed" $settings $variables \
     --report "$here/$id/efect_report.json" --history "$here/$id/tests.json" 2>/dev/null
+  # shellcheck disable=SC2086
   "$efect" curator "$here/$id/efect_report.json" "$here/$id/model.xml" --method "$method" \
-    --negative-propensity "$negative" | tail -2
+    $settings | tail -2
 done
