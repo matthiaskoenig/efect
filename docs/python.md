@@ -386,8 +386,11 @@ settings of the modeler. The method `deterministic` ignores both.
 
 ## Threads and errors
 
-The simulations and the tests for reproducibility release the global interpreter lock. A
-`Simulator` uses every CPU, or the number given as `threads`. `Simulator.throughput` is a
+The simulations and the tests for reproducibility release the global interpreter lock. The
+package uses every CPU. `efect.set_threads(n)` sets the number of threads of the analysis
+and of every `Simulator` created afterwards, `efect.get_threads()` returns it, and
+`Simulator(threads=n)` sets the threads of one simulator. No result depends on the number
+of threads. `Simulator.throughput` is a
 dict of what the simulator has simulated and how fast.
 
 Data which do not fit raise a `ValueError`, a file which cannot be read or written raises an

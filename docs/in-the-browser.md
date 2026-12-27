@@ -67,6 +67,11 @@ number of directions and of calibration replicates.
 
 ![The advanced options of the test of distribution functions](images/modeler-setup-ks.png)
 
+**Workers** is the number of CPU threads of the simulation and the analysis: *Maximum*,
+the default, takes every logical core of the machine, and a number takes that many. The
+results do not depend on it. The page keeps the choice for the next visit, and the curator
+has the same setting.
+
 **Test the reproducibility** starts the run.
 
 ### 3. While it runs
@@ -132,7 +137,8 @@ What the run computed and where its time went, measured in your browser:
 - **Replicates simulated** and **Replicates per second** of simulation.
 - **Values**: the numbers of the sample, one per replicate, time and variable.
 - **Reaction firings** and **Firings per second**, with the method of Gillespie.
-- **Simulation workers** and **Analysis workers**: the threads of the two kinds of work.
+- **Simulation workers** and **Analysis workers**: the workers which the two kinds of work
+  used, see the setting **Workers**. The analysis uses one worker per time at most.
 - **Time**: *Compile* is the compilation of the model, *Load* the start of the workers,
   *Simulation* the replicates and *Analysis* the tests, the report and the statistics of the
   plots.

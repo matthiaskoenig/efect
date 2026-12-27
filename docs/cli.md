@@ -62,7 +62,7 @@ The setup of the simulation:
 | `--set ID=VALUE` | a value set before the initialization of the model, repeatable |
 | `--negative-propensity error` (default), `reverse` | what a negative kinetic law does with the method `gillespie`, see [Net rates](#net-rates) |
 | `--system-size N` | the particles which one unit of the amounts of the model stands for, with the method `gillespie`, see [System size](#system-size). Without it the amounts are the particles |
-| `--threads N` | the number of threads, every CPU by default |
+| `--threads N` | the number of threads of the simulations and of the analysis, every CPU by default. It is an option of every command, and no result depends on it |
 
 The test and the output:
 
