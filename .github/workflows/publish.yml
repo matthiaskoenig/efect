@@ -146,6 +146,10 @@ jobs:
           test "$(ls dist | wc -l)" -eq 1
           # shellcheck disable=SC2086 # the glob of the platform
           ls dist/efect-"${VERSION}"-cp312-abi3-$WHEEL.whl
+          # the notices of the code it links statically (SUNDIALS, AMD), beside the license
+          uv run --no-project --python 3.12 python -m zipfile -l dist/*.whl | tee files.txt
+          grep -q "efect-${VERSION}.dist-info/licenses/LICENSE" files.txt
+          grep -q "efect-${VERSION}.dist-info/licenses/THIRD_PARTY.md" files.txt
       - name: The installed wheel runs a modeler, on python ${{ env.PYTHONS }}
         run: |
           if [ "$RUNNER_OS" = Windows ]; then bin=Scripts; else bin=bin; fi
@@ -207,7 +211,8 @@ jobs:
           NAME: efect-${{ needs.check.outputs.version }}-${{ matrix.name }}
         run: |
           mkdir -p "cli/$NAME"
-          cp "$BINARY" LICENSE README.md "cli/$NAME/"
+          # THIRD_PARTY.md: the notices of the code the binary links statically (SUNDIALS, AMD)
+          cp "$BINARY" LICENSE THIRD_PARTY.md README.md "cli/$NAME/"
           cd cli
           if [ "$RUNNER_OS" = Windows ]; then
             7z a "$NAME.zip" "$NAME"
@@ -248,6 +253,9 @@ jobs:
           ls -l dist
           test "$(ls dist | wc -l)" -eq 1
           ls "dist/efect-${VERSION}.tar.gz"
+          tar tzf "dist/efect-${VERSION}.tar.gz" > files.txt
+          grep -qx "efect-${VERSION}/LICENSE" files.txt
+          grep -qx "efect-${VERSION}/THIRD_PARTY.md" files.txt
       - name: The installed source distribution runs a modeler
         run: |
           venv="$RUNNER_TEMP/venv"

@@ -8,7 +8,11 @@ dynamic = ["version"]
 description = "EFECT: the reproducibility of stochastic simulations by the empirical characteristic function equality convergence test"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+# the license of the code of efect. The extension links the native engine of sbmlsim-core
+# statically, with SUNDIALS and the port of AMD of SuiteSparse (BSD-3-Clause) and crates
+# under other permissive licenses, which ask a binary distribution to carry their notices
+# and texts: the wheels and the source distribution ship THIRD_PARTY.md, which has them.
+license-files = ["LICENSE", "THIRD_PARTY.md"]
 authors = [{ name = "Matthias König" }]
 requires-python = ">=3.12"
 # the samples, the ECFs and the reports cross to Python as numpy arrays

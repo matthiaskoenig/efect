@@ -4,7 +4,7 @@
 [![documentation](https://img.shields.io/badge/documentation-efect-blue.svg)](https://matthiaskoenig.github.io/efect/docs/)
 [![npm](https://img.shields.io/npm/v/efect-core.svg?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/efect-core)
 [![web application](https://img.shields.io/badge/web%20application-run%20in%20the%20browser-brightgreen.svg)](https://matthiaskoenig.github.io/efect/)
-[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/matthiaskoenig/efect/blob/main/LICENSE)
 [![DOI](https://img.shields.io/badge/DOI-10.1038%2Fs44260--026--00094--y-blue.svg)](https://doi.org/10.1038/s44260-026-00094-y)
 
 Reproducibility of stochastic simulations of SBML models with EFECT, the Empirical
@@ -31,8 +31,8 @@ algorithm of Gillespie, with the events of a model, or deterministic simulations
 which draw from distributions (SBML distrib). The reports are the JSON of
 [libSSR](https://github.com/tjsego/libSSR), the reference implementation.
 
-> First version, not released yet. Its limits are in
-> [dev/efect.md](dev/efect.md).
+> First version. Its limits are in
+> [dev/efect.md](https://github.com/matthiaskoenig/efect/blob/main/dev/efect.md).
 
 ## Command line
 
@@ -70,7 +70,12 @@ A kinetic law which becomes negative ends a simulation of Gillespie with an erro
 `--negative-propensity reverse` fires such a reaction in its reverse direction instead, for a
 model which writes a reversible reaction as one net rate; this is exact only when the net law
 is forward minus backward mass action and one of the two directions vanishes
-([Net rates](docs/cli.md#net-rates)). A curator uses the setting of the modeler.
+([Net rates](https://matthiaskoenig.github.io/efect/docs/cli/#net-rates)).
+`--system-size N` runs a model of rate equations, whose amounts are on the scale of
+concentrations, as a model of particles: a value `x` of the model stands for `N * x`
+particles, and every value stays in the units of the model
+([System size](https://matthiaskoenig.github.io/efect/docs/cli/#system-size)). A curator
+uses both settings of the modeler.
 
 ## Python
 
@@ -82,16 +87,16 @@ outcome = efect.modeler(simulator)
 outcome.report.write("efect_report.json")
 ```
 
-See [docs/python.md](docs/python.md); the functions take numpy arrays, so the results of any
-simulator are analysed.
+See [Python](https://matthiaskoenig.github.io/efect/docs/python/); the functions take numpy
+arrays, so the results of any simulator are analysed.
 
 ## Browser
 
 `js/` is the analysis as a WebAssembly module with a JavaScript wrapper
-([docs/javascript.md](docs/javascript.md)), `web/` the application which runs modeler and
-curator in a page with no server
+([JavaScript](https://matthiaskoenig.github.io/efect/docs/javascript/)), `web/` the
+application which runs modeler and curator in a page with no server
 ([how to use it](https://matthiaskoenig.github.io/efect/docs/in-the-browser/),
-[how it is built](dev/web.md)).
+[how it is built](https://github.com/matthiaskoenig/efect/blob/main/dev/web.md)).
 
 ## Repository
 
@@ -103,11 +108,11 @@ curator in a page with no server
 | `crates/python`, `python/` | the Python package |
 | `crates/wasm`, `js/` | the WebAssembly module and its wrapper |
 | `web/` | the web application |
-| `examples/` | the models of the paper, and two of our own, with their reports |
+| `examples/` | the models of the paper, its three cases of BioModels and two models of our own, with their reports |
 | `docs/`, `zensical.toml` | the documentation site |
 | `dev/` | the design and plan, the developer notes of the web application |
 | `release-notes/`, `CONTRIBUTING.md` | the notes of the releases, how a release is made |
-| `scripts/` | the build of the site, the page of the examples, the figures of the documentation, the check of a release |
+| `scripts/` | the build of the site, the page of the examples, the figures of the documentation, the crates of `THIRD_PARTY.md`, the check of a release |
 
 ## Development
 
@@ -131,14 +136,22 @@ directory, as they are served. The generated parts of the documentation:
 | the images of `docs/in-the-browser.md` | `web/scripts/doc-screenshots.mjs` |
 
 `--check` of the two `*_doc.py` scripts, which the CI runs, fails on a stale page or table and
-on a missing figure. [docs/performance.md](docs/performance.md) says how the stages of a run
-are measured.
+on a missing figure. [Performance](https://matthiaskoenig.github.io/efect/docs/performance/)
+says how the stages of a run are measured.
 
 ## License
 
 MIT. The examples are from <https://github.com/tjsego/ssr_project_2024> (MIT), the
 repository of the publication; [libSSR](https://github.com/tjsego/libSSR) is its reference
-implementation.
+implementation. The models of the examples `banerjee2008`, `liu2012` and `lo2005` are the
+files of [BioModels](https://www.ebi.ac.uk/biomodels/) (CC0), unchanged.
+
+The wheels and the command line link the native engine of sbmlsim-core statically, with
+SUNDIALS and a port of AMD of SuiteSparse (BSD-3-Clause).
+[THIRD_PARTY.md](https://github.com/matthiaskoenig/efect/blob/main/THIRD_PARTY.md) has the
+notices and license texts of the third-party code, and the wheels, the source distribution
+and the archives of the command line carry it. The npm package `efect-core` is the analysis
+alone and contains none of it.
 
 ## Citation
 
