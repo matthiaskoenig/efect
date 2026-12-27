@@ -1,0 +1,166 @@
+{
+ "about": "The measurements of docs/performance.md, in milliseconds unless a name says otherwise. scripts/performance_doc.py writes the tables and the figures of the page from this file.",
+ "examples": [
+  "immigration_death",
+  "seir",
+  "bistable"
+ ],
+ "versions": [
+  "baseline",
+  "bit preserving",
+  "with bucket sums"
+ ],
+ "current": {
+  "native_all_threads": {
+   "compile the model": [1.1, 1.5, 1.4],
+   "simulate the replicates": [22.0, 3332.0, 122.0],
+   "append and round the sample": [1.5, 12.3, 12.5],
+   "draw the halves": [4.7, 5.5, 22.1],
+   "evaluate the ECF rows": [12.8, 59.4, 94.0],
+   "sum the halves, distances": [71.4, 395.0, 534.0],
+   "ECFs of the report": [2.0, 12.2, 4.1],
+   "write the report": [0.5, 3.7, 1.0],
+   "fastest whole run": [117.0, 3823.0, 793.0]
+  },
+  "native_one_thread": {
+   "compile the model": [0.8, 1.1, 1.1],
+   "simulate the replicates": [229.0, 37384.0, 1139.0],
+   "append and round the sample": [4.2, 25.5, 93.2],
+   "draw the halves": [4.5, 5.1, 18.0],
+   "evaluate the ECF rows": [133.0, 721.0, 1032.0],
+   "sum the halves, distances": [570.0, 2953.0, 3700.0],
+   "ECFs of the report": [20.7, 110.0, 38.2],
+   "write the report": [0.4, 2.4, 0.9],
+   "fastest whole run": [964.0, 41294.0, 6059.0]
+  },
+  "node": {
+   "append and round the sample": [4.5, 22.8, 126.0],
+   "test for reproducibility": [1066.0, 5634.0, 7420.0],
+   "ECFs of the report": [33.3, 170.0, 59.9],
+   "total": [1107.0, 5827.0, 7615.0]
+  },
+  "page": {
+   "compile": [284.0, 297.0, 289.0],
+   "load": [155.0, 174.0, 158.0],
+   "simulation": [73.0, 5215.0, 286.0],
+   "analysis": [312.0, 1002.0, 1351.0],
+   "fastest whole run": [852.0, 6859.0, 2210.0]
+  },
+  "simulation_engine": [
+   {"run": "`immigration_death`, all threads", "before": 25.1, "engine_0_107_0": 22.0, "change": "-12 %"},
+   {"run": "`seir`, all threads", "before": 3781.0, "engine_0_107_0": 3332.0, "change": "-12 %"},
+   {"run": "`bistable`, all threads (deterministic)", "before": 134.0, "engine_0_107_0": 122.0, "change": "within the noise"},
+   {"run": "`immigration_death`, one thread", "before": 272.0, "engine_0_107_0": 229.0, "change": "-16 %"},
+   {"run": "`seir`, one thread", "before": 39340.0, "engine_0_107_0": 37384.0, "change": "-5 %"},
+   {"run": "`bistable`, one thread (deterministic)", "before": 1156.0, "engine_0_107_0": 1139.0, "change": "-1 %"}
+  ]
+ },
+ "history": {
+  "native_all_threads": {
+   "immigration_death": {
+    "compile the model": [1.0, 1.0, 1.0],
+    "simulate the replicates": [25.3, 24.9, 25.6],
+    "append and round the sample": [69.2, 1.5, 1.4],
+    "draw the halves": [15.3, 4.7, 4.8],
+    "evaluate the ECF rows": [28.2, 13.7, 12.8],
+    "sum the halves, distances": [237.0, 132.0, 71.7],
+    "ECFs of the report": [56.0, 2.1, 2.0],
+    "write the report": [0.5, 0.5, 0.5],
+    "analysis": [406.0, 155.0, 93.0],
+    "fastest whole run": [435.0, 181.0, 121.0]
+   },
+   "seir": {
+    "compile the model": [1.3, 1.4, 1.2],
+    "simulate the replicates": [3942.0, 3862.0, 3860.0],
+    "append and round the sample": [313.0, 12.8, 13.8],
+    "draw the halves": [18.7, 5.9, 6.1],
+    "evaluate the ECF rows": [146.0, 64.0, 61.5],
+    "sum the halves, distances": [1337.0, 755.0, 403.0],
+    "ECFs of the report": [320.0, 12.3, 13.2],
+    "write the report": [2.2, 2.0, 3.7],
+    "analysis": [2138.0, 852.0, 501.0],
+    "fastest whole run": [6082.0, 4718.0, 4373.0]
+   },
+   "bistable": {
+    "compile the model": [1.4, 2.0, 2.0],
+    "simulate the replicates": [138.0, 177.0, 176.0],
+    "append and round the sample": [97.4, 17.0, 18.2],
+    "draw the halves": [75.0, 32.0, 31.4],
+    "evaluate the ECF rows": [235.0, 133.0, 138.0],
+    "sum the halves, distances": [2202.0, 1513.0, 793.0],
+    "ECFs of the report": [111.0, 5.3, 5.8],
+    "write the report": [0.9, 1.3, 1.5],
+    "analysis": [2722.0, 1701.0, 987.0],
+    "fastest whole run": [2861.0, 1884.0, 1166.0]
+   }
+  },
+  "native_one_thread": {
+   "immigration_death": {
+    "compile the model": [0.7, 0.7, 0.7],
+    "simulate the replicates": [264.0, 270.0, 279.0],
+    "append and round the sample": [67.4, 3.3, 3.5],
+    "draw the halves": [14.9, 4.4, 4.6],
+    "evaluate the ECF rows": [345.0, 123.0, 134.0],
+    "sum the halves, distances": [2159.0, 1014.0, 592.0],
+    "ECFs of the report": [55.5, 21.0, 21.3],
+    "write the report": [0.5, 0.5, 0.5],
+    "analysis": [2643.0, 1167.0, 756.0],
+    "fastest whole run": [2910.0, 1438.0, 1035.0]
+   },
+   "bistable": {
+    "compile the model": [1.1, 1.1, 1.2],
+    "simulate the replicates": [1154.0, 1158.0, 1164.0],
+    "append and round the sample": [89.9, 92.1, 95.3],
+    "draw the halves": [62.3, 17.6, 18.3],
+    "evaluate the ECF rows": [2777.0, 931.0, 940.0],
+    "sum the halves, distances": [17785.0, 6880.0, 3847.0],
+    "ECFs of the report": [106.0, 37.5, 38.8],
+    "write the report": [0.9, 0.8, 0.8],
+    "analysis": [20821.0, 7959.0, 4940.0],
+    "fastest whole run": [21984.0, 9122.0, 6136.0]
+   }
+  },
+  "node": {
+   "append and round the sample": [[112.0, 5.0, 4.0], [455.0, 24.0, 24.0], [126.0, 129.0, 134.0]],
+   "test for reproducibility": [[4767.0, 1855.0, 1037.0], [26960.0, 10706.0, 5654.0], [40579.0, 15168.0, 7380.0]],
+   "ECFs of the report": [[52.0, 35.0, 34.0], [270.0, 166.0, 170.0], [100.0, 62.0, 59.0]],
+   "total": [[4930.0, 1895.0, 1075.0], [27688.0, 10897.0, 5855.0], [40805.0, 15361.0, 7572.0]]
+  },
+  "page": {
+   "compile": [[60.0, 61.0, 61.0], [67.0, 55.0, 66.0], [62.0, 69.0, 64.0]],
+   "load": [[98.0, 92.0, 113.0], [131.0, 144.0, 130.0], [151.0, 132.0, 127.0]],
+   "simulation": [[76.0, 73.0, 79.0], [4918.0, 5084.0, 5261.0], [356.0, 310.0, 291.0]],
+   "analysis": [[755.0, 406.0, 301.0], [3605.0, 1569.0, 1068.0], [5353.0, 2450.0, 1440.0]],
+   "total": [[989.0, 632.0, 553.0], [8720.0, 6852.0, 6524.0], [5922.0, 2961.0, 1922.0]]
+  }
+ },
+ "engine": {
+  "source": "bench/stochastic/replicates.json of sbmlsim-core at its commit 088da301 (https://github.com/matthiaskoenig/sbmlsim-core/blob/088da301/bench/stochastic/replicates.json): the fastest of five rounds of each run, on the machine of sbmlsim-core with 32 threads",
+  "runs": [
+   {"engine": "before", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 2.386729116, "firings_per_second": 15916926},
+   {"engine": "before", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 32, "replicates": 20000, "firings": 37989391, "seconds": 0.139197706, "firings_per_second": 272916789},
+   {"engine": "before", "model": "immigration_death", "reactions": 2, "host": "wasm", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 4.087077311, "firings_per_second": 9295002},
+   {"engine": "before", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 14.23274764, "firings_per_second": 140552},
+   {"engine": "before", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 32, "replicates": 100, "firings": 2000444, "seconds": 1.001840148, "firings_per_second": 1996770},
+   {"engine": "before", "model": "ring1000", "reactions": 1000, "host": "wasm", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 20.288090655, "firings_per_second": 98602},
+   {"engine": "before", "model": "ring100", "reactions": 100, "host": "native", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 6.753665605, "firings_per_second": 1479712},
+   {"engine": "before", "model": "ring100", "reactions": 100, "host": "native", "threads": 32, "replicates": 1000, "firings": 9993481, "seconds": 0.423847887, "firings_per_second": 23577989},
+   {"engine": "before", "model": "ring100", "reactions": 100, "host": "wasm", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 10.508146445, "firings_per_second": 951022},
+   {"engine": "before", "model": "ring10", "reactions": 10, "host": "native", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 2.076238902, "firings_per_second": 9631458},
+   {"engine": "before", "model": "ring10", "reactions": 10, "host": "native", "threads": 32, "replicates": 5000, "firings": 19997208, "seconds": 0.142425173, "firings_per_second": 140405011},
+   {"engine": "before", "model": "ring10", "reactions": 10, "host": "wasm", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 3.686957333, "firings_per_second": 5423770},
+   {"engine": "0.107.0", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 1.937777713, "firings_per_second": 19604618},
+   {"engine": "0.107.0", "model": "immigration_death", "reactions": 2, "host": "native", "threads": 32, "replicates": 20000, "firings": 37989391, "seconds": 0.124787593, "firings_per_second": 304432437},
+   {"engine": "0.107.0", "model": "immigration_death", "reactions": 2, "host": "wasm", "threads": 1, "replicates": 20000, "firings": 37989391, "seconds": 4.220586376, "firings_per_second": 9000975},
+   {"engine": "0.107.0", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 0.461938447, "firings_per_second": 4330542},
+   {"engine": "0.107.0", "model": "ring1000", "reactions": 1000, "host": "native", "threads": 32, "replicates": 100, "firings": 2000444, "seconds": 0.039365562, "firings_per_second": 50817108},
+   {"engine": "0.107.0", "model": "ring1000", "reactions": 1000, "host": "wasm", "threads": 1, "replicates": 100, "firings": 2000444, "seconds": 0.773594074, "firings_per_second": 2585909},
+   {"engine": "0.107.0", "model": "ring100", "reactions": 100, "host": "native", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 1.360026231, "firings_per_second": 7348006},
+   {"engine": "0.107.0", "model": "ring100", "reactions": 100, "host": "native", "threads": 32, "replicates": 1000, "firings": 9993481, "seconds": 0.078243645, "firings_per_second": 127722590},
+   {"engine": "0.107.0", "model": "ring100", "reactions": 100, "host": "wasm", "threads": 1, "replicates": 1000, "firings": 9993481, "seconds": 2.6158771400000003, "firings_per_second": 3820317},
+   {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "native", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 1.707177484, "firings_per_second": 11713608},
+   {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "native", "threads": 32, "replicates": 5000, "firings": 19997208, "seconds": 0.120692883, "firings_per_second": 165686721},
+   {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "wasm", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 3.835892163, "firings_per_second": 5213183}
+  ]
+ }
+}

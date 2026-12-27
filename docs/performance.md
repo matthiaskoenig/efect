@@ -1,7 +1,30 @@
 # Performance
 
 Where the time of a run goes, how it is measured, and what was done about it. All numbers are
-measured; none is estimated.
+measured; none is estimated. They are the file
+[`performance.json`](data/performance.json), from which the tables and the figures of this
+page are written.
+
+## The result
+
+- **The analysis is 3 to 5 times faster than in the first version**: 2.8 to 4.4 times
+  natively on all threads, 3.5 to 4.2 times on one thread, 4.6 to 5.4 times as WebAssembly in
+  Node and 2.5 to 3.7 times in the page.
+- **A modeler run takes 0.1 to 4 s natively** on 20 threads for the three benchmark examples
+  (117, 3823 and 793 ms) **and 0.9 to 7 s in the page** (852, 6859 and 2210 ms).
+- **What is left is the simulation, where a model fires often**: 87 % of the native run of
+  `seir` is its stochastic simulation, which is the work of sbmlsim-core. For the other two
+  examples the analysis is still the larger part.
+- **The stochastic engine of sbmlsim-core 0.107.0** is 5 to 16 % faster for the examples,
+  which have 2 and 5 reactions, and 25 to 30 times faster for a model of 1000 reactions.
+
+![The time of a modeler run of the three examples natively on 20 threads and on one thread, in the page and for the analysis alone in Node, for the first version and now, on a logarithmic axis](images/performance/whole-run.svg){ .figure }
+![The time of the stages of a native run on 20 threads for the baseline, the bit preserving optimizations, the bucket sums and the current code, for the three examples](images/performance/stages.svg){ .figure }
+
+First figure: a whole modeler run in every environment, the first version against the current
+code. The run of `seir` on one thread was not measured with the first version. Second figure:
+the stages of the native run on 20 threads through the [optimizations](#what-was-done); "now"
+is the code "with bucket sums" with the engine of sbmlsim-core 0.107.0.
 
 ## The stages of a run
 
@@ -63,18 +86,17 @@ evaluations) and `bistable` (differential equations with a random initial value,
 
 ## Current numbers
 
-The numbers of the current code, with the stochastic engine of sbmlsim-core 0.107.0 (its
-commit `088da301`, see [what changed](#the-engine-of-sbmlsim-core-01070)). The analysis is the
-one "with bucket sums" of the [history](#history-the-optimizations-of-the-analysis) below; what
-changed against its last column is the simulation. Measured on the same desktop on
-2026-12-26, with the same benchmarks, the smallest numbers of several rounds (seven rounds of
-four runs on all threads, four rounds of two runs on one thread, six rounds in Node, eight
-rounds of three runs in the page). The machine carried the builds of other projects in most
-rounds (a load of 2 to 20 on its 20 threads), which the smallest number of many rounds
-removes for the short stages and not fully for the long ones.
+The current code with the stochastic engine of sbmlsim-core 0.107.0 (its commit `088da301`,
+see [what changed](#the-engine-of-sbmlsim-core-01070)), measured on 2026-12-26 on the same
+desktop with the same benchmarks: the smallest numbers of seven rounds of four runs on all
+threads, four rounds of two runs on one thread, six rounds in Node and eight rounds of three
+runs in the page. The machine carried the builds of other projects in most rounds (a load of
+2 to 20 on its 20 threads), which the smallest number of many rounds removes for the short
+stages and not fully for the long ones.
 
 Native, all 20 threads:
 
+<!-- table: current-native-all-threads -->
 | stage [ms] | `immigration_death` | `seir` | `bistable` |
 |---|---:|---:|---:|
 | compile the model | 1.1 | 1.5 | 1.4 |
@@ -86,9 +108,11 @@ Native, all 20 threads:
 | ECFs of the report | 2.0 | 12.2 | 4.1 |
 | write the report | 0.5 | 3.7 | 1.0 |
 | fastest whole run | 117 | 3823 | 793 |
+<!-- /table -->
 
 Native, one thread:
 
+<!-- table: current-native-one-thread -->
 | stage [ms] | `immigration_death` | `seir` | `bistable` |
 |---|---:|---:|---:|
 | compile the model | 0.8 | 1.1 | 1.1 |
@@ -100,11 +124,18 @@ Native, one thread:
 | ECFs of the report | 20.7 | 110 | 38.2 |
 | write the report | 0.4 | 2.4 | 0.9 |
 | fastest whole run | 964 | 41294 | 6059 |
+<!-- /table -->
+
+![The share of the simulation, the analysis and the compilation and loading in a modeler run of the three examples, natively on 20 threads and on one thread and in the page](images/performance/shares.svg){ .figure }
+
+The simulation is most of a run of `seir` everywhere, and the analysis most of a run of
+`bistable`.
 
 The simulation stage against the engine before, measured in the same session with a build
 of the commit before the change (`ade1c24`): the smallest numbers of seven rounds of each
 build on all threads and of two rounds on one thread, most of them in turns:
 
+<!-- table: current-simulation-engine -->
 | simulate the replicates [ms] | engine before | engine of 0.107.0 | change |
 |---|---:|---:|---:|
 | `immigration_death`, all threads | 25.1 | 22.0 | -12 % |
@@ -113,6 +144,7 @@ build on all threads and of two rounds on one thread, most of them in turns:
 | `immigration_death`, one thread | 272 | 229 | -16 % |
 | `seir`, one thread | 39340 | 37384 | -5 % |
 | `bistable`, one thread (deterministic) | 1156 | 1139 | -1 % |
+<!-- /table -->
 
 The examples have 2 and 5 reactions, where the propensities of a firing and the tree of sums
 save little: the stochastic simulations are 5 to 16 % faster, and `seir` runs 1.16 billion
@@ -126,16 +158,19 @@ against 668 ms now).
 WebAssembly in Node, one thread (the analysis of a sample of the command line, no
 simulation):
 
+<!-- table: current-node -->
 | stage [ms] | `immigration_death` | `seir` | `bistable` |
 |---|---:|---:|---:|
 | append and round the sample | 4.5 | 22.8 | 126 |
 | test for reproducibility | 1066 | 5634 | 7420 |
 | ECFs of the report | 33.3 | 170 | 59.9 |
 | total | 1107 | 5827 | 7615 |
+<!-- /table -->
 
 The page, modeler runs in Chromium (19 simulation workers, 20 analysis workers), the
 smallest number of each stage and the fastest whole run:
 
+<!-- table: current-page -->
 | stage [ms] | `immigration_death` | `seir` | `bistable` |
 |---|---:|---:|---:|
 | compile | 284 | 297 | 289 |
@@ -143,16 +178,15 @@ smallest number of each stage and the fastest whole run:
 | simulation | 73 | 5215 | 286 |
 | analysis | 312 | 1002 | 1351 |
 | fastest whole run | 852 | 6859 | 2210 |
+<!-- /table -->
 
-The simulation of the page is the engine as WebAssembly: 73, 5215 and 286 ms against 79,
-5261 and 291 ms with the engine before (the numbers of the history, of another day), a gain
-within the noise of the measurement. "Compile"
-and "load" are higher than in the history (61 and about 120 ms). Their cause was not
-separated: the compile worker fetches and instantiates the compiler of sbmlsim-core (10.5 MB
-of WebAssembly, which Chromium compiles on all cores) and compiles the model, and in Node the
-instantiation takes 15 ms and the compilation of the model 1 ms, so the time is the start of
-the module in the browser, which the load of the machine in every round of the page
-measurement slows down most. It is to be measured again on a quiet machine.
+The simulation of the page is the engine as WebAssembly: 73, 5215 and 286 ms against 79, 5261
+and 291 ms with the engine before (the numbers of the history, of another day), a gain within
+the noise of the measurement. "Compile" and "load" are higher than in the history (61 and
+about 120 ms). The cause was not separated: in Node the instantiation of the compiler of
+sbmlsim-core (10.5 MB of WebAssembly) takes 15 ms and the compilation of the model 1 ms, so
+the time is the start of the module in the browser, which the load of the machine slowed
+down. It is to be measured again on a quiet machine.
 
 ## History: the optimizations of the analysis
 
@@ -170,6 +204,7 @@ Each table has three columns:
 
 `immigration_death`, all 20 threads:
 
+<!-- table: history-native-all-threads-immigration_death -->
 | stage [ms] | baseline | bit preserving | with bucket sums |
 |---|---:|---:|---:|
 | compile the model | 1.0 | 1.0 | 1.0 |
@@ -183,9 +218,11 @@ Each table has three columns:
 | **analysis** (all but the first two) | **406** | **155** | **93** |
 | speedup of the analysis | 1 | 2.6 | 4.4 |
 | fastest whole run | 435 | 181 | 121 |
+<!-- /table -->
 
 `seir`, all 20 threads:
 
+<!-- table: history-native-all-threads-seir -->
 | stage [ms] | baseline | bit preserving | with bucket sums |
 |---|---:|---:|---:|
 | compile the model | 1.3 | 1.4 | 1.2 |
@@ -199,9 +236,11 @@ Each table has three columns:
 | **analysis** (all but the first two) | **2138** | **852** | **501** |
 | speedup of the analysis | 1 | 2.5 | 4.3 |
 | fastest whole run | 6082 | 4718 | 4373 |
+<!-- /table -->
 
 `bistable`, all 20 threads:
 
+<!-- table: history-native-all-threads-bistable -->
 | stage [ms] | baseline | bit preserving | with bucket sums |
 |---|---:|---:|---:|
 | compile the model | 1.4 | 2.0 | 2.0 |
@@ -215,9 +254,11 @@ Each table has three columns:
 | **analysis** (all but the first two) | **2722** | **1701** | **987** |
 | speedup of the analysis | 1 | 1.6 | 2.8 |
 | fastest whole run | 2861 | 1884 | 1166 |
+<!-- /table -->
 
 `immigration_death`, one thread:
 
+<!-- table: history-native-one-thread-immigration_death -->
 | stage [ms] | baseline | bit preserving | with bucket sums |
 |---|---:|---:|---:|
 | compile the model | 0.7 | 0.7 | 0.7 |
@@ -231,9 +272,11 @@ Each table has three columns:
 | **analysis** (all but the first two) | **2643** | **1167** | **756** |
 | speedup of the analysis | 1 | 2.3 | 3.5 |
 | fastest whole run | 2910 | 1438 | 1035 |
+<!-- /table -->
 
 `bistable`, one thread:
 
+<!-- table: history-native-one-thread-bistable -->
 | stage [ms] | baseline | bit preserving | with bucket sums |
 |---|---:|---:|---:|
 | compile the model | 1.1 | 1.1 | 1.2 |
@@ -247,6 +290,7 @@ Each table has three columns:
 | **analysis** (all but the first two) | **20821** | **7959** | **4940** |
 | speedup of the analysis | 1 | 2.6 | 4.2 |
 | fastest whole run | 21984 | 9122 | 6136 |
+<!-- /table -->
 
 The analysis of a run is 2.8 to 4.4 times faster on all threads and 3.5 to 4.2 times on one.
 What is left of a run of `seir` is its stochastic simulation (3.9 of 4.4 s), which is the
@@ -263,6 +307,7 @@ sums, so the split of the two is less exact there than their sum.
 
 One thread; baseline / bit preserving / with bucket sums:
 
+<!-- table: history-node -->
 | stage [ms] | `immigration_death` | `seir` | `bistable` |
 |---|---:|---:|---:|
 | append and round the sample | 112 / 5 / 4 | 455 / 24 / 24 | 126 / 129 / 134 |
@@ -270,6 +315,7 @@ One thread; baseline / bit preserving / with bucket sums:
 | ECFs of the report | 52 / 35 / 34 | 270 / 166 / 170 | 100 / 62 / 59 |
 | total | 4930 / 1895 / 1075 | 27688 / 10897 / 5855 | 40805 / 15361 / 7572 |
 | speedup | 1 / 2.6 / 4.6 | 1 / 2.5 / 4.7 | 1 / 2.7 / 5.4 |
+<!-- /table -->
 
 ### The page
 
@@ -278,6 +324,7 @@ fastest run of each; baseline / bit preserving / with bucket sums. The page is t
 one in all three columns, with the analysis module of the column, so the columns differ in
 the analysis only:
 
+<!-- table: history-page -->
 | stage [ms] | `immigration_death` | `seir` | `bistable` |
 |---|---:|---:|---:|
 | compile | 60 / 61 / 61 | 67 / 55 / 66 | 62 / 69 / 64 |
@@ -285,6 +332,7 @@ the analysis only:
 | simulation | 76 / 73 / 79 | 4918 / 5084 / 5261 | 356 / 310 / 291 |
 | analysis | 755 / 406 / 301 | 3605 / 1569 / 1068 | 5353 / 2450 / 1440 |
 | total | 989 / 632 / 553 | 8720 / 6852 / 6524 | 5922 / 2961 / 1922 |
+<!-- /table -->
 
 "Compile" is the compilation of the model in the page, "load" the start of the workers with
 their engines. The analysis of the page runs in one worker per part of the times, each on one
@@ -359,6 +407,34 @@ report which is not the committed one, passes.
 With the same version the engine executes the events of a model in a stochastic simulation
 (the example `dosing`) and fires a negative kinetic law in reverse on request
 (`negative_propensity`). Neither is in the path of a model which does not use it.
+
+The gain grows with the number of reactions. sbmlsim-core measured the firings per second of
+rings of 10, 100 and 1000 reactions and of `immigration_death` (2 reactions) with the engine
+before and the one of 0.107.0:
+
+![The firings per second of the stochastic engine of sbmlsim-core over the number of reactions of a model, before and with the version 0.107.0, natively on 32 threads and on one thread and as WebAssembly, on logarithmic axes](images/performance/engine.svg){ .figure }
+
+<!-- table: engine-firings -->
+| million firings per second | engine before | engine of 0.107.0 | factor |
+|---|---:|---:|---:|
+| native, one thread, 2 reactions | 15.92 | 19.60 | 1.2 |
+| native, one thread, 10 reactions | 9.63 | 11.71 | 1.2 |
+| native, one thread, 100 reactions | 1.48 | 7.35 | 5.0 |
+| native, one thread, 1000 reactions | 0.14 | 4.33 | 30.8 |
+| native, 32 threads, 2 reactions | 272.92 | 304.43 | 1.1 |
+| native, 32 threads, 10 reactions | 140.41 | 165.69 | 1.2 |
+| native, 32 threads, 100 reactions | 23.58 | 127.72 | 5.4 |
+| native, 32 threads, 1000 reactions | 2.00 | 50.82 | 25.4 |
+| WebAssembly, one thread, 2 reactions | 9.30 | 9.00 | 1.0 |
+| WebAssembly, one thread, 10 reactions | 5.42 | 5.21 | 1.0 |
+| WebAssembly, one thread, 100 reactions | 0.95 | 3.82 | 4.0 |
+| WebAssembly, one thread, 1000 reactions | 0.10 | 2.59 | 26.2 |
+<!-- /table -->
+
+The numbers are the ones of
+[`bench/stochastic/replicates.json`](https://github.com/matthiaskoenig/sbmlsim-core/blob/088da301/bench/stochastic/replicates.json)
+of sbmlsim-core, the fastest of five rounds of each run on its machine with 32 threads, which
+is not the desktop of the other numbers of this page.
 
 ### Measured and not kept
 

@@ -5,19 +5,26 @@
 
 The page lists every example of `examples/index.json` with the numbers of its report
 (`efect_report.json`) and of the sizes tested on the way to it (`tests.json`), so the
-documentation states what the repository holds.
+documentation states what the repository holds. It shows two figures per example, which
+`scripts/examples_figures.py` draws: `--check` holds that each of them exists and that
+there is no other, and does not draw them again, since a figure is a simulation and the
+bytes of an SVG depend on the version of matplotlib.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
 PAGE = ROOT / "docs" / "examples.md"
+FIGURES = ROOT / "docs" / "images" / "examples"
 APP = "https://matthiaskoenig.github.io/efect/"
+#: The threshold of the EFECT convergence point.
+THRESHOLD = 0.075
 
 INTRO = """\
 <!-- Written by scripts/examples_doc.py from examples/: do not edit by hand. -->
@@ -45,6 +52,18 @@ the error of two random halves of the accepted sample.
 
 | example | method | variables | EFECT sample size | EFECT error | sizes tested |
 |---|---|---:|---:|---|---:|
+"""
+
+FIGURES_INTRO = """
+## The examples
+
+Every example has two figures. The first shows its first 1000 replicates over the time, for
+every variable: the median, the band from the 5 % to the 95 % quantile and three single
+replicates. The second shows the EFECT error of two random halves of the sample for every
+size the modeler tested: its mean and its mean plus three standard deviations, which the
+modeler compares with the threshold 0.075, and the power law it fits to choose the next size.
+The size at which the point is below the threshold is the EFECT sample size.
+
 """
 
 OUTRO = """\
@@ -113,6 +132,32 @@ def number(value: float) -> str:
     return f"{value:g}"
 
 
+def power_law(tests: list[dict]) -> tuple[float, float] | None:
+    """The power law `a n^b` of the statistic over the sizes, as the modeler fits it.
+
+    The least squares line of the logarithms (`crates/core/src/fit.rs`), with three sizes
+    at least.
+    """
+    if len(tests) < 3:
+        return None
+    logs = [(math.log(test["size"]), math.log(test["statistic"])) for test in tests]
+    mean_x = sum(x for x, _ in logs) / len(logs)
+    mean_y = sum(y for _, y in logs) / len(logs)
+    sxx = sum((x - mean_x) ** 2 for x, _ in logs)
+    sxy = sum((x - mean_x) * (y - mean_y) for x, y in logs)
+    b = sxy / sxx
+    return math.exp(mean_y - b * mean_x), b
+
+
+def figures(examples: list[dict]) -> set[str]:
+    """The names of the files of the figures of the examples."""
+    return {
+        f"{example['id']}-{kind}.svg"
+        for example in examples
+        for kind in ("trajectories", "error")
+    }
+
+
 def page() -> str:
     """The text of the page."""
     examples = json.loads((EXAMPLES / "index.json").read_text())["examples"]
@@ -140,6 +185,9 @@ def page() -> str:
         )
         variables = ", ".join(f"`{v}`" for v in example["variables"])
         sizes = ", ".join(str(test["size"]) for test in tests)
+        law = power_law(tests)
+        if law is None:
+            raise SystemExit(f"{name} has fewer than three tested sizes")
         options = " ".join(f"-v {v}" for v in example["variables"])
         method = "" if example["method"] == "gillespie" else " --method deterministic"
         seed = "" if example["seed"] == 0 else f" --seed {example['seed']}"
@@ -161,12 +209,19 @@ def page() -> str:
             f"{last['evaluations']} evaluations.\n"
             f"- Source: {example['source']}.\n"
             f"- [Open it in the web application]({APP}?example={name}).\n\n"
+            f"![The first 1000 replicates of {name} over the time: the median, the "
+            f"band from the 5 % to the 95 % quantile and three single replicates of "
+            f"{variables.replace('`', '')}](images/examples/{name}-trajectories.svg)"
+            f"{{ .figure }}\n"
+            f"![The EFECT error of {name} over the sample sizes {sizes}, with the "
+            f"threshold {THRESHOLD} and the power law of exponent {law[1]:.2f}]"
+            f"(images/examples/{name}-error.svg){{ .figure }}\n\n"
             f"```bash\n"
             f"efect modeler examples/{name}/model.xml{method} "
             f"--end {number(example['end'])} --steps {example['steps']}{seed} {options}\n"
             f"```\n\n"
         )
-    parts.append("\n## The examples\n\n")
+    parts.append(FIGURES_INTRO)
     parts.extend(details)
     parts.append(OUTRO)
     return "".join(parts)
@@ -179,6 +234,14 @@ def main() -> None:
         if not PAGE.exists() or PAGE.read_text() != text:
             raise SystemExit(
                 "docs/examples.md is stale: python scripts/examples_doc.py"
+            )
+        examples = json.loads((EXAMPLES / "index.json").read_text())["examples"]
+        drawn = {path.name for path in FIGURES.glob("*.svg")}
+        if drawn != figures(examples):
+            different = sorted(drawn ^ figures(examples))
+            raise SystemExit(
+                f"docs/images/examples: {', '.join(different)} missing or left over: "
+                "uv run scripts/examples_figures.py"
             )
     else:
         PAGE.write_text(text)

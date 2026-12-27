@@ -1,0 +1,230 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["matplotlib==3.11.2", "numpy==2.4.4"]
+# ///
+"""Draws the figures of the examples of `docs/examples.md`.
+
+    cargo build --release -p efect-cli
+    uv run scripts/examples_figures.py [--efect target/release/efect] [example ...]
+
+For every example of `examples/index.json` (or the named ones) two figures are written
+to `docs/images/examples/`:
+
+- `<example>-trajectories.svg`: the first 1000 replicates of the example, simulated here
+  with `efect simulate` and the setup of the index: per variable the median, the band from
+  the 5 % to the 95 % quantile and three single replicates.
+- `<example>-error.svg`: the EFECT error of the sample sizes of `tests.json`, its mean and
+  its mean plus three standard deviations, with the threshold of the EFECT convergence
+  point and the power law of the workflow of a modeler.
+
+`scripts/examples_doc.py` shows them on the page and checks that each one exists.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import figure_style as style
+from examples_doc import EXAMPLES, FIGURES, THRESHOLD, power_law
+
+#: The replicates of the figure of the trajectories.
+REPLICATES = 1000
+#: The single replicates it shows.
+SINGLE = 3
+
+
+def simulate(efect: Path, example: dict, directory: Path) -> tuple[list[float], Any]:
+    """The times and the values (replicate, time, variable) of the first replicates."""
+    import numpy as np
+
+    sample = directory / f"{example['id']}.csv"
+    command = [
+        str(efect),
+        "simulate",
+        str(EXAMPLES / example["model"]),
+        "--method",
+        example["method"],
+        "--seed",
+        str(example["seed"]),
+        "--end",
+        str(example["end"]),
+        "--steps",
+        str(example["steps"]),
+        "--negative-propensity",
+        example.get("negative_propensity", "error"),
+        "--size",
+        str(REPLICATES),
+        "--sample",
+        str(sample),
+    ]
+    for variable in example["variables"]:
+        command += ["--variable", variable]
+    subprocess.run(command, check=True, capture_output=True)
+    with sample.open(newline="") as file:
+        reader = csv.reader(file)
+        header = next(reader)
+        rows = [[float(cell) for cell in row] for row in reader]
+    if header[2:] != example["variables"]:
+        raise SystemExit(f"{example['id']}: the sample has the columns {header}")
+    count = example["steps"] + 1
+    table = np.array(rows).reshape(REPLICATES, count, len(header))
+    return list(table[0, :, 1]), table[:, :, 2:]
+
+
+def trajectories(example: dict, times: list[float], values: Any, plt: Any) -> Any:
+    """The replicates of every variable over the time."""
+    import numpy as np
+
+    variables = example["variables"]
+    figure, axes = plt.subplots(
+        len(variables),
+        1,
+        figsize=(style.WIDTH, 0.75 + 1.0 * len(variables)),
+        sharex=True,
+        squeeze=False,
+    )
+    colors = [style.RED, style.GREEN, style.YELLOW]
+    for index, (axis, variable) in enumerate(zip(axes[:, 0], variables, strict=True)):
+        cell = values[:, :, index]
+        low, median, high = np.quantile(cell, [0.05, 0.5, 0.95], axis=0)
+        axis.fill_between(
+            times,
+            low,
+            high,
+            color=style.BLUE,
+            alpha=0.25,
+            linewidth=0,
+            label="5 to 95 %",
+        )
+        for replicate in range(SINGLE):
+            axis.plot(
+                times,
+                cell[replicate],
+                color=colors[replicate],
+                linewidth=0.6,
+                label="single replicates" if replicate == 0 else None,
+            )
+        axis.plot(times, median, color=style.BLUE, label="median")
+        axis.set_ylabel(variable)
+        axis.margins(x=0)
+        axis.ticklabel_format(axis="y", scilimits=(-3, 4))
+    axes[-1, 0].set_xlabel("time")
+    figure.align_ylabels()
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    order = [
+        labels.index(name) for name in ("median", "5 to 95 %", "single replicates")
+    ]
+    figure.legend(
+        [handles[i] for i in order],
+        [labels[i] for i in order],
+        loc="outside lower center",
+        ncols=3,
+        handlelength=1.4,
+        columnspacing=1.0,
+    )
+    return figure
+
+
+def error(tests: list[dict], plt: Any) -> Any:
+    """The EFECT error of the tested sample sizes."""
+    sizes = [test["size"] for test in tests]
+    figure, axis = plt.subplots(figsize=(style.WIDTH, 3.3))
+    law = power_law(tests)
+    if law is not None:
+        a, b = law
+        ends = [sizes[0] / 1.25, sizes[-1] * 1.25]
+        axis.plot(
+            ends,
+            [a * n**b for n in ends],
+            color=style.MUTED,
+            linewidth=0.9,
+            label=f"power law, exponent {b:.2f}",
+        )
+    axis.axhline(
+        THRESHOLD,
+        color=style.RED,
+        linestyle="--",
+        linewidth=0.9,
+        label=f"threshold {THRESHOLD}",
+    )
+    axis.plot(
+        sizes,
+        [test["mean"] for test in tests],
+        "o",
+        color=style.BLUE,
+        markerfacecolor="white",
+        markersize=4,
+        label="mean",
+    )
+    axis.plot(
+        sizes,
+        [test["statistic"] for test in tests],
+        "o",
+        color=style.BLUE,
+        markersize=4,
+        label="mean + 3 standard deviations",
+    )
+    accepted = [test for test in tests if test["accepted"]]
+    axis.plot(
+        [test["size"] for test in accepted],
+        [test["statistic"] for test in accepted],
+        "o",
+        color=style.GREEN,
+        markersize=4,
+        label="accepted",
+    )
+    axis.set_xscale("log")
+    axis.set_yscale("log")
+    low = min(test["mean"] for test in tests)
+    high = max(test["statistic"] for test in tests)
+    axis.set_ylim(10 ** math.floor(math.log10(low)), 10 ** math.ceil(math.log10(high)))
+    axis.set_xlabel("sample size, logarithmic")
+    axis.set_ylabel("EFECT error, logarithmic")
+    axis.grid(True, which="major")
+    figure.legend(loc="outside lower center", ncols=1, handlelength=1.4)
+    return figure
+
+
+def main() -> None:
+    """Draw the figures of the examples."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--efect", type=Path, default=Path("target/release/efect"))
+    parser.add_argument("examples", nargs="*", help="the examples, all by default")
+    arguments = parser.parse_args()
+    if not arguments.efect.is_file():
+        raise SystemExit(
+            f"{arguments.efect} is no file: cargo build --release -p efect-cli"
+        )
+    examples = json.loads((EXAMPLES / "index.json").read_text())["examples"]
+    known = [example["id"] for example in examples]
+    if unknown := sorted(set(arguments.examples) - set(known)):
+        raise SystemExit(f"no examples {', '.join(unknown)}")
+    plt = style.setup()
+    with tempfile.TemporaryDirectory() as directory:
+        for example in examples:
+            name = example["id"]
+            if arguments.examples and name not in arguments.examples:
+                continue
+            times, values = simulate(
+                arguments.efect.resolve(), example, Path(directory)
+            )
+            style.save(
+                trajectories(example, times, values, plt),
+                FIGURES / f"{name}-trajectories.svg",
+            )
+            tests = json.loads((EXAMPLES / name / "tests.json").read_text())
+            style.save(error(tests, plt), FIGURES / f"{name}-error.svg")
+            print(name)
+
+
+if __name__ == "__main__":
+    main()

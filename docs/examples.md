@@ -40,6 +40,13 @@ the error of two random halves of the accepted sample.
 
 ## The examples
 
+Every example has two figures. The first shows its first 1000 replicates over the time, for
+every variable: the median, the band from the 5 % to the 95 % quantile and three single
+replicates. The second shows the EFECT error of two random halves of the sample for every
+size the modeler tested: its mean and its mean plus three standard deviations, which the
+modeler compares with the threshold 0.075, and the power law it fits to choose the next size.
+The size at which the point is below the threshold is the EFECT sample size.
+
 ### immigration_death
 
 **Immigration and death.** A species with a constant production and a first order loss: its amount at every time has a Poisson distribution.
@@ -49,6 +56,9 @@ the error of two random halves of the accepted sample.
 - EFECT error 0.056901 ± 0.004742, statistic 0.071127, from 200 evaluations.
 - Source: efect.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=immigration_death).
+
+![The first 1000 replicates of immigration_death over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of X](images/examples/immigration_death-trajectories.svg){ .figure }
+![The EFECT error of immigration_death over the sample sizes 100, 200, 400, 3200, 10320, with the threshold 0.075 and the power law of exponent -0.50](images/examples/immigration_death-error.svg){ .figure }
 
 ```bash
 efect modeler examples/immigration_death/model.xml --end 50 --steps 50 -v X
@@ -64,6 +74,9 @@ efect modeler examples/immigration_death/model.xml --end 50 --steps 50 -v X
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=seir).
 
+![The first 1000 replicates of seir over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, E, I, R, V](images/examples/seir-trajectories.svg){ .figure }
+![The EFECT error of seir over the sample sizes 100, 200, 400, 3200, 11294, with the threshold 0.075 and the power law of exponent -0.50](images/examples/seir-error.svg){ .figure }
+
 ```bash
 efect modeler examples/seir/model.xml --end 100 --steps 50 -v S -v E -v I -v R -v V
 ```
@@ -77,6 +90,9 @@ efect modeler examples/seir/model.xml --end 100 --steps 50 -v S -v E -v I -v R -
 - EFECT error 0.049317 ± 0.005015, statistic 0.064362, from 500 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=chain).
+
+![The first 1000 replicates of chain over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S1, S2, S3, S4](images/examples/chain-trajectories.svg){ .figure }
+![The EFECT error of chain over the sample sizes 100, 200, 400, 3200, 12192, 15240, with the threshold 0.075 and the power law of exponent -0.50](images/examples/chain-error.svg){ .figure }
 
 ```bash
 efect modeler examples/chain/model.xml --end 50 --steps 50 -v S1 -v S2 -v S3 -v S4
@@ -92,6 +108,9 @@ efect modeler examples/chain/model.xml --end 50 --steps 50 -v S1 -v S2 -v S3 -v 
 - Source: efect.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=dosing).
 
+![The first 1000 replicates of dosing over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of depot, central](images/examples/dosing-trajectories.svg){ .figure }
+![The EFECT error of dosing over the sample sizes 100, 200, 400, 3200, 11952, with the threshold 0.075 and the power law of exponent -0.50](images/examples/dosing-error.svg){ .figure }
+
 ```bash
 efect modeler examples/dosing/model.xml --end 24 --steps 50 -v depot -v central
 ```
@@ -105,6 +124,9 @@ efect modeler examples/dosing/model.xml --end 24 --steps 50 -v depot -v central
 - EFECT error 0.052176 ± 0.006479, statistic 0.071613, from 300 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=chain_parameter).
+
+![The first 1000 replicates of chain_parameter over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S1, S2, S3, S4](images/examples/chain_parameter-trajectories.svg){ .figure }
+![The EFECT error of chain_parameter over the sample sizes 100, 200, 400, 3200, 9662, with the threshold 0.075 and the power law of exponent -0.50](images/examples/chain_parameter-error.svg){ .figure }
 
 ```bash
 efect modeler examples/chain_parameter/model.xml --method deterministic --end 50 --steps 50 -v S1 -v S2 -v S3 -v S4
@@ -120,6 +142,9 @@ efect modeler examples/chain_parameter/model.xml --method deterministic --end 50
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=sir).
 
+![The first 1000 replicates of sir over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, I, R, V](images/examples/sir-trajectories.svg){ .figure }
+![The EFECT error of sir over the sample sizes 100, 200, 400, 3200, 10148, with the threshold 0.075 and the power law of exponent -0.50](images/examples/sir-error.svg){ .figure }
+
 ```bash
 efect modeler examples/sir/model.xml --method deterministic --end 10 --steps 50 -v S -v I -v R -v V
 ```
@@ -133,6 +158,9 @@ efect modeler examples/sir/model.xml --method deterministic --end 10 --steps 50 
 - EFECT error 0.053829 ± 0.005911, statistic 0.071561, from 1100 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=bistable).
+
+![The first 1000 replicates of bistable over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of y, z](images/examples/bistable-trajectories.svg){ .figure }
+![The EFECT error of bistable over the sample sizes 100, 200, 400, 3200, 10110, with the threshold 0.075 and the power law of exponent -0.50](images/examples/bistable-error.svg){ .figure }
 
 ```bash
 efect modeler examples/bistable/model.xml --method deterministic --end 10 --steps 50 -v y -v z
@@ -148,6 +176,9 @@ efect modeler examples/bistable/model.xml --method deterministic --end 10 --step
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=bistable_threshold).
 
+![The first 1000 replicates of bistable_threshold over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of y, z](images/examples/bistable_threshold-trajectories.svg){ .figure }
+![The EFECT error of bistable_threshold over the sample sizes 100, 200, 400, 3200, 10392, with the threshold 0.075 and the power law of exponent -0.50](images/examples/bistable_threshold-error.svg){ .figure }
+
 ```bash
 efect modeler examples/bistable_threshold/model.xml --method deterministic --end 10 --steps 50 -v y -v z
 ```
@@ -161,6 +192,9 @@ efect modeler examples/bistable_threshold/model.xml --method deterministic --end
 - EFECT error 0.056682 ± 0.004836, statistic 0.071189, from 700 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=oscillator).
+
+![The first 1000 replicates of oscillator over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of Y, Z](images/examples/oscillator-trajectories.svg){ .figure }
+![The EFECT error of oscillator over the sample sizes 100, 200, 400, 3200, 10634, with the threshold 0.075 and the power law of exponent -0.50](images/examples/oscillator-error.svg){ .figure }
 
 ```bash
 efect modeler examples/oscillator/model.xml --method deterministic --end 10 --steps 50 -v Y -v Z
@@ -176,6 +210,9 @@ efect modeler examples/oscillator/model.xml --method deterministic --end 10 --st
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=pendulum_speed).
 
+![The first 1000 replicates of pendulum_speed over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of t, v](images/examples/pendulum_speed-trajectories.svg){ .figure }
+![The EFECT error of pendulum_speed over the sample sizes 100, 200, 400, 3200, 9928, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_speed-error.svg){ .figure }
+
 ```bash
 efect modeler examples/pendulum_speed/model.xml --method deterministic --end 10 --steps 50 -v t -v v
 ```
@@ -189,6 +226,9 @@ efect modeler examples/pendulum_speed/model.xml --method deterministic --end 10 
 - EFECT error 0.052851 ± 0.006140, statistic 0.071271, from 600 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=pendulum_angle).
+
+![The first 1000 replicates of pendulum_angle over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of t, v](images/examples/pendulum_angle-trajectories.svg){ .figure }
+![The EFECT error of pendulum_angle over the sample sizes 100, 200, 400, 3200, 10682, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_angle-error.svg){ .figure }
 
 ```bash
 efect modeler examples/pendulum_angle/model.xml --method deterministic --end 10 --steps 50 -v t -v v
@@ -204,6 +244,9 @@ efect modeler examples/pendulum_angle/model.xml --method deterministic --end 10 
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=pendulum_parameter).
 
+![The first 1000 replicates of pendulum_parameter over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of t, v](images/examples/pendulum_parameter-trajectories.svg){ .figure }
+![The EFECT error of pendulum_parameter over the sample sizes 100, 200, 400, 3200, 10364, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_parameter-error.svg){ .figure }
+
 ```bash
 efect modeler examples/pendulum_parameter/model.xml --method deterministic --end 10 --steps 50 -v t -v v
 ```
@@ -218,6 +261,9 @@ efect modeler examples/pendulum_parameter/model.xml --method deterministic --end
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024 (the system of the paper, with random initial values instead of a stochastic simulation, which has no meaning for its negative rates).
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=lorenz).
 
+![The first 1000 replicates of lorenz over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of x, y, z](images/examples/lorenz-trajectories.svg){ .figure }
+![The EFECT error of lorenz over the sample sizes 100, 200, 400, 3200, 10492, with the threshold 0.075 and the power law of exponent -0.50](images/examples/lorenz-error.svg){ .figure }
+
 ```bash
 efect modeler examples/lorenz/model.xml --method deterministic --end 5 --steps 50 -v x -v y -v z
 ```
@@ -231,6 +277,9 @@ efect modeler examples/lorenz/model.xml --method deterministic --end 5 --steps 5
 - EFECT error 0.052124 ± 0.006439, statistic 0.071443, from 300 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=coinfection).
+
+![The first 1000 replicates of coinfection over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of T, I1, I2, V, P](images/examples/coinfection-trajectories.svg){ .figure }
+![The EFECT error of coinfection over the sample sizes 100, 200, 400, 3200, 9932, with the threshold 0.075 and the power law of exponent -0.50](images/examples/coinfection-error.svg){ .figure }
 
 ```bash
 efect modeler examples/coinfection/model.xml --method deterministic --end 18 --steps 50 -v T -v I1 -v I2 -v V -v P

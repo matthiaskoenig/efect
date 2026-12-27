@@ -217,4 +217,4 @@ The page loads three WebAssembly modules: the compiler and the simulation engine
 ([JavaScript](javascript.md)). They run in workers, so the page stays responsive. The numbers
 are the ones of the command line: the same seed gives the same replicates, the same halves,
 the same sample sizes and the same report, to the last bits of the sines and cosines of the
-two platforms. [The notes on its development](web.md) describe the data flow.
+two platforms. [The notes on its development](https://github.com/matthiaskoenig/efect/blob/main/dev/web.md) describe the data flow.
