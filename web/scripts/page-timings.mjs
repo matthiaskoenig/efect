@@ -4,9 +4,9 @@
 //   npm run build && npm run preview -- --port 4173 &
 //   node scripts/page-timings.mjs http://localhost:4173 immigration_death seir bistable
 //
-// Every example runs three times in Chromium and the fastest run is printed, as a table of
-// docs/performance.md. `--schedule doubling` before the URL measures the schedule of the
-// version 0.1.
+// Every example runs three times in Chromium, on the workers the page takes by default (every
+// logical core), and the fastest run is printed as a table. `--schedule doubling` before the
+// URL measures the schedule of the version 0.1.
 
 import { chromium } from "@playwright/test";
 
@@ -44,6 +44,7 @@ for (const id of ids) {
     }
     run.total = STAGES.reduce((sum, stage) => sum + run[stage], 0);
     run.workers = await page.locator("[data-metric='workers']").innerText();
+    run.analysisWorkers = await page.locator("[data-metric='analysis-workers']").innerText();
     await context.close();
     if (best === undefined || run.total < best.total) {
       best = run;
@@ -62,3 +63,4 @@ for (const stage of STAGES) {
 row("**total**", (run) => `**${(1000 * run.total).toFixed(0)}**`);
 row("replicates", (run) => run.replicates.replace(/\D/gu, ""));
 row("simulation workers", (run) => run.workers);
+row("analysis workers", (run) => run.analysisWorkers);

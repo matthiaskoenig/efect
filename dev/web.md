@@ -41,6 +41,28 @@ domain and from a sub-path of GitHub Pages alike; `VITE_BASE=/efect/ npm run bui
 absolute prefix. It needs no COOP or COEP headers: nothing uses shared memory. The content
 security policy of `index.html` allows the page's own origin and `wasm-unsafe-eval` only.
 
+## Parallelism without shared memory
+
+Threads in WebAssembly (rayon in `efect.wasm`, the batch workers of sbmlsim-core) need a
+`SharedArrayBuffer`, which a browser gives only to a page which is cross-origin isolated, by
+the headers COOP and COEP. GitHub Pages sends no such headers. A service worker can add them
+to its own page, but only from the second load on, it breaks without notice where service
+workers are off (private windows of Firefox, embedded views), and it needs a second build of
+the module with atomics on a nightly toolchain. The page therefore runs ordinary workers,
+each with its own single-threaded module and its own memory, and partitions the work:
+
+- Simulation: the replicates are independent. Every worker takes the next piece of them.
+- Analysis: the cells of a sample are independent, and every test is a largest value or a
+  sum over them. Every worker holds a contiguous part of the times, evaluates it, and the
+  answers are merged (`parts.ts`): the largest errors of an increment (`mergeErrors`), the
+  cells of a report, the projections of the test `joint`, which add up exactly.
+
+No result depends on the number of workers: the replicate `i` is the point `i` of the
+request, the halves of an increment depend on the seed and the increment, and the merges are
+exact. The end to end test *the workers of a run are a setting* compares the report of a run
+on one worker with the one on every core, byte for byte. A sample of fewer times than
+workers is analysed by as many workers as it has times.
+
 ## Deployment
 
 The application is served by GitHub Pages at
@@ -58,7 +80,7 @@ relative to the page (`DOCS_URL`), so the links hold under any prefix.
 web/src
   engine/    the workers and what talks to them
     request.ts        the simulation request of a setup (as crates/sim builds it)
-    plan.ts           the pieces of the replicates, the number of workers
+    plan.ts           the pieces of the replicates, the workers of a run
     rpc.ts            requests and answers over a worker, cancellation
     compile.worker.ts compiler of sbmlsim-core: SBML -> model.wasm + model.json
     sim.worker.ts     engine of sbmlsim-core with one prepared request
@@ -69,7 +91,7 @@ web/src
     analysis.ts       Analysis: the analysis workers, one per part of the times
     session.ts        ModelerRun and CuratorRun: the two workflows
   model/     examples, the description of a model, downloads, number formats
-  stores/    Pinia: modeler, curator, settings (theme)
+  stores/    Pinia: modeler, curator, settings (theme, workers)
   components/, components/charts/, pages/
 ```
 
@@ -82,16 +104,20 @@ never loads or runs WebAssembly.
    text of `model.json`. The page reads the states of the model (the choices of the
    variables), whether the model has reactions for Gillespie and the unit of the time from the
    description.
-2. **Run** (`ModelerRun.run`): the times are cut into K contiguous parts (`timeParts`), K the
-   logical cores but never more than the times. An `Analysis` starts K workers, each with its
-   own efect module and an empty sample of the times of its part. A `SimPool` of
-   `hardwareConcurrency - 1` workers loads the model; each worker instantiates its own engine
-   and prepares the same request (`selections: ["time", ...variables]`, `output: {times}`,
+2. **Run** (`ModelerRun.run`): a run takes W workers, the setting *Workers* of the page
+   (`stores/settings.ts`, kept in `localStorage` with the theme): every logical core
+   (`navigator.hardwareConcurrency`, the default) or a number from 1 on (`workersOf` of
+   `plan.ts`). The times are cut into K contiguous parts (`timeParts`), K = W but never more
+   than the times. An `Analysis` starts K workers, each with its own efect module and an
+   empty sample of the times of its part. A `SimPool` of W workers loads the model; each
+   worker instantiates its own engine and prepares the same request
+   (`selections: ["time", ...variables]`, `output: {times}`,
    `settings.method`, `settings.negative_propensity` where it is `"reverse"`,
    `settings.system_size` where one is set, `seed`). The
    first worker loads alone, so a model the engine refuses (a rate rule under Gillespie) fails
    once, with the message of the engine. Simulations and tests
-   take turns, so the two kinds of worker share the cores.
+   take turns, so the two kinds of worker share the cores, and the thread of the page only
+   passes messages on.
 3. **Simulate**: the replicate `i` is the point `i` of the prepared request
    (`instance.simulatePrepared(plan, [], i)`), so its values depend on the seed and `i` only,
    never on the worker or the size of a piece. The replicates of a size are cut into pieces of
@@ -150,20 +176,35 @@ loads once.
 
 ## Performance
 
-Timings of the built page in Chromium on a machine of 20 logical cores, modeler runs of the
-examples with their setup (51 times), as the page measures them (`scripts/page-timings.mjs`),
-against the command line on all cores:
+Timings of the built page in Chromium on a machine of 20 logical cores (8 performance cores
+with two threads each and 4 efficiency cores), runs of the examples with their setup (51
+times) on 20 workers, as the page measures them: the median of 5 runs (3 of `lo2005`) with
+the fastest and the slowest, while the machine also did other work.
 
-| Example | Page | of it simulation | of it analysis | Command line |
-| --- | --- | --- | --- | --- |
-| immigration_death (1 variable) | 0.55 s | 0.08 s | 0.30 s | 0.12 s |
-| bistable (2 variables) | 1.9 s | 0.29 s | 1.4 s | 1.2 s |
-| seir (5 variables) | 6.5 s | 5.3 s | 1.1 s | 4.4 s |
+| Example | Simulation | Analysis, modeler | Analysis, curator |
+| --- | ---: | ---: | ---: |
+| immigration_death (1 variable) | 0.08 s (0.08-0.08) | 0.19 s (0.17-0.20) | 0.22 s (0.21-0.23) |
+| bistable (2 variables) | 0.24 s (0.24-0.29) | 0.60 s (0.56-0.75) | 0.88 s (0.54-0.91) |
+| seir (5 variables) | 6.5 s (4.9-7.1) | 0.73 s (0.65-0.79) | 0.42 s (0.35-0.44) |
+| lo2005 (34 variables) | 30 s (27-30) | 2.5 s (2.4-2.6) | 5.3 s (4.9-13.6) |
 
-About 0.2 s of a run compile the model and load the engines. A run of the three examples
-took 12, 34 and 46 s with the analysis in one worker, and 1.4, 5.9 and 8.9 s with the analysis
-in parts of the times before the sums of the halves were optimized. [Performance](../docs/performance.md) has the stages, the
-measurements and what was done.
+The workers and their engines start in 0.1 to 0.2 s. Where the time goes:
+
+- Simulation is the engine of sbmlsim-core: what a worker does around a replicate is 8 % of
+  its time for `immigration_death` and below 2 % for the others (`dev/efect.md`).
+- Analysis is the test for reproducibility (`test_increment`, 70 to 90 % of it), then the
+  report and the statistics of the plots. The examples of Gillespie are counts, which the
+  test sums by their distinct values; `bistable` has no repeated values and is summed by
+  the buckets of its replicates, which takes 2 to 12 times as long per cell.
+- The thread of the page has no task above 50 ms in these runs but one of 80 ms in the
+  curator of `lo2005`, whose report of 6.4 MB goes to every worker.
+- A run of less than a second gains nothing from 20 workers: `immigration_death` takes
+  0.44 s on 20 workers, 0.31 s on 4 and 0.62 s on 1, because every worker starts an engine
+  and draws the halves of every increment. The default is every core, for the runs which
+  take time.
+
+`scripts/page-timings.mjs` prints the stages of modeler runs of the built page;
+`dev/performance.md` has the stages of the command line.
 
 The ECF plot opens on the part of the domain in which the function has not decayed
 (`signalFraction`), with a switch to the whole domain.

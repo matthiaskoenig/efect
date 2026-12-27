@@ -113,6 +113,16 @@ them (chosen at run time) and of simd128 in WebAssembly; every number is compute
 same operations in the same order with and without them, so no bit of a result depends on
 the CPU.
 
+A cell whose replicates repeat few values, as the counts of a stochastic simulation do, is
+summed by its distinct values instead (`Distinct`, 8 replicates per distinct value at least):
+the evaluations of a replicate depend on its value only, so they are computed once per
+distinct value, in the order of the values, and the sum of a half is the sum of these rows
+times the number of replicates of the half with each value. The values are found with a
+table of their bits, which a cell of many values leaves after an eighth of its replicates.
+Which of the two sums a cell takes depends on its values only. The two differ in the last
+bits of an error (up to 4e-16), so the errors of a sample of counts are not the ones of the
+sums of the buckets to the bit; both are within 1e-12 of the definition.
+
 Cells run in parallel, and the halves of an increment are derived from the seed and the
 index of the increment, so the result does not depend on the threads. For the same reason a sample
 is tested in parts: the evaluations of an increment are the largest ones of samples of the
@@ -122,8 +132,7 @@ such parts in its workers, which have no shared memory.
 The domain of the ECFs of a cell is the one of the standard deviation of all its values,
 the same for every split, as in libSSR.
 
-`docs/performance.md` has the time of the stages of a run, before and after these
-optimizations.
+`dev/performance.md` has the time of the stages of a run.
 
 ### Modeler
 
@@ -172,6 +181,16 @@ simulates the replicate `i` as the point `i` of that request on a pool of engine
 sbmlsim-core derives the seed of a point from the seed of the request, for the firings of
 Gillespie and for the draws of distributions alike.
 
+The replicates of a size are one batch of the pool of sbmlsim-core (`Workers::map` over the
+points, in chunks of 4096 so the values of a large sample are not held twice): every thread
+of the pool simulates the points it takes on its own engine instance
+(`simulate_prepared_at`), in the process, with no request serialized per replicate. A point
+answers with the table of its replicate, which is appended to the values of the batch
+without its column of the time and pushed into the cells of the sample. The time outside
+the engine is 1.5 % of the simulation of `immigration_death` (23 us a replicate) and below
+0.1 % of `seir` and `lo2005`. The table of a point is allocated by the engine: sbmlsim-core
+has no call which writes a batch of points into a buffer of its caller.
+
 The setup of a simulator (`efect_sim::Setup`) is the method, the variables, the times, the
 seed, values set before the initialization and `negative_propensity`: what the method of
 Gillespie does with a kinetic law which is negative. `error`, the default, fails the
@@ -206,15 +225,30 @@ deterministic one. Draws of distrib are drawn in initial assignments and in even
 assignments.
 
 In the browser a page does the same with the JavaScript package of sbmlsim-core:
-`simulatePrepared(plan, [], i)` in a pool of workers.
+`simulatePrepared(plan, [], i)` in a pool of workers. A worker simulates a piece of
+replicates (16384 values, 256 replicates at most) in one message and answers with one
+`Float64Array` per part of the times, whose buffers are transferred, not copied; the page
+copies each piece once into the array of its part and transfers that to the analysis worker.
+Per replicate the worker makes one call of the engine, reads the table (a header of JSON
+and one copy out of the memory of the engine, 1.2 us) and the statistics (1.9 us), and
+writes the values of every part (0.2 us): 8 % of a replicate of `immigration_death` (44 us),
+1.5 % of `bistable`, below 0.1 % of `seir` and `lo2005`.
 
 ### Interfaces
 
 - Command line: `efect modeler`, `curator`, `simulate`, `test`, `compare`, `validate`. The
-  exit code is 0 for yes, 1 for a test which answers no, 2 for an error.
+  exit code is 0 for yes, 1 for a test which answers no, 2 for an error. `--threads` is an
+  option of every command: the simulations and the analysis (the global pool of rayon) run
+  on as many threads.
 - Python: `efect.Simulator`, `efect.modeler`, `efect.compare`, `efect.Sample`,
   `efect.EfectReport` and the functions of the analysis on numpy arrays, so the results of
-  any simulator are analysed. See `docs/python.md`.
+  any simulator are analysed. See `docs/python.md`. `efect.set_threads` sets the threads of
+  the analysis (a pool of rayon of the module, which every analysis is run on) and of the
+  simulators created without `threads`; `Simulator(threads=...)` sets the ones of its
+  simulations.
+- Threads: no result depends on them, in any interface. The WebAssembly module is single
+  threaded: a page gets its parallelism from workers (`dev/web.md`), a caller of the npm
+  package in Node from worker threads of its own, each with a part of the times.
 - WebAssembly: `allocate`, `call(request, data)`, `deallocate`; samples and workflows live
   in the module behind handles. See `js/efect.mjs`.
 - Web: `dev/web.md`.
