@@ -11,6 +11,8 @@ from typing import Literal, final
 import numpy as np
 import numpy.typing as npt
 
+from efect._external import ExternalSimulator
+
 EFECT_LEVEL: int
 EFECT_VERSION: int
 
@@ -1481,7 +1483,7 @@ def compare(
     """
 
 def modeler(
-    source: Simulator | Callable[[int, int], npt.ArrayLike],
+    source: Simulator | ExternalSimulator | Callable[[int, int], npt.ArrayLike],
     *,
     variables: list[str] | None = None,
     times: npt.ArrayLike | None = None,
@@ -1530,14 +1532,14 @@ def modeler(
     the projections of the replicates after them on `directions` directions.
 
     Args:
-        source: The source of the replicates: a `Simulator`, or a callable
-            `(start, stop)` which returns the values of the replicates `start` up to
-            `stop` of any simulator as an array of the shape
+        source: The source of the replicates: a `Simulator`, an `ExternalSimulator`,
+            or a callable `(start, stop)` which returns the values of the replicates
+            `start` up to `stop` of any simulator as an array of the shape
             (stop - start, times, variables). A source gives the replicate of an index
             the same values in every call.
-        variables: The names of the variables of a callable. Not with a `Simulator`,
-            which has its own.
-        times: The simulation times of a callable. Not with a `Simulator`, which has its
+        variables: The names of the variables of a callable. Not with a simulator, which
+            has its own.
+        times: The simulation times of a callable. Not with a simulator, which has its
             own.
         sample: The first replicates of the source, if they exist already. The sample is
             not changed.
@@ -1582,7 +1584,7 @@ def modeler(
     Raises:
         ValueError: If the options are not usable, or the values of the source do not
             fit.
-        TypeError: If the source is no `Simulator` and no callable, or a callable comes
-            without variables and times.
+        TypeError: If the source is no simulator and no callable, a simulator comes
+            with variables or times, or a callable without them.
         RuntimeError: If a replicate of a `Simulator` fails.
     """

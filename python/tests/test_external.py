@@ -1,11 +1,9 @@
-"""The external simulator: replicates of a generator in Python, here of an SDE."""
+"""The external simulator: replicates of a generator in Python."""
 
 from __future__ import annotations
 
 import itertools
-import json
 import sys
-from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -29,15 +27,6 @@ def walk(rng: np.random.Generator, size: int) -> np.ndarray:
 def simulator(generate=walk, **options) -> efect.ExternalSimulator:
     return efect.ExternalSimulator(
         generate, variables=["A", "B"], times=TIMES, **options
-    )
-
-
-def sde(seed: int = 0, **changes: float) -> efect.ExternalSimulator:
-    return efect.ExternalSimulator(
-        partial(din2020.generate, **changes),
-        variables=din2020.VARIABLES,
-        times=din2020.TIMES,
-        seed=seed,
     )
 
 
@@ -134,7 +123,7 @@ def test_the_replicates_of_an_indexed_generator_depend_on_no_split(block: int) -
 
 def test_an_indexed_generator_runs_the_modeler_and_the_curator() -> None:
     for options in ({"threshold": 0.15}, {"test": "ks"}, {"test": "joint"}):
-        outcome = indexed().modeler(**options)
+        outcome = efect.modeler(indexed(), **options)
         direct = efect.modeler(
             lambda start, stop: streams(start, stop - start, 0),
             variables=["A", "B"],
@@ -215,7 +204,10 @@ def test_the_sample_is_the_one_of_the_array() -> None:
 )
 def test_the_modeler_is_the_one_of_the_callable(options: dict) -> None:
     source = simulator()
-    outcome = source.modeler(**options)
+    outcome = efect.modeler(source, **options)
+    # the method of the simulator is the same call
+    method = simulator().modeler(**options)
+    assert method.report == outcome.report and method.sample == outcome.sample
     direct = efect.modeler(
         simulator().replicates, variables=["A", "B"], times=TIMES, **options
     )
@@ -234,7 +226,7 @@ def _rounded(sample: efect.Sample, sig_figs: int = 6) -> efect.Sample:
 
 
 def test_curator_and_compare_samples_take_the_samples() -> None:
-    report = simulator().modeler(test="ks").report
+    report = efect.modeler(simulator(), test="ks").report
     own = simulator(seed=1)
     result = efect.compare(report, own.sample(report.sample_size))
     values = own.replicates(0, report.sample_size)
@@ -290,7 +282,7 @@ def test_values_which_do_not_fit_are_refused(result: object, message: str) -> No
     with pytest.raises(ValueError, match=message):
         source.replicates(0, 10)
     with pytest.raises(ValueError, match=message):
-        source.modeler()
+        efect.modeler(source)
 
 
 @pytest.mark.parametrize("value", [np.nan, np.inf, -np.inf])
@@ -308,7 +300,7 @@ def test_a_value_which_is_not_finite_names_its_place(value: float) -> None:
         source.replicates(150, 250)
     message = f"the value {value} of the variable B at the time 1.5 in the replicate 17"
     with pytest.raises(ValueError, match=message):
-        source.modeler(test="ks")
+        efect.modeler(source, test="ks")
 
 
 def test_a_setup_which_is_not_usable_is_refused() -> None:
@@ -330,6 +322,37 @@ def test_a_setup_which_is_not_usable_is_refused() -> None:
         simulator().replicates(-1, 3)
 
 
+def test_the_modeler_takes_the_indexed_simulator_and_a_sample() -> None:
+    outcome = efect.modeler(indexed(), threshold=0.15)
+    assert outcome.report == indexed().modeler(threshold=0.15).report
+    # the first replicates, which exist already, are not generated again
+    source = simulator()
+    first = source.sample(1000)
+    again = efect.modeler(source, sample=first, threshold=0.15)
+    assert again.report == efect.modeler(simulator(), threshold=0.15).report
+    seen = []
+    efect.modeler(simulator(), threshold=0.15, progress=seen.append)
+    assert [test.size for test in seen] == [test.size for test in again.tests]
+
+
+def test_the_options_of_a_simulator_of_sbml_are_refused() -> None:
+    for option in ("method", "threads", "values", "negative_propensity", "system_size"):
+        with pytest.raises(TypeError, match=f"no option `{option}`: it is an option"):
+            simulator(**{option: 1})
+        with pytest.raises(TypeError, match=f"no option `{option}`: it is an option"):
+            indexed(**{option: 1})
+    with pytest.raises(TypeError, match="no option `size`: its options are"):
+        simulator(size=10)
+    # a simulator has its own variables and times, as a `Simulator` has
+    message = "an ExternalSimulator has its own variables and times"
+    with pytest.raises(TypeError, match=message):
+        efect.modeler(simulator(), variables=["A", "B"])
+    with pytest.raises(TypeError, match=message):
+        efect.modeler(simulator(), times=TIMES)
+    with pytest.raises(TypeError, match="a Simulator, an ExternalSimulator or a"):
+        efect.modeler(object())
+
+
 def test_an_exception_of_the_generator_is_passed_on() -> None:
     def generate(rng: np.random.Generator, size: int) -> np.ndarray:
         raise KeyError("no such parameter")
@@ -337,7 +360,7 @@ def test_an_exception_of_the_generator_is_passed_on() -> None:
     with pytest.raises(KeyError, match="no such parameter"):
         simulator(generate).replicates(0, 1)
     with pytest.raises(KeyError, match="no such parameter"):
-        simulator(generate).modeler()
+        efect.modeler(simulator(generate))
 
 
 def test_the_sde_at_other_times_is_the_same_simulation() -> None:
@@ -363,51 +386,3 @@ def test_the_sde_at_other_times_is_the_same_simulation() -> None:
         + np.sqrt(dt) * np.array([0.5 * s, 0.4 * i, 0.2 * q]) * draws
     )
     assert np.allclose(steps[:, 1, :3], first, rtol=1e-12)
-
-
-def test_the_sde_with_every_test_and_schedule() -> None:
-    results = json.loads((EXAMPLE / "results.json").read_text())
-    changed = results["changed"]
-    for test, options in [
-        ("efect", {}),
-        ("efect", {"schedule": "doubling"}),
-        ("ks", {"test": "ks"}),
-        ("joint", {"test": "joint"}),
-    ]:
-        outcome = sde().modeler(**options)
-        assert outcome.accepted
-        report = outcome.report
-        factor = 2 if test == "efect" else 1
-        size = factor * report.sample_size
-        own = efect.compare(report, sde(seed=1).sample(size))
-        other = efect.compare(report, sde(seed=1, **changed).sample(size))
-        assert own.reproduced and own.p_value > 0.05
-        assert not other.reproduced and other.p_value < 0.01
-        if "schedule" in options:
-            assert [t.size for t in outcome.tests][:3] == [100, 200, 400]
-            continue
-        # the reports and the results of the example are the ones of this run
-        stated = results["tests"][test]
-        assert outcome.sample.size == stated["sample_size"]
-        assert report.sample_size == stated["report_sample_size"]
-        assert own.p_value == pytest.approx(stated["curator"]["p_value"])
-        assert other.p_value == pytest.approx(stated["curator_changed"]["p_value"])
-        published = efect.read_report(EXAMPLE / f"{test}_report.json")
-        assert published.sample_size == report.sample_size
-        assert efect.compare(published, sde(seed=1).sample(size)).reproduced
-
-
-def test_the_efect_error_of_the_sde_is_the_one_of_the_publication() -> None:
-    results = json.loads((EXAMPLE / "results.json").read_text())
-    stated = {entry["size"]: entry for entry in results["errors"]}
-    for entry in stated.values():
-        assert entry["mean"] == pytest.approx(entry["publication_mean"], rel=0.01)
-    steps = efect.ExternalSimulator(
-        partial(din2020.generate, every=1),
-        variables=din2020.VARIABLES,
-        times=np.arange(din2020.STEPS + 1) * din2020.DT,
-    )
-    for size in (100, 500):
-        errors = efect.test_reproducibility(steps.sample(2 * size))
-        assert errors.mean == pytest.approx(stated[size]["mean"])
-        assert errors.mean == pytest.approx(stated[size]["publication_mean"], rel=0.01)

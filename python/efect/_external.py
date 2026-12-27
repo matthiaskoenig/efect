@@ -15,13 +15,41 @@ from efect._core import DistributionOutcome, ModelerOutcome, Sample, modeler
 __all__ = ["ExternalSimulator"]
 
 
+#: The options of a `Simulator` which describe an SBML model and its simulation.
+_SIMULATOR_OPTIONS = (
+    "method",
+    "threads",
+    "values",
+    "negative_propensity",
+    "system_size",
+)
+
+
+def _no_options(options: dict[str, Any]) -> None:
+    """Raises the error of options which an external simulator does not have."""
+    if not options:
+        return
+    name = next(iter(options))
+    if name in _SIMULATOR_OPTIONS:
+        raise TypeError(
+            f"an ExternalSimulator has no option `{name}`: it is an option of a "
+            "Simulator of an SBML model. The generator sets the method, the values of "
+            "the model and the threads of an external simulator"
+        )
+    raise TypeError(
+        f"an ExternalSimulator has no option `{name}`: its options are `variables`, "
+        "`times`, `seed` and `block`"
+    )
+
+
 class ExternalSimulator:
     """A simulator of the replicates of a generator in Python.
 
     The generator is any code which draws replicates: a stochastic differential
     equation, an agent-based model, a wrapper of another tool. The simulator gives it
-    the random numbers and gives `modeler`, `compare` and `compare_samples` the
-    replicates, as a `Simulator` does for an SBML model.
+    the random numbers, and it is used as a `Simulator` of an SBML model is:
+    `efect.modeler(simulator)` runs the workflow of a modeler and `simulator.sample`
+    gives the sample of a curator for `compare` and `compare_samples`.
 
     The replicates are generated in blocks of `block` replicates: the block `k` holds
     the replicates `k * block` up to `(k + 1) * block`. For a block the generator is
@@ -45,9 +73,12 @@ class ExternalSimulator:
         seed: The seed of the replicates, not negative.
         block: The number of replicates of one call of the generator. With 1 the
             generator simulates one replicate per call, each with its own stream.
+        **unsupported: No further option exists: one is refused, an option of a
+            `Simulator` with its reason.
 
     Raises:
-        TypeError: If `generate` is not callable.
+        TypeError: If `generate` is not callable, or with another option, such as
+            `method` or `system_size` of a `Simulator`.
         ValueError: Without variables or times, with a repeated variable, a time which
             is not finite, a negative seed or a block below 1.
     """
@@ -60,9 +91,11 @@ class ExternalSimulator:
         times: npt.ArrayLike,
         seed: int = 0,
         block: int = 1000,
+        **unsupported: Any,
     ) -> None:
         if not callable(generate):
             raise TypeError("the generator is a callable (rng, size)")
+        _no_options(unsupported)
         # a sample checks the variables and the times as every sample does
         empty = Sample(list(variables), times)
         if seed < 0:
@@ -91,6 +124,7 @@ class ExternalSimulator:
         times: npt.ArrayLike,
         seed: int = 0,
         block: int = 1000,
+        **unsupported: Any,
     ) -> Self:
         """A simulator of a generator which is given replicates by their index.
 
@@ -110,17 +144,21 @@ class ExternalSimulator:
             times: The simulation times.
             seed: The seed of the replicates, not negative.
             block: The number of replicates of one call of the generator.
+            **unsupported: No further option exists: one is refused, an option of a
+                `Simulator` with its reason.
 
         Returns:
             The simulator.
 
         Raises:
-            TypeError: If `generate` is not callable.
+            TypeError: If `generate` is not callable, or with another option, such as
+            `method` or `system_size` of a `Simulator`.
             ValueError: Without variables or times, with a repeated variable, a time
                 which is not finite, a negative seed or a block below 1.
         """
         if not callable(generate):
             raise TypeError("the generator is a callable (first, size, seed)")
+        _no_options(unsupported)
         simulator = cls(
             generate,  # type: ignore[arg-type]
             variables=variables,
@@ -268,7 +306,7 @@ class ExternalSimulator:
     def modeler(self, **options: Any) -> ModelerOutcome | DistributionOutcome:
         """The workflow of a modeler on the replicates of the simulator.
 
-        It is `efect.modeler` with the simulator as its source.
+        It is `efect.modeler(simulator, **options)`.
 
         Args:
             **options: The options of `efect.modeler` after `variables` and `times`,
@@ -282,6 +320,4 @@ class ExternalSimulator:
             ValueError: If the options are not usable, or the values of the generator
                 do not fit.
         """
-        return modeler(
-            self.replicates, variables=self._variables, times=self._times, **options
-        )
+        return modeler(self, **options)
