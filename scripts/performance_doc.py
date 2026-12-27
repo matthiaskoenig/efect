@@ -162,6 +162,28 @@ def engine_firings(data: dict) -> str:
     return markdown(header, rows)
 
 
+def tests(data: dict, column: int) -> str:
+    """The cost of the three tests for one example: a quantity a row, a test a column."""
+    runs = data["tests"]["runs"]
+    names = {
+        "efect doubling": "`efect`, `doubling`",
+        "efect pilot": "`efect`, `pilot`",
+        "ks": "`ks`",
+        "joint": "`joint`",
+    }
+
+    def fmt(row: str, value: float) -> str:
+        if "[ms]" in row:
+            return number(value)
+        return f"{value:.0f}"
+
+    rows = [
+        [row, *(fmt(row, runs[run][row][column]) for run in names)]
+        for row in next(iter(runs.values()))
+    ]
+    return markdown(["", *names.values()], rows)
+
+
 def tables(data: dict) -> dict[str, str]:
     """Every table of the page by its name."""
     current, past = data["current"], data["history"]
@@ -175,6 +197,8 @@ def tables(data: dict) -> dict[str, str]:
         "history-node": triples(data, past["node"], "total", speedup=True),
         "history-page": triples(data, past["page"], "total", speedup=False),
     }
+    for column, example in enumerate(data["examples"]):
+        result[f"tests-{example}"] = tests(data, column)
     for threads in ("all_threads", "one_thread"):
         for example, table in past[f"native_{threads}"].items():
             name = f"history-native-{threads.replace('_', '-')}-{example}"
@@ -183,7 +207,7 @@ def tables(data: dict) -> dict[str, str]:
 
 
 TABLE = re.compile(
-    r"(<!-- table: ([a-z0-9_-]+) -->\n)(?:.*?\n)?(<!-- /table -->)", re.DOTALL
+    r"(<!-- table: ([a-z0-9_-]+) -->\n)(?:.*?\n)??(<!-- /table -->)", re.DOTALL
 )
 
 

@@ -162,5 +162,46 @@
    {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "native", "threads": 32, "replicates": 5000, "firings": 19997208, "seconds": 0.120692883, "firings_per_second": 165686721},
    {"engine": "0.107.0", "model": "ring10", "reactions": 10, "host": "wasm", "threads": 1, "replicates": 5000, "firings": 19997208, "seconds": 3.835892163, "firings_per_second": 5213183}
   ]
+ },
+ "tests": {
+  "source": "scripts/validation_study.py cost: the fastest of three runs of a modeler with the Python package on all threads, and the test of a curator",
+  "runs": {
+   "efect doubling": {
+    "replicates of the modeler": [10320, 11294, 10110],
+    "simulation [ms]": [29.5, 4048.6, 169.1],
+    "analysis [ms]": [112.1, 543.1, 947.7],
+    "whole run [ms]": [141.7, 4591.6, 1116.8],
+    "report [kB]": [217.1, 1076.2, 409.8],
+    "replicates of the curator": [10320, 11294, 10110],
+    "analysis of the curator [ms]": [114.3, 744.3, 364.9]
+   },
+   "efect pilot": {
+    "replicates of the modeler": [10176, 11304, 9906],
+    "simulation [ms]": [27.1, 4387.6, 163.6],
+    "analysis [ms]": [129.5, 1245.6, 323.6],
+    "whole run [ms]": [156.6, 5633.2, 487.2],
+    "report [kB]": [217.0, 1076.3, 409.7],
+    "replicates of the curator": [10176, 11304, 9906],
+    "analysis of the curator [ms]": [165.1, 552.2, 285.3]
+   },
+   "ks": {
+    "replicates of the modeler": [3050, 3694, 3326],
+    "simulation [ms]": [6.7, 1624.6, 51.9],
+    "analysis [ms]": [1.0, 7.3, 7.9],
+    "whole run [ms]": [7.6, 1631.8, 59.9],
+    "report [kB]": [26.3, 225.7, 261.0],
+    "replicates of the curator": [3050, 3694, 3326],
+    "analysis of the curator [ms]": [0.8, 8.5, 8.1]
+   },
+   "joint": {
+    "replicates of the modeler": [4146, 4170, 4146],
+    "simulation [ms]": [9.4, 1832.1, 64.3],
+    "analysis [ms]": [3.8, 12.2, 12.0],
+    "whole run [ms]": [13.2, 1844.3, 76.3],
+    "report [kB]": [296.0, 301.7, 300.4],
+    "replicates of the curator": [3146, 3170, 3146],
+    "analysis of the curator [ms]": [2.7, 9.6, 9.8]
+   }
+  }
  }
 }

@@ -1,0 +1,12 @@
+/* The tables of measurements have up to eight columns. A column may be narrower than the
+   5rem of the theme, so that such a table fits the page on a desktop and scrolls only on a
+   narrow screen. */
+.md-typeset table:not([class]) th {
+  min-width: 3.5rem;
+}
+
+/* A name in a table breaks between its words and not within one. */
+.md-typeset table:not([class]) code {
+  word-break: normal;
+  overflow-wrap: normal;
+}

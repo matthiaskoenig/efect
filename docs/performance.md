@@ -59,7 +59,7 @@ cargo run --release -p efect-sim --example stages -- --repeat 4 examples immigra
 cargo run --release -p efect-sim --example stages -- --threads 1 --repeat 2 examples immigration_death bistable
 
 # WebAssembly in Node, one thread, for a sample of the command line
-efect simulate examples/seir/model.xml --end 100 --steps 50 -n 11294 -s seir.csv
+efect simulate examples/seir/model.xml --end 100 --steps 50 -n 11304 -s seir.csv
 node js/bench/stages.mjs seir.csv examples/seir/efect_report.json
 
 # the built page in Chromium: the times the page measures of its own run
@@ -79,12 +79,19 @@ in Node; 8 to 10 rounds of three runs in the page). `perf` could not be used on 
 the profile is the clock around the stages and, for the inner loops, temporary clocks around
 their parts.
 
-The three examples: `immigration_death` (Gillespie, 1 variable, 51 cells, 10320 replicates,
-2100 evaluations), `seir` (Gillespie, 5 variables, 255 cells, 11294 replicates, 1800
+The three examples, with the schedule `doubling` of the numbers below: `immigration_death`
+(Gillespie, 1 variable, 51 cells, 10320 replicates, 2100 evaluations), `seir` (Gillespie, 5 variables, 255 cells, 11294 replicates, 1800
 evaluations) and `bistable` (differential equations with a random initial value, 2 variables,
 102 cells, 10110 replicates, 3000 evaluations).
 
 ## Current numbers
+
+These numbers and the history below are the ones of a modeler run with the schedule
+`doubling`, the default until the version 0.2.0: five tests of a sample, of the sizes 100,
+200, 400, 3200 and the accepted one. They are kept as the record of the optimizations, which
+are measured on one workload. The benchmarks run the default schedule `pilot` today and take
+`--schedule doubling` to repeat these numbers. The cost of the default schedule and of the
+other tests is in [The three tests](#the-three-tests).
 
 The current code with the stochastic engine of sbmlsim-core 0.107.0 (its commit `088da301`,
 see [what changed](#the-engine-of-sbmlsim-core-01070)), measured on 2026-12-26 on the same
@@ -187,6 +194,74 @@ about 120 ms). The cause was not separated: in Node the instantiation of the com
 sbmlsim-core (10.5 MB of WebAssembly) takes 15 ms and the compilation of the model 1 ms, so
 the time is the start of the module in the browser, which the load of the machine slowed
 down. It is to be measured again on a quiet machine.
+
+## The three tests
+
+A modeler run of every [test](methods.md) with its defaults, and of the test `efect` with
+both schedules, through the Python package on all 20 threads: the fastest of three runs
+(`scripts/validation_study.py cost`, measured on 2026-12-27 on the same desktop). *Whole run*
+is the call of `efect.modeler`, the simulation and the analysis without the compilation of
+the model. The curator of the test `efect` simulates twice the size of the report, the
+curator of the tests `ks` and `joint` the size of the report.
+
+`immigration_death`:
+
+<!-- table: tests-immigration_death -->
+|  | `efect`, `doubling` | `efect`, `pilot` | `ks` | `joint` |
+|---|---:|---:|---:|---:|
+| replicates of the modeler | 10320 | 10176 | 3050 | 4146 |
+| simulation [ms] | 29.5 | 27.1 | 6.7 | 9.4 |
+| analysis [ms] | 112 | 130 | 1.0 | 3.8 |
+| whole run [ms] | 142 | 157 | 7.6 | 13.2 |
+| report [kB] | 217 | 217 | 26 | 296 |
+| replicates of the curator | 10320 | 10176 | 3050 | 3146 |
+| analysis of the curator [ms] | 114 | 165 | 0.8 | 2.7 |
+<!-- /table -->
+
+`seir`:
+
+<!-- table: tests-seir -->
+|  | `efect`, `doubling` | `efect`, `pilot` | `ks` | `joint` |
+|---|---:|---:|---:|---:|
+| replicates of the modeler | 11294 | 11304 | 3694 | 4170 |
+| simulation [ms] | 4049 | 4388 | 1625 | 1832 |
+| analysis [ms] | 543 | 1246 | 7.3 | 12.2 |
+| whole run [ms] | 4592 | 5633 | 1632 | 1844 |
+| report [kB] | 1076 | 1076 | 226 | 302 |
+| replicates of the curator | 11294 | 11304 | 3694 | 3170 |
+| analysis of the curator [ms] | 744 | 552 | 8.5 | 9.6 |
+<!-- /table -->
+
+`bistable`:
+
+<!-- table: tests-bistable -->
+|  | `efect`, `doubling` | `efect`, `pilot` | `ks` | `joint` |
+|---|---:|---:|---:|---:|
+| replicates of the modeler | 10110 | 9906 | 3326 | 4146 |
+| simulation [ms] | 169 | 164 | 51.9 | 64.3 |
+| analysis [ms] | 948 | 324 | 7.9 | 12.0 |
+| whole run [ms] | 1117 | 487 | 59.9 | 76.3 |
+| report [kB] | 410 | 410 | 261 | 300 |
+| replicates of the curator | 10110 | 9906 | 3326 | 3146 |
+| analysis of the curator [ms] | 365 | 285 | 8.1 | 9.8 |
+<!-- /table -->
+
+- **The analysis of the tests `ks` and `joint` takes 1 to 12 ms**, the one of the test
+  `efect` 0.1 to 1.2 s. A distribution function is one sort of the values of a cell, where
+  the test `efect` evaluates hundreds of random halves of the sample. A run of the tests
+  `ks` and `joint` is its simulation.
+- **Their simulation is shorter by the replicates**: the test `ks` simulates about a third
+  of the replicates of the test `efect`, the test `joint` about 40 % with its calibration.
+- **The two schedules of the test `efect` simulate nearly the same sample.** The schedule
+  `pilot` tests two sizes instead of five, but the time of the analysis is mostly the test
+  of the accepted size, and that test ends when the mean of its EFECT errors has converged,
+  after a number of evaluations which varies from run to run. For `seir` the accepted size
+  took 600 evaluations with the schedule `pilot` and 200 with `doubling`, for `bistable` 400
+  and 1100, and the times follow. Of all 17 examples the schedule `pilot` was the faster one
+  for 9 ([Validation](validation.md#cost)).
+- **The report of the test `joint` is 0.3 to 0.4 MB whatever the model**, the one of the test
+  `ks` is small for counts with few distinct values (`immigration_death`) and grows towards
+  200 values per cell for continuous values (`bistable`).
 
 ## History: the optimizations of the analysis
 

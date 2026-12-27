@@ -12,7 +12,7 @@ repo_url = "https://github.com/matthiaskoenig/efect"
 repo_name = "matthiaskoenig/efect"
 edit_uri = "edit/main/docs/"
 
-extra_css = ["stylesheets/figures.css"]
+extra_css = ["stylesheets/figures.css", "stylesheets/tables.css"]
 
 extra_javascript = [
   "javascripts/mathjax.js",
@@ -23,6 +23,8 @@ nav = [
   { "efect" = "index.md" },
   { "Install" = "install.md" },
   { "The EFECT method" = "efect.md" },
+  { "The three tests" = "methods.md" },
+  { "Validation" = "validation.md" },
   { "The web application" = "in-the-browser.md" },
   { "Command line" = "cli.md" },
   { "Python" = "python.md" },

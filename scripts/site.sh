@@ -18,6 +18,7 @@ node js/build.mjs
 (cd web && npm run build)
 python3 scripts/examples_doc.py --check
 python3 scripts/performance_doc.py --check
+python3 scripts/methods_doc.py --check
 "$zensical" build --clean --strict
 
 # the directory holds the site and nothing of a build before

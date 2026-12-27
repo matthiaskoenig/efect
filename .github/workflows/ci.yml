@@ -60,6 +60,8 @@ jobs:
       - run: python3 scripts/examples_doc.py --check
       # the tables of the performance page are the ones of its measurements, and its figures exist
       - run: python3 scripts/performance_doc.py --check
+      # the tables of the pages on the tests are the ones of the studies, and their figures exist
+      - run: python3 scripts/methods_doc.py --check
       - run: uvx zensical@0.1.8 build --clean --strict
 
   web:
