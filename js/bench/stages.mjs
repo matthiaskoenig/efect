@@ -1,20 +1,25 @@
 // The time of the stages of the workflow of a modeler in the WebAssembly module, on one
 // thread in Node, for a sample the command line simulated:
 //
-//   efect simulate examples/seir/model.xml --end 100 --steps 50 -n 11294 -s seir.csv
+//   efect simulate examples/seir/model.xml --end 100 --steps 50 -n 11304 -s seir.csv
 //   node js/bench/stages.mjs seir.csv [examples/seir/efect_report.json]
 //
 // The sample holds the replicates of the accepted size at least. With a report the benchmark
-// fails when the report of the module is not that one to 1e-12. See docs/performance.md.
+// fails when the report of the module is not that one to 1e-12. `--schedule doubling` as the
+// last argument measures the schedule of the version 0.1 (its accepted size of seir is 11294),
+// whose report is not the committed one. See docs/performance.md.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { load } from "../efect.mjs";
 
-const [csvPath, reportPath] = process.argv.slice(2);
-if (!csvPath) {
-  console.error("usage: node js/bench/stages.mjs <sample.csv> [efect_report.json]");
+const argv = process.argv.slice(2);
+const flag = argv.indexOf("--schedule");
+const schedule = flag < 0 ? "pilot" : argv.splice(flag, 2)[1];
+const [csvPath, reportPath] = argv;
+if (!csvPath || !["pilot", "doubling"].includes(schedule)) {
+  console.error("usage: node js/bench/stages.mjs <sample.csv> [efect_report.json] [--schedule pilot|doubling]");
   process.exit(2);
 }
 
@@ -44,7 +49,7 @@ function timed(stage, run) {
 const efect = await load(readFileSync(new URL("../efect.wasm", import.meta.url)));
 const { variables, times, values, perReplicate } = read(csvPath);
 const sample = efect.createSample(variables, times);
-const modeler = efect.createModeler();
+const modeler = efect.createModeler({ schedule });
 let evaluations = 0;
 while (modeler.nextSize !== null) {
   const piece = values.subarray(sample.size * perReplicate, modeler.nextSize * perReplicate);

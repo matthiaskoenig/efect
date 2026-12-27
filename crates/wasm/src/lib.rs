@@ -28,12 +28,14 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use efect_core::curator::{self, Distance};
-use efect_core::ecf;
+use efect_core::edf::{self, KsStatistic};
+use efect_core::ks::Cell;
 use efect_core::modeler::Modeler;
 use efect_core::{
-    CuratorOptions, EcfOptions, EfectReport, ModelerOptions, Sample, Sampler, SamplingOptions,
-    reproducibility,
+    CuratorOptions, EcfOptions, Edf, EfectReport, JointOptions, JointReport, KsOptions, KsReport,
+    ModelerOptions, Projector, Report, Sample, Sampler, SamplingOptions, reproducibility,
 };
+use efect_core::{ecf, joint, ks};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -110,7 +112,8 @@ enum Request {
     ModelerReport { modeler: u32, sample: u32 },
     /// Forgets a workflow.
     ModelerDrop { modeler: u32 },
-    /// The test of a curator: whether a sample reproduces a report.
+    /// The test of a curator: whether a sample reproduces a report, by the test of the
+    /// report.
     Compare {
         report: Value,
         sample: u32,
@@ -152,7 +155,8 @@ enum Request {
         error_stdev: f64,
         sig_figs: u32,
     },
-    /// The part of a report at the times of the indices from `from` to before `to`.
+    /// The part of a report at the times of the indices from `from` to before `to`: of the
+    /// tests `efect` and `ks`, whose reports are by cells.
     ReportPart {
         report: Value,
         from: usize,
@@ -161,8 +165,14 @@ enum Request {
     /// The report of its parts, in the order of their times.
     ReportMerge { reports: Vec<Value> },
     /// The sample of a curator as the test takes it, a new sample: the variables and times of
-    /// a report or of a part of one.
-    CuratorPrepare { report: Value, sample: u32 },
+    /// a report or of a part of one. A report of the test `joint` has no parts: `from` and
+    /// `to` name the indices of the times the sample is at.
+    CuratorPrepare {
+        report: Value,
+        sample: u32,
+        from: Option<usize>,
+        to: Option<usize>,
+    },
     /// The sampling of the test for reproducibility of a curator.
     CuratorSampling {
         report: Value,
@@ -184,6 +194,190 @@ enum Request {
         #[serde(default = "alpha")]
         alpha: f64,
     },
+
+    // The tests `ks` and `joint`, which compare empirical distribution functions (EDFs).
+    /// The sample size at which two samples differ by at most the tolerance in every one of
+    /// `hypotheses` distribution functions with the probability `1 - alpha` at least.
+    SampleSize {
+        hypotheses: usize,
+        #[serde(default = "tolerance")]
+        tolerance: f64,
+        #[serde(default = "alpha")]
+        alpha: f64,
+    },
+    /// The EDF of the data with `knots` knots at most; 0 keeps every value.
+    Edf {
+        #[serde(default)]
+        knots: usize,
+    },
+    /// The EDF of a cell of a sample, of the replicates from `from` to before `to`.
+    SampleEdf {
+        sample: u32,
+        time: usize,
+        variable: usize,
+        #[serde(default)]
+        knots: usize,
+        from: Option<usize>,
+        to: Option<usize>,
+    },
+    /// The report of the test `ks` of a sample.
+    KsReportOfSample {
+        sample: u32,
+        #[serde(default)]
+        options: KsOptions,
+    },
+    /// The cells of a sample or of a part of one: the EDF of every cell and the statistic
+    /// of its halves.
+    KsCells {
+        sample: u32,
+        #[serde(default = "knots")]
+        knots: usize,
+    },
+    /// The report of the test `ks` from the cells of all parts of a sample of `size`
+    /// replicates, in the order of their times.
+    KsReport {
+        variables: Vec<String>,
+        times: Vec<f64>,
+        size: usize,
+        #[serde(default)]
+        options: KsOptions,
+        cells: Vec<Cell>,
+    },
+    /// The statistic of every cell of a prepared sample against a report of the test `ks`,
+    /// or of their parts.
+    KsDistances { report: Value, sample: u32 },
+    /// The result of a curator from the statistics of all cells, in their order.
+    KsDecide {
+        report: Value,
+        statistics: Vec<KsStatistic>,
+        #[serde(default = "alpha")]
+        alpha: f64,
+    },
+    /// The mean and the standard deviation of every cell of a sample or of a part of one:
+    /// the constants of the test `joint`, of the calibration replicates.
+    JointCalibrate { sample: u32 },
+    /// The projection of the test `joint` from the constants of all cells, with its
+    /// dimension, its number of hypotheses and the sample size of its report.
+    JointProjector {
+        variables: usize,
+        means: Vec<f64>,
+        stdevs: Vec<f64>,
+        #[serde(default)]
+        options: JointOptions,
+    },
+    /// The projections of a sample, or of the part of one at the times from `first_time`
+    /// on: for every direction the values of the replicates. The projections of the parts
+    /// add up to the ones of the sample.
+    JointProject {
+        projector: Projector,
+        sample: u32,
+        #[serde(default)]
+        first_time: usize,
+    },
+    /// The cells without variance of a sample, or of the part of one at the times from
+    /// `first_time` on.
+    JointConstantCells {
+        projector: Projector,
+        sample: u32,
+        #[serde(default)]
+        first_time: usize,
+        #[serde(default = "knots")]
+        knots: usize,
+    },
+    /// The report of the test `joint` from its pieces: the data are the projections of the
+    /// sample, the cells are the ones without variance of all parts in their order.
+    JointReport {
+        variables: Vec<String>,
+        times: Vec<f64>,
+        calibration_size: usize,
+        #[serde(default)]
+        options: JointOptions,
+        projector: Projector,
+        #[serde(default)]
+        cells: Vec<Cell>,
+    },
+    /// The report of the test `joint` of a sample, with the constants of the calibration
+    /// sample.
+    JointReportOfSamples {
+        calibration: u32,
+        sample: u32,
+        #[serde(default)]
+        options: JointOptions,
+    },
+    /// The pieces of the test of a curator of a prepared sample, or of the part of one at
+    /// the times from `first_time` on, against a report of the test `joint`: its projections
+    /// and the statistics of its cells without variance.
+    JointDistances {
+        report: Value,
+        sample: u32,
+        #[serde(default)]
+        first_time: usize,
+    },
+    /// The result of a curator: the data are the projections of the sample, the statistics
+    /// are the ones of the cells without variance of all parts in their order.
+    JointDecide {
+        report: Value,
+        #[serde(default)]
+        statistics: Vec<KsStatistic>,
+        #[serde(default = "alpha")]
+        alpha: f64,
+    },
+    /// The comparison of two samples by the test `ks` or `joint`.
+    CompareSamples {
+        a: u32,
+        b: u32,
+        test: String,
+        #[serde(default = "directions")]
+        directions: usize,
+        #[serde(default)]
+        seed: u64,
+    },
+}
+
+fn tolerance() -> f64 {
+    KsOptions::default().tolerance
+}
+
+fn knots() -> usize {
+    KsOptions::default().knots
+}
+
+fn directions() -> usize {
+    JointOptions::default().directions
+}
+
+/// A value as JSON.
+fn value<T: serde::Serialize>(value: T) -> Result<Value, String> {
+    serde_json::to_value(value).map_err(|e| e.to_string())
+}
+
+/// The report `report` of the test `ks`.
+fn ks_report(report: &Value) -> Result<KsReport, String> {
+    match Report::from_value(report).map_err(|e| e.to_string())? {
+        Report::Ks(report) => Ok(report),
+        other => Err(format!(
+            "the report is of the test {}, not of the test ks",
+            other.test()
+        )),
+    }
+}
+
+/// The report `report` of the test `joint`.
+fn joint_report(report: &Value) -> Result<JointReport, String> {
+    match Report::from_value(report).map_err(|e| e.to_string())? {
+        Report::Joint(report) => Ok(report),
+        other => Err(format!(
+            "the report is of the test {}, not of the test joint",
+            other.test()
+        )),
+    }
+}
+
+/// The summary of the check on the halves of a report.
+fn halves(halves: &ks::Halves, alpha: f64) -> Value {
+    let mut summary = serde_json::to_value(halves).unwrap_or(Value::Null);
+    summary["consistent"] = json!(halves.p_value >= alpha);
+    summary
 }
 
 fn alpha() -> f64 {
@@ -406,10 +600,23 @@ fn answer(state: &mut State, request: Request, data: &[f64]) -> Result<Value, St
             sample: handle,
             options,
         } => {
-            let report = EfectReport::from_value(&report).map_err(text)?;
-            let comparison =
-                efect_core::compare(&report, sample(state, handle)?, &options).map_err(text)?;
-            serde_json::to_value(comparison).map_err(|e| e.to_string())
+            let sample = sample(state, handle)?;
+            let (test, mut comparison) = match Report::from_value(&report).map_err(text)? {
+                Report::Efect(report) => (
+                    "efect",
+                    value(efect_core::compare(&report, sample, &options).map_err(text)?)?,
+                ),
+                Report::Ks(report) => (
+                    "ks",
+                    value(ks::compare(&report, sample, options.alpha).map_err(text)?)?,
+                ),
+                Report::Joint(report) => (
+                    "joint",
+                    value(joint::compare(&report, sample, options.alpha).map_err(text)?)?,
+                ),
+            };
+            comparison["test"] = json!(test);
+            Ok(comparison)
         }
         Request::TestIncrement {
             sample: handle,
@@ -482,11 +689,22 @@ fn answer(state: &mut State, request: Request, data: &[f64]) -> Result<Value, St
             Ok(json!({ "report": report.to_value() }))
         }
         Request::ReportPart { report, from, to } => {
-            let report = EfectReport::from_value(&report).map_err(text)?;
-            if from >= to || to > report.simulation_times.len() {
+            let report = Report::from_value(&report).map_err(text)?;
+            let times = match &report {
+                Report::Efect(report) => report.simulation_times.len(),
+                Report::Ks(report) => report.simulation_times.len(),
+                Report::Joint(_) => {
+                    return Err("a report of the test joint has no parts".into());
+                }
+            };
+            if from >= to || to > times {
                 return Err(format!("the report has no times from {from} to {to}"));
             }
-            Ok(json!({ "report": report.part(from..to).to_value() }))
+            Ok(json!({ "report": match report {
+                Report::Efect(report) => report.part(from..to).to_value(),
+                Report::Ks(report) => value(report.part(from..to))?,
+                Report::Joint(_) => Value::Null,
+            } }))
         }
         Request::ReportMerge { reports } => {
             let parts: Vec<EfectReport> = reports
@@ -499,13 +717,24 @@ fn answer(state: &mut State, request: Request, data: &[f64]) -> Result<Value, St
         Request::CuratorPrepare {
             report,
             sample: handle,
+            from,
+            to,
         } => {
-            let report = EfectReport::from_value(&report).map_err(text)?;
-            let own = curator::prepare(&report, sample(state, handle)?).map_err(text)?;
+            let sample = sample(state, handle)?;
+            let own = match Report::from_value(&report).map_err(text)? {
+                Report::Efect(report) => curator::prepare(&report, sample),
+                Report::Ks(report) => ks::prepare(&report, sample),
+                Report::Joint(report) => {
+                    let times = from.unwrap_or(0)..to.unwrap_or(report.simulation_times.len());
+                    joint::prepare_part(&report, sample, times)
+                }
+            }
+            .map_err(text)?;
             let size = own.size();
+            let times = own.times().to_vec();
             state.next += 1;
             state.samples.insert(state.next, own);
-            Ok(json!({ "sample": state.next, "size": size }))
+            Ok(json!({ "sample": state.next, "size": size, "times": times }))
         }
         Request::CuratorSampling { report, options } => {
             let report = EfectReport::from_value(&report).map_err(text)?;
@@ -536,12 +765,13 @@ fn answer(state: &mut State, request: Request, data: &[f64]) -> Result<Value, St
                 .ok_or_else(|| format!("no sampler {sampler}"))?
                 .finish()
                 .map_err(text)?;
-            serde_json::to_value(curator::decide(distance, errors, alpha).map_err(text)?)
-                .map_err(|e| e.to_string())
+            let mut comparison = value(curator::decide(distance, errors, alpha).map_err(text)?)?;
+            comparison["test"] = json!("efect");
+            Ok(comparison)
         }
-        Request::ReportValidate { report } => {
-            let report = EfectReport::from_value(&report).map_err(text)?;
-            Ok(json!({
+        Request::ReportValidate { report } => match Report::from_value(&report).map_err(text)? {
+            Report::Efect(report) => Ok(json!({
+                "test": "efect",
                 "level": report.level,
                 "version": report.version,
                 "variables": report.variable_names,
@@ -551,7 +781,231 @@ fn answer(state: &mut State, request: Request, data: &[f64]) -> Result<Value, St
                 "error_mean": report.error_metric_mean,
                 "error_stdev": report.error_metric_stdev,
                 "sig_figs": report.sig_figs,
+            })),
+            Report::Ks(report) => Ok(json!({
+                "test": "ks",
+                "version": report.version,
+                "variables": report.variable_names,
+                "times": report.simulation_times,
+                "sample_size": report.sample_size,
+                "sig_figs": report.sig_figs,
+                "tolerance": report.tolerance,
+                "alpha": report.alpha,
+                "knots": report.knots,
+                "resolution": report.resolution,
+                "hypotheses": report.distributions.len(),
+                "halves": halves(&report.halves, report.alpha),
+            })),
+            Report::Joint(report) => Ok(json!({
+                "test": "joint",
+                "version": report.version,
+                "variables": report.variable_names,
+                "times": report.simulation_times,
+                "sample_size": report.sample_size,
+                "calibration_size": report.calibration_size,
+                "sig_figs": report.sig_figs,
+                "tolerance": report.tolerance,
+                "alpha": report.alpha,
+                "knots": report.knots,
+                "resolution": report.resolution,
+                "directions": report.directions,
+                "seed": report.seed,
+                "dimension": report.projector().dimension(),
+                "hypotheses": report.projector().hypotheses(),
+                "halves": halves(&report.halves, report.alpha),
+            })),
+        },
+        Request::SampleSize {
+            hypotheses,
+            tolerance,
+            alpha,
+        } => Ok(json!({
+            "sample_size": edf::sample_size(hypotheses, tolerance, alpha).map_err(text)?,
+        })),
+        Request::Edf { knots } => {
+            if data.is_empty() || data.iter().any(|v| !v.is_finite()) {
+                return Err("a distribution function is of finite values, one at least".into());
+            }
+            value(Edf::of(data, knots))
+        }
+        Request::SampleEdf {
+            sample: handle,
+            time,
+            variable,
+            knots,
+            from,
+            to,
+        } => {
+            let sample = sample(state, handle)?;
+            if time >= sample.times().len() || variable >= sample.variables().len() {
+                return Err(format!(
+                    "the sample has no time {time} of the variable {variable}"
+                ));
+            }
+            let cell = sample.cell(time, variable);
+            let cell = cell
+                .get(from.unwrap_or(0)..to.unwrap_or(cell.len()))
+                .filter(|cell| !cell.is_empty())
+                .ok_or("the sample has no such replicates")?;
+            value(Edf::of(cell, knots))
+        }
+        Request::KsReportOfSample {
+            sample: handle,
+            options,
+        } => {
+            let report = KsReport::new(sample(state, handle)?, &options).map_err(text)?;
+            Ok(json!({ "report": value(report)? }))
+        }
+        Request::KsCells {
+            sample: handle,
+            knots,
+        } => Ok(json!({
+            "cells": value(ks::cells(sample(state, handle)?, knots).map_err(text)?)?,
+        })),
+        Request::KsReport {
+            variables,
+            times,
+            size,
+            options,
+            cells,
+        } => {
+            let report =
+                KsReport::from_cells(variables, times, size, &options, cells).map_err(text)?;
+            Ok(json!({ "report": value(report)? }))
+        }
+        Request::KsDistances {
+            report,
+            sample: handle,
+        } => {
+            let report = ks_report(&report)?;
+            let statistics = ks::distances(&report, sample(state, handle)?).map_err(text)?;
+            Ok(json!({ "statistics": value(statistics)? }))
+        }
+        Request::KsDecide {
+            report,
+            statistics,
+            alpha,
+        } => {
+            let mut comparison =
+                value(ks::decide(&ks_report(&report)?, &statistics, alpha).map_err(text)?)?;
+            comparison["test"] = json!("ks");
+            Ok(comparison)
+        }
+        Request::JointCalibrate { sample: handle } => {
+            let (means, stdevs) = joint::calibrate(sample(state, handle)?).map_err(text)?;
+            Ok(json!({ "means": means, "stdevs": stdevs }))
+        }
+        Request::JointProjector {
+            variables,
+            means,
+            stdevs,
+            options,
+        } => {
+            let projector =
+                Projector::new(options.directions, options.seed, variables, means, stdevs)
+                    .map_err(text)?;
+            Ok(json!({
+                "dimension": projector.dimension(),
+                "hypotheses": projector.hypotheses(),
+                "constants": projector.constants(),
+                "sample_size": options.size(&projector).map_err(text)?,
+                "projector": value(projector)?,
             }))
+        }
+        Request::JointProject {
+            projector,
+            sample: handle,
+            first_time,
+        } => Ok(json!({
+            "projections": projector
+                .project(sample(state, handle)?, first_time)
+                .map_err(text)?,
+        })),
+        Request::JointConstantCells {
+            projector,
+            sample: handle,
+            first_time,
+            knots,
+        } => {
+            let cells =
+                joint::constant_cells(&projector, sample(state, handle)?, first_time, knots)
+                    .map_err(text)?;
+            Ok(json!({ "cells": value(cells)? }))
+        }
+        Request::JointReport {
+            variables,
+            times,
+            calibration_size,
+            options,
+            projector,
+            cells,
+        } => {
+            let report = JointReport::from_parts(
+                variables,
+                times,
+                calibration_size,
+                &options,
+                &projector,
+                data,
+                cells,
+            )
+            .map_err(text)?;
+            Ok(json!({ "report": value(report)? }))
+        }
+        Request::JointReportOfSamples {
+            calibration,
+            sample: handle,
+            options,
+        } => {
+            let report = JointReport::new(
+                sample(state, calibration)?,
+                sample(state, handle)?,
+                &options,
+            )
+            .map_err(text)?;
+            Ok(json!({ "report": value(report)? }))
+        }
+        Request::JointDistances {
+            report,
+            sample: handle,
+            first_time,
+        } => {
+            let report = joint_report(&report)?;
+            let own = sample(state, handle)?;
+            let statistics = joint::constant_distances(&report, own, first_time).map_err(text)?;
+            let projections = report.projector().project(own, first_time).map_err(text)?;
+            Ok(json!({ "projections": projections, "statistics": value(statistics)? }))
+        }
+        Request::JointDecide {
+            report,
+            statistics,
+            alpha,
+        } => {
+            let report = joint_report(&report)?;
+            let mut comparison =
+                value(joint::decide(&report, data, &statistics, alpha).map_err(text)?)?;
+            comparison["test"] = json!("joint");
+            Ok(comparison)
+        }
+        Request::CompareSamples {
+            a,
+            b,
+            test,
+            directions,
+            seed,
+        } => {
+            let (a, b) = (sample(state, a)?, sample(state, b)?);
+            let mut comparison = match test.as_str() {
+                "ks" => value(ks::samples(a, b).map_err(text)?)?,
+                "joint" => value(joint::samples(a, b, directions, seed).map_err(text)?)?,
+                other => {
+                    return Err(format!(
+                        "the test {other} is not known: \"ks\" or \"joint\""
+                    ));
+                }
+            };
+            comparison["test"] = json!(test);
+            Ok(comparison)
         }
     }
 }
@@ -890,5 +1344,161 @@ mod tests {
             assert!(allocate(0).is_null());
             assert!(call(buffer, 0, std::ptr::null(), 0, std::ptr::null_mut()).is_null());
         }
+    }
+
+    #[test]
+    fn the_tests_of_distribution_functions_work_through_the_requests() {
+        let create = json!({"op": "sample_create", "variables": ["x"], "times": [0.0, 1.0]});
+        let filled = |n: usize, seed: u64, mean: f64| {
+            let sample = ok(create.clone(), &[])["sample"].clone();
+            ok(
+                json!({"op": "sample_push", "sample": sample, "sig_figs": 6}),
+                &replicates(n, seed, mean),
+            );
+            sample
+        };
+        let size = ok(json!({"op": "sample_size", "hypotheses": 2}), &[])["sample_size"]
+            .as_u64()
+            .unwrap() as usize;
+        assert_eq!(size, 1754);
+        let sample = filled(size, 1, 5.0);
+        let report =
+            ok(json!({"op": "ks_report_of_sample", "sample": sample}), &[])["report"].clone();
+        let summary = ok(json!({"op": "report_validate", "report": report}), &[]);
+        assert_eq!(summary["test"], "ks");
+        assert_eq!(summary["sample_size"], size);
+        assert_eq!(summary["halves"]["consistent"], true);
+        let cells = ok(json!({"op": "ks_cells", "sample": sample}), &[])["cells"].clone();
+        let built = ok(
+            json!({"op": "ks_report", "variables": ["x"], "times": [0.0, 1.0], "size": size,
+                "cells": cells}),
+            &[],
+        );
+        assert_eq!(built["report"], report);
+        let edf = ok(
+            json!({"op": "sample_edf", "sample": sample, "time": 1, "variable": 0, "knots": 200}),
+            &[],
+        );
+        assert_eq!(edf, report["distributions"][1]);
+        assert_eq!(
+            ok(json!({"op": "edf"}), &[2.0, 1.0, 2.0]),
+            json!({"values": [1.0, 2.0], "counts": [1, 2], "exact": true})
+        );
+
+        for (mean, reproduced) in [(5.0, true), (5.3, false)] {
+            let own = filled(size, 2, mean);
+            let whole = ok(
+                json!({"op": "compare", "report": report, "sample": own}),
+                &[],
+            );
+            assert_eq!(whole["test"], "ks");
+            assert_eq!(whole["reproduced"], reproduced);
+            let prepared = ok(
+                json!({"op": "curator_prepare", "report": report, "sample": own}),
+                &[],
+            )["sample"]
+                .clone();
+            let statistics = ok(
+                json!({"op": "ks_distances", "report": report, "sample": prepared}),
+                &[],
+            )["statistics"]
+                .clone();
+            let decided = ok(
+                json!({"op": "ks_decide", "report": report, "statistics": statistics}),
+                &[],
+            );
+            assert_eq!(decided, whole);
+        }
+
+        // the test joint, of its pieces and as a whole
+        let options = json!({"directions": 8, "calibration": 300});
+        let calibration = filled(300, 3, 5.0);
+        let constants = ok(json!({"op": "joint_calibrate", "sample": calibration}), &[]);
+        let plan = ok(
+            json!({"op": "joint_projector", "variables": 1, "means": constants["means"],
+                "stdevs": constants["stdevs"], "options": options}),
+            &[],
+        );
+        assert_eq!(plan["dimension"], 2);
+        assert_eq!(plan["hypotheses"], 8);
+        let size = plan["sample_size"].as_u64().unwrap() as usize;
+        let sample = filled(size, 4, 5.0);
+        let numbers = |value: &Value| -> Vec<f64> {
+            value
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_f64().unwrap())
+                .collect()
+        };
+        let projections = numbers(
+            &ok(
+                json!({"op": "joint_project", "projector": plan["projector"], "sample": sample}),
+                &[],
+            )["projections"],
+        );
+        assert_eq!(projections.len(), 8 * size);
+        let report = ok(
+            json!({"op": "joint_report", "variables": ["x"], "times": [0.0, 1.0],
+                "calibration_size": 300, "options": options, "projector": plan["projector"]}),
+            &projections,
+        )["report"]
+            .clone();
+        let whole = ok(
+            json!({"op": "joint_report_of_samples", "calibration": calibration,
+                "sample": sample, "options": options}),
+            &[],
+        );
+        assert_eq!(whole["report"], report);
+        assert_eq!(
+            ok(json!({"op": "report_validate", "report": report}), &[])["test"],
+            "joint"
+        );
+        let own = filled(size, 5, 5.0);
+        let compared = ok(
+            json!({"op": "compare", "report": report, "sample": own}),
+            &[],
+        );
+        assert_eq!(compared["reproduced"], true);
+        let prepared = ok(
+            json!({"op": "curator_prepare", "report": report, "sample": own, "from": 0, "to": 2}),
+            &[],
+        )["sample"]
+            .clone();
+        let pieces = ok(
+            json!({"op": "joint_distances", "report": report, "sample": prepared}),
+            &[],
+        );
+        let decided = ok(
+            json!({"op": "joint_decide", "report": report, "statistics": pieces["statistics"]}),
+            &numbers(&pieces["projections"]),
+        );
+        assert_eq!(decided, compared);
+        let two = ok(
+            json!({"op": "compare_samples", "a": sample, "b": own, "test": "joint"}),
+            &[],
+        );
+        assert!(two["p_value"].as_f64().unwrap() >= 0.05);
+
+        assert!(
+            error(json!({"op": "ks_distances", "report": report, "sample": prepared}))
+                .contains("not of the test ks")
+        );
+        assert!(
+            error(json!({"op": "report_part", "report": report, "from": 0, "to": 1}))
+                .contains("no parts")
+        );
+        assert!(
+            error(
+                json!({"op": "curator_prepare", "report": report, "sample": own, "from": 1,
+                "to": 5})
+            )
+            .contains("no times from 1 to 5")
+        );
+        assert!(error(json!({"op": "edf"})).contains("finite values"));
+        assert!(
+            error(json!({"op": "compare_samples", "a": sample, "b": own, "test": "other"}))
+                .contains("not known")
+        );
     }
 }

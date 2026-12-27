@@ -6,6 +6,11 @@
 //   sample.push(values);                       // Float64Array: replicate, time, variable
 //   const errors = efect.test(sample);         // the test for reproducibility
 //
+// Samples are compared by one of three tests: `efect` (the empirical characteristic
+// function of every cell, with `createModeler`), `ks` (the empirical distribution function
+// of every cell, with `ksReport`) and `joint` (the distribution functions of projections of
+// whole replicates, with `jointReport`). `compare` tests a report of any of them.
+//
 // The module this wraps is built for `wasm32-unknown-unknown` and declares no imports, so it
 // reaches no network, no file and no clock. There is no generated glue: the interface is the
 // C ABI of `allocate`, `call` and `deallocate` (`crates/wasm/src/lib.rs`), and this file is
@@ -51,7 +56,77 @@ export class EfectError extends Error {
  * The workflow of a modeler: the EFECT convergence point (the mean plus `deviations`
  * standard deviations of the EFECT error below `threshold`) and the sizes of the sample.
  *
- * @typedef {{sampling?: SamplingOptions, threshold?: number, deviations?: number, initial_size?: number, growth?: number, max_size?: number, sig_figs?: number}} ModelerOptions
+ * The sizes follow `schedule`: `"pilot"` (the default) tests a pilot sample of `pilot_size`
+ * replicates (1000), predicts the size from its statistic times `margin` (1.06) and confirms
+ * it with one test; `"doubling"` doubles `initial_size` (100) and then fits a power law.
+ *
+ * @typedef {{sampling?: SamplingOptions, threshold?: number, deviations?: number, schedule?: "pilot"|"doubling", pilot_size?: number, margin?: number, initial_size?: number, growth?: number, max_size?: number, sig_figs?: number}} ModelerOptions
+ */
+
+/**
+ * An empirical distribution function (EDF): ascending `values` and for each the number of
+ * values of the sample above the value before and up to it. `exact` says that the values
+ * are all distinct values of the sample; otherwise they are quantiles of it.
+ *
+ * @typedef {{values: number[], counts: number[], exact: boolean}} Edf
+ */
+
+/**
+ * The options of the test `ks`: the tolerance, the largest difference of two distribution
+ * functions (0.05), the level `alpha` (0.05), the largest number of `knots` of a
+ * distribution function of a report (200, 0 keeps every value) and the significant figures
+ * (6).
+ *
+ * @typedef {{tolerance?: number, alpha?: number, knots?: number, sig_figs?: number}} KsOptions
+ */
+
+/**
+ * The options of the test `joint`: the ones of the test `ks`, the number of `directions`
+ * (64) and their `seed` (0), and the number of `calibration` replicates (1000).
+ *
+ * @typedef {KsOptions & {directions?: number, calibration?: number, seed?: number}} JointOptions
+ */
+
+/**
+ * A cell of the sample of a modeler: its EDF and the statistic of its halves.
+ *
+ * @typedef {{edf: Edf, halves: number}} Cell
+ */
+
+/**
+ * The statistic of Kolmogorov and Smirnov of an EDF of a report and a sample: `lower` is
+ * the statistic of an exact EDF and a lower bound for a compressed one, `upper` an upper
+ * bound.
+ *
+ * @typedef {{lower: number, upper: number}} KsStatistic
+ */
+
+/**
+ * The projection of the test `joint`: the directions of a seed and the mean and the
+ * standard deviation of every cell.
+ *
+ * @typedef {{directions: number, seed: number, variables: number, means: number[], stdevs: number[]}} Projector
+ */
+
+/**
+ * The test of one hypothesis of a comparison: a cell, or a direction of the test `joint`.
+ *
+ * @typedef {{statistic: number, upper: number, p_value: number, adjusted: number}} HypothesisTest
+ */
+
+/**
+ * The result of the test of a curator of the test `ks`. The largest difference of the
+ * distribution functions is `statistic` at least and `upper` at most: it is within the
+ * tolerance of the report for certain (`within_tolerance`), exceeds it for certain
+ * (`exceeds_tolerance`), or the compressed functions of the report do not resolve it.
+ *
+ * @typedef {{test: "ks", statistic: number, upper: number, time: number, variable: string, p_value: number, alpha: number, reproduced: boolean, rejected: number, tolerance: number, within_tolerance: boolean, exceeds_tolerance: boolean, sample_size: number, variable_statistics: number[], cells: HypothesisTest[]}} KsComparison
+ */
+
+/**
+ * The result of the test of a curator of the test `joint`.
+ *
+ * @typedef {{test: "joint", statistic: number, upper: number, energy: number, energy_low: number, energy_high: number, worst: {direction: number|null, time: number|null, variable: string|null}, p_value: number, alpha: number, reproduced: boolean, rejected: number, tolerance: number, within_tolerance: boolean, exceeds_tolerance: boolean, sample_size: number, dimension: number, directions: HypothesisTest[], energies: number[], constants: HypothesisTest[], own: Edf|null}} JointComparison
  */
 
 /**
@@ -187,6 +262,75 @@ export class Sample {
     }).report;
   }
 
+  /**
+   * The empirical distribution function of the variable of the index `variable` at the time
+   * of the index `time`, with `knots` values at most (0 keeps every value), of the
+   * replicates from `from` to before `to`.
+   *
+   * @param {number} time
+   * @param {number} variable
+   * @param {{knots?: number, from?: number, to?: number}} [options]
+   * @returns {Edf}
+   */
+  edf(time, variable, { knots = 0, from, to } = {}) {
+    const request = { op: "sample_edf", sample: this.handle, time, variable, knots };
+    if (from !== undefined) request.from = from;
+    if (to !== undefined) request.to = to;
+    return this.efect.request(request);
+  }
+
+  /**
+   * The cells of the sample, or of a part of one, for a report of the test `ks`: the EDF of
+   * every cell and the statistic of its halves. The cells of the parts of a sample, in the
+   * order of their times, make its report with `efect.ksReportOfCells`.
+   *
+   * @param {number} [knots]
+   * @returns {Cell[]}
+   */
+  ksCells(knots = 200) {
+    return this.efect.request({ op: "ks_cells", sample: this.handle, knots }).cells;
+  }
+
+  /**
+   * The mean and the standard deviation of every cell: the constants of the test `joint`,
+   * of a sample of calibration replicates. The constants of the parts of a sample are the
+   * ones of the sample, part after part.
+   *
+   * @returns {{means: number[], stdevs: number[]}}
+   */
+  calibrate() {
+    return this.efect.request({ op: "joint_calibrate", sample: this.handle });
+  }
+
+  /**
+   * The projections of the replicates: for every direction of `projector` the values of the
+   * replicates, direction after direction. Of a part of a sample, which is at the times
+   * from the index `firstTime` on, they are the part of the sums: the projections of the
+   * parts add up exactly, in any order (`addProjections`).
+   *
+   * @param {Projector} projector
+   * @param {number} [firstTime]
+   * @returns {Float64Array}
+   */
+  project(projector, firstTime = 0) {
+    const request = { op: "joint_project", projector, sample: this.handle, first_time: firstTime };
+    return Float64Array.from(this.efect.request(request).projections);
+  }
+
+  /**
+   * The cells without variance in the calibration replicates, which the test `joint` does
+   * not project but tests one by one: of the sample, or of a part of one at the times from
+   * the index `firstTime` on.
+   *
+   * @param {Projector} projector
+   * @param {{firstTime?: number, knots?: number}} [options]
+   * @returns {Cell[]}
+   */
+  constantCells(projector, { firstTime = 0, knots = 200 } = {}) {
+    const request = { op: "joint_constant_cells", projector, sample: this.handle, first_time: firstTime, knots };
+    return this.efect.request(request).cells;
+  }
+
   /** The sample as comma separated values. @returns {string} */
   csv() {
     return this.efect.request({ op: "sample_csv", sample: this.handle }).csv;
@@ -269,7 +413,11 @@ export class Modeler {
     this.nextSize = state.next_size;
     /** Whether the last size was accepted. @type {boolean} */
     this.accepted = state.accepted;
-    /** The power law `a n^b` of the statistic over the sizes, with three sizes at least. */
+    /**
+     * The power law `a n^b` of the statistic over the sizes: of the schedule `"pilot"` the
+     * law of `b = -0.5` through the last test, of `"doubling"` the fit of three sizes at
+     * least.
+     */
     this.powerLaw = state.power_law;
   }
 
@@ -413,13 +561,16 @@ export class Efect {
   }
 
   /**
-   * The test of a curator: whether `sample`, of twice the reported sample size at least,
-   * reproduces `report`.
+   * The test of a curator: whether `sample` reproduces `report`, by the test of the report.
+   * The sample has twice the reported sample size at least for a report of the test `efect`
+   * and the reported size at least for one of the tests `ks` and `joint`. The answer names
+   * its `test`.
    *
-   * @param {object} report the JSON of an EFECT report
+   * @param {object} report the JSON of a report
    * @param {Sample} sample
-   * @param {{sampling?: SamplingOptions, alpha?: number}} [options]
-   * @returns {Comparison}
+   * @param {{sampling?: SamplingOptions, alpha?: number}} [options] the sampling is the one
+   *   of the test `efect`
+   * @returns {Comparison|KsComparison|JointComparison}
    */
   compare(report, sample, options = {}) {
     return this.request({ op: "compare", report, sample: sample.handle, options });
@@ -437,7 +588,8 @@ export class Efect {
   }
 
   /**
-   * The part of a report at the times of the indices from `from` to before `to`.
+   * The part of a report of the test `efect` or `ks` at the times of the indices from `from`
+   * to before `to`.
    *
    * @param {object} report
    * @param {number} from
@@ -472,16 +624,23 @@ export class Efect {
 
   /**
    * The sample of a curator as the test takes it, a new sample: the variables and the times
-   * of `report` (or of a part of one), the first replicates up to twice the reported sample
-   * size, rounded to the significant figures of the report.
+   * of `report` (or of a part of one), the first replicates up to the size of the test
+   * (twice the reported sample size of the test `efect`, the reported size of the tests `ks`
+   * and `joint`), rounded to the significant figures of the report.
+   *
+   * A report of the test `joint` has no parts: `times` names the indices of the times of
+   * the report, from the first to before the second, which a part of a sample is at.
    *
    * @param {object} report
    * @param {Sample} sample
+   * @param {[number, number]} [times]
    * @returns {Sample}
    */
-  curatorPrepare(report, sample) {
-    const { sample: handle, size } = this.request({ op: "curator_prepare", report, sample: sample.handle });
-    return new Sample(this, handle, [...report.variableNames], [...report.simulationTimes], size);
+  curatorPrepare(report, sample, times) {
+    const request = { op: "curator_prepare", report, sample: sample.handle };
+    if (times !== undefined) [request.from, request.to] = times;
+    const answer = this.request(request);
+    return new Sample(this, answer.sample, [...report.variableNames], answer.times, answer.size);
   }
 
   /**
@@ -511,13 +670,188 @@ export class Efect {
   }
 
   /**
-   * Checks an EFECT report and gives its summary; throws for a report which is not valid.
+   * Checks a report of any test and gives its summary, which names its `test`; throws for a
+   * report which is not valid.
    *
    * @param {object} report
    */
   validateReport(report) {
     return this.request({ op: "report_validate", report });
   }
+
+  /**
+   * The sample size of the tests `ks` and `joint`: the smallest even size at which two
+   * independent samples of a model differ by at most `tolerance` in every one of
+   * `hypotheses` distribution functions with the probability `1 - alpha` at least.
+   *
+   * @param {number} hypotheses the cells of the test `ks`
+   * @param {{tolerance?: number, alpha?: number}} [options]
+   * @returns {number}
+   */
+  sampleSize(hypotheses, { tolerance = 0.05, alpha = 0.05 } = {}) {
+    return this.request({ op: "sample_size", hypotheses, tolerance, alpha }).sample_size;
+  }
+
+  /**
+   * The empirical distribution function of `values` with `knots` values at most; 0 keeps
+   * every value.
+   *
+   * @param {Float64Array|number[]} values
+   * @param {number} [knots]
+   * @returns {Edf}
+   */
+  edf(values, knots = 0) {
+    return this.request({ op: "edf", knots }, values);
+  }
+
+  /**
+   * The report of the test `ks` of `sample`, which has the size `sampleSize` of its cells:
+   * the empirical distribution function of every cell.
+   *
+   * @param {Sample} sample
+   * @param {KsOptions} [options]
+   * @returns {object}
+   */
+  ksReport(sample, options = {}) {
+    return this.request({ op: "ks_report_of_sample", sample: sample.handle, options }).report;
+  }
+
+  /**
+   * The report of the test `ks` from the cells of all parts of a sample (`sample.ksCells`),
+   * in the order of their times.
+   *
+   * @param {{variables: string[], times: number[], size: number, cells: Cell[]}} sample
+   * @param {KsOptions} [options]
+   * @returns {object}
+   */
+  ksReportOfCells({ variables, times, size, cells }, options = {}) {
+    return this.request({ op: "ks_report", variables, times, size, options, cells }).report;
+  }
+
+  /**
+   * The statistic of every cell of a prepared sample against a report of the test `ks`, or
+   * of their parts.
+   *
+   * @param {object} report
+   * @param {Sample} sample a sample of `curatorPrepare`
+   * @returns {KsStatistic[]}
+   */
+  ksDistances(report, sample) {
+    return this.request({ op: "ks_distances", report, sample: sample.handle }).statistics;
+  }
+
+  /**
+   * The result of a curator of the test `ks` from the statistics of all cells, in the order
+   * of the report. It is the result of `compare` of the whole sample.
+   *
+   * @param {object} report
+   * @param {KsStatistic[]} statistics
+   * @param {number} [alpha]
+   * @returns {KsComparison}
+   */
+  ksDecide(report, statistics, alpha = 0.05) {
+    return this.request({ op: "ks_decide", report, statistics, alpha });
+  }
+
+  /**
+   * The projection of the test `joint` from the constants of all cells (`sample.calibrate`
+   * of the calibration replicates), with the `dimension` it projects, the cells without
+   * variance (`constants`), its number of `hypotheses` and the `sample_size` of its report.
+   *
+   * @param {number} variables the number of variables
+   * @param {{means: number[], stdevs: number[]}} constants
+   * @param {JointOptions} [options]
+   * @returns {{projector: Projector, dimension: number, hypotheses: number, constants: number[], sample_size: number}}
+   */
+  jointProjector(variables, { means, stdevs }, options = {}) {
+    return this.request({ op: "joint_projector", variables, means, stdevs, options });
+  }
+
+  /**
+   * The report of the test `joint` of `sample` with the constants of `calibration`, a
+   * sample of other replicates: the empirical distribution functions of the projections of
+   * the replicates on the directions.
+   *
+   * @param {Sample} calibration
+   * @param {Sample} sample
+   * @param {JointOptions} [options]
+   * @returns {object}
+   */
+  jointReport(calibration, sample, options = {}) {
+    const request = { op: "joint_report_of_samples", calibration: calibration.handle, sample: sample.handle, options };
+    return this.request(request).report;
+  }
+
+  /**
+   * The report of the test `joint` from its pieces: the projections of the sample, the ones
+   * of its parts added up, and its cells without variance, of all parts in the order of
+   * their times.
+   *
+   * @param {{variables: string[], times: number[], calibrationSize: number, projector: Projector, projections: Float64Array, cells?: Cell[]}} pieces
+   * @param {JointOptions} [options]
+   * @returns {object}
+   */
+  jointReportOfParts({ variables, times, calibrationSize, projector, projections, cells = [] }, options = {}) {
+    const request = { op: "joint_report", variables, times, calibration_size: calibrationSize, options, projector, cells };
+    return this.request(request, projections).report;
+  }
+
+  /**
+   * The pieces of the test of a curator of the test `joint`, of a prepared sample or of the
+   * part of one at the times from the index `firstTime` on: its projections on the
+   * directions of the report and the statistics of its cells without variance.
+   *
+   * @param {object} report
+   * @param {Sample} sample a sample of `curatorPrepare`
+   * @param {number} [firstTime]
+   * @returns {{projections: Float64Array, statistics: KsStatistic[]}}
+   */
+  jointDistances(report, sample, firstTime = 0) {
+    const request = { op: "joint_distances", report, sample: sample.handle, first_time: firstTime };
+    const { projections, statistics } = this.request(request);
+    return { projections: Float64Array.from(projections), statistics };
+  }
+
+  /**
+   * The result of a curator of the test `joint` from the projections of the sample, the
+   * ones of its parts added up, and the statistics of the cells without variance of all
+   * parts in the order of their times. It is the result of `compare` of the whole sample.
+   *
+   * @param {object} report
+   * @param {Float64Array} projections
+   * @param {KsStatistic[]} [statistics]
+   * @param {number} [alpha]
+   * @returns {JointComparison}
+   */
+  jointDecide(report, projections, statistics = [], alpha = 0.05) {
+    return this.request({ op: "joint_decide", report, statistics, alpha }, projections);
+  }
+
+  /**
+   * Compares two samples of the same variables and times by the test `ks` (every cell) or
+   * `joint` (projections of whole replicates, standardized with the pooled sample).
+   *
+   * @param {Sample} a
+   * @param {Sample} b
+   * @param {{test?: "ks"|"joint", directions?: number, seed?: number}} [options]
+   */
+  compareSamples(a, b, { test = "ks", directions = 64, seed = 0 } = {}) {
+    return this.request({ op: "compare_samples", a: a.handle, b: b.handle, test, directions, seed });
+  }
+}
+
+/**
+ * Adds the projections `part` of a part of the times of a sample to `total`. The
+ * projections are rounded so that these sums are exact: every order gives the same bits.
+ *
+ * @param {Float64Array} total
+ * @param {Float64Array} part
+ * @returns {Float64Array} `total`
+ */
+export function addProjections(total, part) {
+  if (total.length !== part.length) throw new EfectError("the projections are not of one size");
+  for (let i = 0; i < total.length; i++) total[i] += part[i];
+  return total;
 }
 
 /**
