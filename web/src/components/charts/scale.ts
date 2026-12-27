@@ -55,7 +55,8 @@ export function tickText(value: number): string {
     return "0";
   }
   if (magnitude >= 1e6 || magnitude < 1e-4) {
-    return value.toExponential(0).replace("e+", "e");
+    // as many digits as the tick has, up to four: 1.5e-7 is not 1e-7 or 2e-7
+    return Number(value.toPrecision(4)).toExponential().replace("e+", "e");
   }
   if (magnitude >= 1e4) {
     return `${Number((value / 1e3).toPrecision(3))}k`;

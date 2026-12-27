@@ -29,6 +29,11 @@ describe("ticks", () => {
     expect(tickText(10000)).toBe("10k");
     expect(tickText(0.05)).toBe("0.05");
     expect(tickText(2e6)).toBe("2e6");
+    // the ticks of small amounts keep their digits, so two ticks do not read the same
+    expect(linearTicks(0, 1.6e-7, 4).map(tickText)).toEqual(["0", "5e-8", "1e-7", "1.5e-7"]);
+    expect(tickText(8.98e-8)).toBe("8.98e-8");
+    expect(tickText(2.5e6)).toBe("2.5e6");
+    expect(tickText(-1.5e-7)).toBe("-1.5e-7");
     expect(tickText(0)).toBe("0");
   });
 });
