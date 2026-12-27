@@ -8,7 +8,7 @@
     uv run scripts/examples_figures.py [--efect target/release/efect] [example ...]
 
 For every example of `examples/index.json` (or the named ones) two figures are written
-to `docs/images/examples/`:
+to `docs/images/examples/`, and a third one for an example with a report of the test `ks`:
 
 - `<example>-trajectories.svg`: the first 1000 replicates of the example, simulated here
   with `efect simulate` and the setup of the index: per variable the median, the band from
@@ -16,6 +16,8 @@ to `docs/images/examples/`:
 - `<example>-error.svg`: the EFECT error of the sample sizes of `tests.json`, its mean and
   its mean plus three standard deviations, with the threshold of the EFECT convergence
   point and the power law of the workflow of a modeler.
+- `<example>-edf.svg`: the empirical distribution functions of the report of the test `ks`
+  (`ks_report.json`) at the last time, one panel per variable.
 
 `scripts/examples_doc.py` shows them on the page and checks that each one exists.
 """
@@ -34,7 +36,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import figure_style as style
-from examples_doc import EXAMPLES, FIGURES, THRESHOLD, power_law
+from examples_doc import EXAMPLES, FIGURES, THRESHOLD, distributions, power_law
 
 #: The replicates of the figure of the trajectories.
 REPLICATES = 1000
@@ -169,17 +171,15 @@ def error(tests: list[dict], plt: Any) -> Any:
     """The EFECT error of the tested sample sizes."""
     sizes = [test["size"] for test in tests]
     figure, axis = plt.subplots(figsize=(style.WIDTH, 3.3))
-    law = power_law(tests)
-    if law is not None:
-        a, b = law
-        ends = [sizes[0] / 1.25, sizes[-1] * 1.25]
-        axis.plot(
-            ends,
-            [a * n**b for n in ends],
-            color=style.MUTED,
-            linewidth=0.9,
-            label=f"power law, exponent {b:.2f}",
-        )
+    a, b = power_law(tests)
+    ends = [sizes[0] / 1.25, sizes[-1] * 1.25]
+    axis.plot(
+        ends,
+        [a * n**b for n in ends],
+        color=style.MUTED,
+        linewidth=0.9,
+        label=f"power law, exponent {b:.2f}",
+    )
     axis.axhline(
         THRESHOLD,
         color=style.RED,
@@ -225,6 +225,43 @@ def error(tests: list[dict], plt: Any) -> Any:
     return figure
 
 
+def edf(example: dict, report: dict, plt: Any) -> Any:
+    """The distribution functions of a report of the test `ks` at the last time."""
+    variables = report["variableNames"]
+    last = len(report["simulationTimes"]) - 1
+    figure, axes = plt.subplots(
+        len(variables),
+        1,
+        figsize=(style.WIDTH, 0.5 + 1.25 * len(variables)),
+        squeeze=False,
+    )
+    for index, (axis, variable) in enumerate(zip(axes[:, 0], variables, strict=True)):
+        function = report["distributions"][last * len(variables) + index]
+        values = function["values"]
+        size = sum(function["counts"])
+        shares, count = [], 0
+        for step in function["counts"]:
+            count += step
+            shares.append(count / size)
+        if function["exact"]:
+            # the function itself: a step at every value
+            axis.step(
+                [values[0], *values], [0.0, *shares], where="post", color=style.BLUE
+            )
+        else:
+            # known at its knots; a line between them
+            axis.plot(values, shares, color=style.BLUE)
+        axis.set_ylim(0, 1)
+        axis.set_yticks([0, 0.5, 1])
+        axis.set_ylabel(variable)
+        axis.grid(True, axis="y")
+    axes[0, 0].set_title(
+        f"{example['id']} at the time {report['simulationTimes'][last]:g}"
+    )
+    axes[-1, 0].set_xlabel("value")
+    return figure
+
+
 def main() -> None:
     """Draw the figures of the examples."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -254,6 +291,10 @@ def main() -> None:
             )
             tests = json.loads((EXAMPLES / name / "tests.json").read_text())
             style.save(error(tests, plt), FIGURES / f"{name}-error.svg")
+            if "ks" in (reports := distributions(name)):
+                style.save(
+                    edf(example, reports["ks"], plt), FIGURES / f"{name}-edf.svg"
+                )
             print(name)
 
 

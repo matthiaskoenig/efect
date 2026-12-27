@@ -4,9 +4,10 @@
     python scripts/examples_doc.py --check    fail if the page is stale
 
 The page lists every example of `examples/index.json` with the numbers of its report
-(`efect_report.json`) and of the sizes tested on the way to it (`tests.json`), so the
-documentation states what the repository holds. It shows two figures per example, which
-`scripts/examples_figures.py` draws: `--check` holds that each of them exists and that
+(`efect_report.json`) and of the sizes tested on the way to it (`tests.json`), and the
+reports of the tests `ks` and `joint` of the examples which have them, so the
+documentation states what the repository holds. It shows two figures per example, and a
+third one for a report of the test `ks`, which `scripts/examples_figures.py` draws: `--check` holds that each of them exists and that
 there is no other, and does not draw them again, since a figure is a simulation and the
 bytes of an SVG depend on the version of matplotlib.
 """
@@ -39,8 +40,9 @@ models which carry their own randomness, its three cases of BioModels as BioMode
 them (`banerjee2008`, `liu2012` and `lo2005`, CC0), and two models of our own
 (`immigration_death` and `dosing`, which shows an event in a stochastic simulation). Each
 has its model `model.xml`, the EFECT report `efect_report.json` which the command line wrote,
-and `tests.json`, the sample sizes tested on the way to it. The web application offers all of
-them: the name of an example opens it there.
+and `tests.json`, the sample sizes tested on the way to it. Three of them also have the
+reports of the [tests of distribution functions](#the-tests-of-distribution-functions). The
+web application offers all of them: the name of an example opens it there.
 
 The randomness of an example is either the firings of its reactions (the method `gillespie`)
 or a parameter or initial value which the model draws from a distribution (the SBML package
@@ -52,7 +54,9 @@ equations with amounts on the scale of concentrations: they run as models of par
 
 Every example is compared at {times} times. The EFECT sample size is the size of the accepted
 sample; its report holds half of it. The EFECT error is the mean and the standard deviation of
-the error of two random halves of the accepted sample.
+the error of two random halves of the accepted sample. The sizes are the ones of the default
+[schedule](efect.md#the-search-for-the-sample-size): a pilot of 1000 replicates and the size
+its test predicts.
 
 | example | method | variables | EFECT sample size | EFECT error | sizes tested |
 |---|---|---:|---:|---|---:|
@@ -65,20 +69,21 @@ Every example has two figures. The first shows its first 1000 replicates over th
 every variable: the median, the band from the 5 % to the 95 % quantile and three single
 replicates. The second shows the EFECT error of two random halves of the sample for every
 size the modeler tested: its mean and its mean plus three standard deviations, which the
-modeler compares with the threshold 0.075, and the power law it fits to choose the next size.
-The size at which the point is below the threshold is the EFECT sample size.
+modeler compares with the threshold 0.075, and the law \\(1/\\sqrt{n}\\) through the last
+test, by which the modeler predicts the size from its pilot. The size at which the point is
+below the threshold is the EFECT sample size.
 
 """
 
 OUTRO = """\
-## Reproduce the reports
+{distributions}## Reproduce the reports
 
 ```bash
 cargo build --release -p efect-cli
 examples/reports.sh target/release/efect
 ```
 
-writes the report of every example with `efect modeler` and tests each as a curator with
+writes the reports of every example with `efect modeler` and tests each as a curator with
 another seed and the settings of the example. `uv run examples/build.py` writes the models
 and the index from their Antimony text, and holds that the three models of BioModels are the
 files BioModels serves (`--fetch` downloads them again).
@@ -157,30 +162,105 @@ def number(value: float) -> str:
     return f"{value:g}".replace("e+", "e")
 
 
-def power_law(tests: list[dict]) -> tuple[float, float] | None:
-    """The power law `a n^b` of the statistic over the sizes, as the modeler fits it.
+def power_law(tests: list[dict]) -> tuple[float, float]:
+    """The power law `a n^b` of the statistic over the sizes, of the schedule `pilot`.
 
-    The least squares line of the logarithms (`crates/core/src/fit.rs`), with three sizes
-    at least.
+    The law of the exponent -1/2 through the last test (`Modeler::power_law` of
+    `crates/core/src/modeler.rs`).
     """
-    if len(tests) < 3:
-        return None
-    logs = [(math.log(test["size"]), math.log(test["statistic"])) for test in tests]
-    mean_x = sum(x for x, _ in logs) / len(logs)
-    mean_y = sum(y for _, y in logs) / len(logs)
-    sxx = sum((x - mean_x) ** 2 for x, _ in logs)
-    sxy = sum((x - mean_x) * (y - mean_y) for x, y in logs)
-    b = sxy / sxx
-    return math.exp(mean_y - b * mean_x), b
+    last = tests[-1]
+    return last["statistic"] * math.sqrt(last["size"]), -0.5
+
+
+def distributions(name: str) -> dict[str, dict]:
+    """The reports of the tests `ks` and `joint` of an example, which few examples have."""
+    reports = {}
+    for test in ("ks", "joint"):
+        path = EXAMPLES / name / f"{test}_report.json"
+        if path.is_file():
+            reports[test] = json.loads(path.read_text())
+            reports[test]["bytes"] = path.stat().st_size
+    return reports
 
 
 def figures(examples: list[dict]) -> set[str]:
     """The names of the files of the figures of the examples."""
-    return {
+    names = {
         f"{example['id']}-{kind}.svg"
         for example in examples
         for kind in ("trajectories", "error")
     }
+    return names | {
+        f"{example['id']}-edf.svg"
+        for example in examples
+        if "ks" in distributions(example["id"])
+    }
+
+
+DISTRIBUTIONS = """\
+## The tests of distribution functions
+
+The examples {names} also have the reports of the tests
+[`ks` and `joint`](methods.md), `ks_report.json` and `joint_report.json`: of three examples
+only, to keep the repository small. The sample size follows from the tolerance 0.05, the
+level 0.05 and the number of distribution functions - of the test `ks` one per variable and
+time, of the test `joint` one per direction and per cell without variance, after 1000
+calibration replicates. A function is exact when its cell has at most 200 distinct values
+and is stored at 200 quantiles otherwise. The difference of the halves is the largest
+difference of a distribution function of the first and the second half of the sample, with
+its p-value over all functions.
+
+| example | test | sample size | functions | exact | difference of the halves | p-value | report [kB] |
+|---|---|---:|---:|---:|---:|---:|---:|
+{rows}
+The figure of an example shows the functions of its report of the test `ks` at the last time.
+
+{figures}
+```bash
+efect modeler examples/seir/model.xml --end 100 --steps 50 --test ks -r ks_report.json
+efect curator ks_report.json examples/seir/model.xml
+```
+
+"""
+
+
+def distributions_section(examples: list[dict]) -> str:
+    """The section of the reports of the tests `ks` and `joint`."""
+    rows, shown, names = [], [], []
+    for example in examples:
+        name = example["id"]
+        reports = distributions(name)
+        if not reports:
+            continue
+        names.append(f"[`{name}`](#{name})")
+        for test, report in reports.items():
+            functions = (
+                report["distributions"]
+                if test == "ks"
+                else report["projections"] + report["constants"]
+            )
+            if sum(functions[0]["counts"]) != report["sampleSize"]:
+                raise SystemExit(
+                    f"the report of the test {test} of {name} is not whole"
+                )
+            halves = report["halves"]
+            rows.append(
+                f"| `{name}` | `{test}` | {report['sampleSize']} | {len(functions)} "
+                f"| {sum(f['exact'] for f in functions)} | {halves['statistic']:.4f} "
+                f"| {halves['pValue']:.3f} | {report['bytes'] / 1000:.0f} |\n"
+            )
+        if "ks" in reports:
+            variables = ", ".join(example["variables"])
+            shown.append(
+                f"![The empirical distribution functions of {variables} of the report "
+                f"of the test ks of {name} at the time {number(example['end'])}]"
+                f"(images/examples/{name}-edf.svg){{ .figure }}\n"
+            )
+    if not rows:
+        return ""
+    return DISTRIBUTIONS.format(
+        names=", ".join(names), rows="".join(rows), figures="".join(shown)
+    )
 
 
 def page() -> str:
@@ -211,8 +291,6 @@ def page() -> str:
         variables = ", ".join(f"`{v}`" for v in example["variables"])
         sizes = ", ".join(str(test["size"]) for test in tests)
         law = power_law(tests)
-        if law is None:
-            raise SystemExit(f"{name} has fewer than three tested sizes")
         options = " ".join(f"-v {v}" for v in example["variables"])
         method = "" if example["method"] == "gillespie" else " --method deterministic"
         seed = "" if example["seed"] == 0 else f" --seed {example['seed']}"
@@ -260,7 +338,8 @@ def page() -> str:
         )
     parts.append(FIGURES_INTRO)
     parts.extend(details)
-    parts.append(OUTRO.replace("{tree}", TREE))
+    outro = OUTRO.replace("{distributions}", distributions_section(examples))
+    parts.append(outro.replace("{tree}", TREE))
     return "".join(parts)
 
 

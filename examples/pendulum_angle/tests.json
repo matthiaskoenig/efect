@@ -1,42 +1,18 @@
 [
   {
-    "size": 100,
-    "mean": 0.5402017580838269,
-    "stdev": 0.061347330047784074,
-    "evaluations": 800,
-    "statistic": 0.7242437482271791,
+    "size": 1000,
+    "mean": 0.17136959001353014,
+    "stdev": 0.019084900244158324,
+    "evaluations": 400,
+    "statistic": 0.2286242907460051,
     "accepted": false
   },
   {
-    "size": 200,
-    "mean": 0.38321853309966347,
-    "stdev": 0.04525634236159106,
-    "evaluations": 900,
-    "statistic": 0.5189875601844367,
-    "accepted": false
-  },
-  {
-    "size": 400,
-    "mean": 0.27150908062289403,
-    "stdev": 0.031523962450665556,
-    "evaluations": 500,
-    "statistic": 0.3660809679748907,
-    "accepted": false
-  },
-  {
-    "size": 3200,
-    "mean": 0.09614165945841112,
-    "stdev": 0.011275528601355916,
-    "evaluations": 500,
-    "statistic": 0.12996824526247885,
-    "accepted": false
-  },
-  {
-    "size": 10682,
-    "mean": 0.05285075328417575,
-    "stdev": 0.006140094638472283,
-    "evaluations": 600,
-    "statistic": 0.0712710371995926,
+    "size": 9850,
+    "mean": 0.05448158518676286,
+    "stdev": 0.0066775890480053135,
+    "evaluations": 300,
+    "statistic": 0.0745143523307788,
     "accepted": true
   }
 ]

@@ -5,10 +5,13 @@
 #     cargo build --release -p efect-cli
 #     examples/reports.sh path/to/efect
 #
-# Each example gets `efect_report.json`, the report, and `tests.json`, the sizes tested.
+# Each example gets `efect_report.json`, the report, and `tests.json`, the sizes tested. The
+# examples of `distributions` below also get `ks_report.json` and `joint_report.json`, the
+# reports of the tests `ks` and `joint`: of a few examples only, to keep the repository small.
 set -euo pipefail
 efect="${1:-efect}"
 here="$(cd "$(dirname "$0")" && pwd)"
+distributions=" immigration_death seir bistable "
 # the settings of the method of an example: the negative propensity, and the system size
 # where the index names one. A curator simulates with the settings of the modeler.
 python3 - "$here/index.json" <<'PY' | while IFS=$'\t' read -r id method end steps seed settings variables; do
@@ -28,4 +31,16 @@ PY
   # shellcheck disable=SC2086
   "$efect" curator "$here/$id/efect_report.json" "$here/$id/model.xml" --method "$method" \
     $settings | tail -2
+  if [[ "$distributions" == *" $id "* ]]; then
+    for test in ks joint; do
+      echo "-- $test"
+      # shellcheck disable=SC2086
+      "$efect" modeler "$here/$id/model.xml" --method "$method" --end "$end" --steps "$steps" \
+        --seed "$seed" $settings $variables --test "$test" \
+        --report "$here/$id/${test}_report.json" 2>/dev/null
+      # shellcheck disable=SC2086
+      "$efect" curator "$here/$id/${test}_report.json" "$here/$id/model.xml" \
+        --method "$method" $settings | tail -2
+    done
+  fi
 done

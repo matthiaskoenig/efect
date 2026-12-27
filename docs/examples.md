@@ -9,8 +9,9 @@ models which carry their own randomness, its three cases of BioModels as BioMode
 them (`banerjee2008`, `liu2012` and `lo2005`, CC0), and two models of our own
 (`immigration_death` and `dosing`, which shows an event in a stochastic simulation). Each
 has its model `model.xml`, the EFECT report `efect_report.json` which the command line wrote,
-and `tests.json`, the sample sizes tested on the way to it. The web application offers all of
-them: the name of an example opens it there.
+and `tests.json`, the sample sizes tested on the way to it. Three of them also have the
+reports of the [tests of distribution functions](#the-tests-of-distribution-functions). The
+web application offers all of them: the name of an example opens it there.
 
 The randomness of an example is either the firings of its reactions (the method `gillespie`)
 or a parameter or initial value which the model draws from a distribution (the SBML package
@@ -22,27 +23,29 @@ equations with amounts on the scale of concentrations: they run as models of par
 
 Every example is compared at 51 times. The EFECT sample size is the size of the accepted
 sample; its report holds half of it. The EFECT error is the mean and the standard deviation of
-the error of two random halves of the accepted sample.
+the error of two random halves of the accepted sample. The sizes are the ones of the default
+[schedule](efect.md#the-search-for-the-sample-size): a pilot of 1000 replicates and the size
+its test predicts.
 
 | example | method | variables | EFECT sample size | EFECT error | sizes tested |
 |---|---|---:|---:|---|---:|
-| [`immigration_death`](#immigration_death) | gillespie | 1 | 10320 | 0.0569 ± 0.0047 | 5 |
-| [`seir`](#seir) | gillespie | 5 | 11294 | 0.0590 ± 0.0042 | 5 |
-| [`chain`](#chain) | gillespie | 4 | 15240 | 0.0493 ± 0.0050 | 6 |
-| [`dosing`](#dosing) | gillespie | 2 | 11952 | 0.0536 ± 0.0054 | 5 |
-| [`banerjee2008`](#banerjee2008) | gillespie | 3 | 11434 | 0.0555 ± 0.0053 | 5 |
-| [`liu2012`](#liu2012) | gillespie | 8 | 12824 | 0.0568 ± 0.0044 | 5 |
-| [`lo2005`](#lo2005) | gillespie | 34 | 12044 | 0.0550 ± 0.0052 | 5 |
-| [`chain_parameter`](#chain_parameter) | deterministic | 4 | 9662 | 0.0522 ± 0.0065 | 5 |
-| [`sir`](#sir) | deterministic | 4 | 10148 | 0.0528 ± 0.0060 | 5 |
-| [`bistable`](#bistable) | deterministic | 2 | 10110 | 0.0538 ± 0.0059 | 5 |
-| [`bistable_threshold`](#bistable_threshold) | deterministic | 2 | 10392 | 0.0545 ± 0.0050 | 5 |
-| [`oscillator`](#oscillator) | deterministic | 2 | 10634 | 0.0567 ± 0.0048 | 5 |
-| [`pendulum_speed`](#pendulum_speed) | deterministic | 2 | 9928 | 0.0515 ± 0.0062 | 5 |
-| [`pendulum_angle`](#pendulum_angle) | deterministic | 2 | 10682 | 0.0529 ± 0.0061 | 5 |
-| [`pendulum_parameter`](#pendulum_parameter) | deterministic | 2 | 10364 | 0.0539 ± 0.0060 | 5 |
-| [`lorenz`](#lorenz) | deterministic | 3 | 10492 | 0.0577 ± 0.0043 | 5 |
-| [`coinfection`](#coinfection) | deterministic | 5 | 9932 | 0.0521 ± 0.0064 | 5 |
+| [`immigration_death`](#immigration_death) | gillespie | 1 | 10176 | 0.0582 ± 0.0056 | 2 |
+| [`seir`](#seir) | gillespie | 5 | 11304 | 0.0594 ± 0.0046 | 2 |
+| [`chain`](#chain) | gillespie | 4 | 11684 | 0.0564 ± 0.0057 | 2 |
+| [`dosing`](#dosing) | gillespie | 2 | 11236 | 0.0551 ± 0.0055 | 2 |
+| [`banerjee2008`](#banerjee2008) | gillespie | 3 | 11026 | 0.0566 ± 0.0051 | 2 |
+| [`liu2012`](#liu2012) | gillespie | 8 | 12058 | 0.0585 ± 0.0047 | 2 |
+| [`lo2005`](#lo2005) | gillespie | 34 | 12144 | 0.0547 ± 0.0056 | 2 |
+| [`chain_parameter`](#chain_parameter) | deterministic | 4 | 9148 | 0.0530 ± 0.0064 | 2 |
+| [`sir`](#sir) | deterministic | 4 | 9928 | 0.0527 ± 0.0062 | 2 |
+| [`bistable`](#bistable) | deterministic | 2 | 9906 | 0.0541 ± 0.0058 | 2 |
+| [`bistable_threshold`](#bistable_threshold) | deterministic | 2 | 9872 | 0.0565 ± 0.0054 | 2 |
+| [`oscillator`](#oscillator) | deterministic | 2 | 10160 | 0.0584 ± 0.0050 | 2 |
+| [`pendulum_speed`](#pendulum_speed) | deterministic | 2 | 9078 | 0.0540 ± 0.0064 | 2 |
+| [`pendulum_angle`](#pendulum_angle) | deterministic | 2 | 9850 | 0.0545 ± 0.0067 | 2 |
+| [`pendulum_parameter`](#pendulum_parameter) | deterministic | 2 | 10498 | 0.0534 ± 0.0060 | 2 |
+| [`lorenz`](#lorenz) | deterministic | 3 | 9420 | 0.0605 ± 0.0047 | 2 |
+| [`coinfection`](#coinfection) | deterministic | 5 | 9790 | 0.0530 ± 0.0067 | 2 |
 
 ## The examples
 
@@ -50,21 +53,22 @@ Every example has two figures. The first shows its first 1000 replicates over th
 every variable: the median, the band from the 5 % to the 95 % quantile and three single
 replicates. The second shows the EFECT error of two random halves of the sample for every
 size the modeler tested: its mean and its mean plus three standard deviations, which the
-modeler compares with the threshold 0.075, and the power law it fits to choose the next size.
-The size at which the point is below the threshold is the EFECT sample size.
+modeler compares with the threshold 0.075, and the law \(1/\sqrt{n}\) through the last
+test, by which the modeler predicts the size from its pilot. The size at which the point is
+below the threshold is the EFECT sample size.
 
 ### immigration_death
 
 **Immigration and death.** A species with a constant production and a first order loss: its amount at every time has a Poisson distribution.
 
 - Method `gillespie`, variables `X`, 51 times from 0 to 50, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10320. The last one is the EFECT sample size; the report holds 5160 replicates.
-- EFECT error 0.056901 ± 0.004742, statistic 0.071127, from 200 evaluations.
+- Sizes tested: 1000, 10176. The last one is the EFECT sample size; the report holds 5088 replicates.
+- EFECT error 0.058173 ± 0.005572, statistic 0.074890, from 400 evaluations.
 - Source: efect.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=immigration_death).
 
 ![The first 1000 replicates of immigration_death over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of X](images/examples/immigration_death-trajectories.svg){ .figure }
-![The EFECT error of immigration_death over the sample sizes 100, 200, 400, 3200, 10320, with the threshold 0.075 and the power law of exponent -0.50](images/examples/immigration_death-error.svg){ .figure }
+![The EFECT error of immigration_death over the sample sizes 1000, 10176, with the threshold 0.075 and the power law of exponent -0.50](images/examples/immigration_death-error.svg){ .figure }
 
 ```bash
 efect modeler examples/immigration_death/model.xml --end 50 --steps 50 -v X
@@ -75,13 +79,13 @@ efect modeler examples/immigration_death/model.xml --end 50 --steps 50 -v X
 **SEIR with virus.** A susceptible, exposed, infectious and recovered population with a virus which the infectious produce.
 
 - Method `gillespie`, variables `S`, `E`, `I`, `R`, `V`, 51 times from 0 to 100, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 11294. The last one is the EFECT sample size; the report holds 5647 replicates.
-- EFECT error 0.059038 ± 0.004227, statistic 0.071718, from 200 evaluations.
+- Sizes tested: 1000, 11304. The last one is the EFECT sample size; the report holds 5652 replicates.
+- EFECT error 0.059358 ± 0.004604, statistic 0.073172, from 600 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=seir).
 
 ![The first 1000 replicates of seir over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, E, I, R, V](images/examples/seir-trajectories.svg){ .figure }
-![The EFECT error of seir over the sample sizes 100, 200, 400, 3200, 11294, with the threshold 0.075 and the power law of exponent -0.50](images/examples/seir-error.svg){ .figure }
+![The EFECT error of seir over the sample sizes 1000, 11304, with the threshold 0.075 and the power law of exponent -0.50](images/examples/seir-error.svg){ .figure }
 
 ```bash
 efect modeler examples/seir/model.xml --end 100 --steps 50 -v S -v E -v I -v R -v V
@@ -92,13 +96,13 @@ efect modeler examples/seir/model.xml --end 100 --steps 50 -v S -v E -v I -v R -
 **Reaction chain.** A chain of four species with a reversible step, the example model of tellurium, in particle numbers.
 
 - Method `gillespie`, variables `S1`, `S2`, `S3`, `S4`, 51 times from 0 to 50, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 12192, 15240. The last one is the EFECT sample size; the report holds 7620 replicates.
-- EFECT error 0.049317 ± 0.005015, statistic 0.064362, from 500 evaluations.
+- Sizes tested: 1000, 11684. The last one is the EFECT sample size; the report holds 5842 replicates.
+- EFECT error 0.056358 ± 0.005651, statistic 0.073310, from 200 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=chain).
 
 ![The first 1000 replicates of chain over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S1, S2, S3, S4](images/examples/chain-trajectories.svg){ .figure }
-![The EFECT error of chain over the sample sizes 100, 200, 400, 3200, 12192, 15240, with the threshold 0.075 and the power law of exponent -0.50](images/examples/chain-error.svg){ .figure }
+![The EFECT error of chain over the sample sizes 1000, 11684, with the threshold 0.075 and the power law of exponent -0.50](images/examples/chain-error.svg){ .figure }
 
 ```bash
 efect modeler examples/chain/model.xml --end 50 --steps 50 -v S1 -v S2 -v S3 -v S4
@@ -109,13 +113,13 @@ efect modeler examples/chain/model.xml --end 50 --steps 50 -v S1 -v S2 -v S3 -v 
 **Dosing with an event.** A drug in molecule numbers which is absorbed from a depot and eliminated: an event gives the second dose at the time 12, in a stochastic simulation.
 
 - Method `gillespie`, variables `depot`, `central`, 51 times from 0 to 24, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 11952. The last one is the EFECT sample size; the report holds 5976 replicates.
-- EFECT error 0.053637 ± 0.005396, statistic 0.069823, from 300 evaluations.
+- Sizes tested: 1000, 11236. The last one is the EFECT sample size; the report holds 5618 replicates.
+- EFECT error 0.055128 ± 0.005476, statistic 0.071557, from 600 evaluations.
 - Source: efect.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=dosing).
 
 ![The first 1000 replicates of dosing over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of depot, central](images/examples/dosing-trajectories.svg){ .figure }
-![The EFECT error of dosing over the sample sizes 100, 200, 400, 3200, 11952, with the threshold 0.075 and the power law of exponent -0.50](images/examples/dosing-error.svg){ .figure }
+![The EFECT error of dosing over the sample sizes 1000, 11236, with the threshold 0.075 and the power law of exponent -0.50](images/examples/dosing-error.svg){ .figure }
 
 ```bash
 efect modeler examples/dosing/model.xml --end 24 --steps 50 -v depot -v central
@@ -126,14 +130,14 @@ efect modeler examples/dosing/model.xml --end 24 --steps 50 -v depot -v central
 **Immunotherapy with IL-2 (Banerjee 2008).** Effector cells, tumor cells and interleukin-2, a model of rate equations of BioModels as it is served, run as a model of particles with the system size 200.
 
 - Method `gillespie`, variables `x`, `y`, `z`, 51 times from 0 to 10, seed 0, system size 200.
-- Sizes tested: 100, 200, 400, 3200, 11434. The last one is the EFECT sample size; the report holds 5717 replicates.
-- EFECT error 0.055532 ± 0.005255, statistic 0.071297, from 800 evaluations.
+- Sizes tested: 1000, 11026. The last one is the EFECT sample size; the report holds 5513 replicates.
+- EFECT error 0.056595 ± 0.005095, statistic 0.071881, from 600 evaluations.
 - Source: Banerjee 2008, https://doi.org/10.2478/v10006-008-0035-6, BioModels MODEL2001130001 (CC0); a case of Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - The [README of the example](https://github.com/matthiaskoenig/efect/tree/main/examples/banerjee2008) has its source, its licence and the reasons of its setup.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=banerjee2008).
 
 ![The first 1000 replicates of banerjee2008 over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of x, y, z](images/examples/banerjee2008-trajectories.svg){ .figure }
-![The EFECT error of banerjee2008 over the sample sizes 100, 200, 400, 3200, 11434, with the threshold 0.075 and the power law of exponent -0.50](images/examples/banerjee2008-error.svg){ .figure }
+![The EFECT error of banerjee2008 over the sample sizes 1000, 11026, with the threshold 0.075 and the power law of exponent -0.50](images/examples/banerjee2008-error.svg){ .figure }
 
 ```bash
 efect modeler examples/banerjee2008/model.xml --system-size 200 --end 10 --steps 50 -v x -v y -v z
@@ -144,14 +148,14 @@ efect modeler examples/banerjee2008/model.xml --system-size 200 --end 10 --steps
 **Eukaryotic cell cycle (Liu 2012).** The proteins and mRNAs of a cell cycle model in a growing volume, a model of rate equations of BioModels as it is served, run with the system size 10 and its net rates fired in reverse.
 
 - Method `gillespie`, variables `X`, `V`, `Y`, `Z`, `YT`, `Mx`, `My`, `Mz`, 51 times from 0 to 100, seed 0, system size 10, negative propensity `reverse`.
-- Sizes tested: 100, 200, 400, 3200, 12824. The last one is the EFECT sample size; the report holds 6412 replicates.
-- EFECT error 0.056778 ± 0.004375, statistic 0.069903, from 600 evaluations.
+- Sizes tested: 1000, 12058. The last one is the EFECT sample size; the report holds 6029 replicates.
+- EFECT error 0.058537 ± 0.004670, statistic 0.072548, from 200 evaluations.
 - Source: Liu et al. 2012, https://doi.org/10.1063/1.3677190, BioModels MODEL2004140002 (CC0); a case of Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - The [README of the example](https://github.com/matthiaskoenig/efect/tree/main/examples/liu2012) has its source, its licence and the reasons of its setup.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=liu2012).
 
 ![The first 1000 replicates of liu2012 over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of X, V, Y, Z, YT, Mx, My, Mz](images/examples/liu2012-trajectories.svg){ .figure }
-![The EFECT error of liu2012 over the sample sizes 100, 200, 400, 3200, 12824, with the threshold 0.075 and the power law of exponent -0.50](images/examples/liu2012-error.svg){ .figure }
+![The EFECT error of liu2012 over the sample sizes 1000, 12058, with the threshold 0.075 and the power law of exponent -0.50](images/examples/liu2012-error.svg){ .figure }
 
 ```bash
 efect modeler examples/liu2012/model.xml --system-size 10 --negative-propensity reverse --end 100 --steps 50 -v X -v V -v Y -v Z -v YT -v Mx -v My -v Mz
@@ -162,14 +166,14 @@ efect modeler examples/liu2012/model.xml --system-size 10 --negative-propensity 
 **Initiation of blood coagulation (Lo 2005).** The 34 species of the initiation of blood coagulation by tissue factor, a model of mass action in molar amounts of BioModels as it is served, run with the system size 1e10.
 
 - Method `gillespie`, variables `TF`, `TF_VII`, `VII`, `TF_VIIa`, `VIIa`, `Xa`, `IIa`, `TF_VIIa_X`, `X`, `TF_VIIa_Xa`, `IX`, `TF_VIIa_IX`, `IXa`, `II`, `VIII`, `VIIIa`, `IXa_VIIIa`, `IXa_VIIIa_X`, `VIIIa_1_L`, `VIIIa_2`, `V`, `Va`, `Xa_Va`, `Xa_Va_II`, `mIIa`, `TFPI`, `Xa_TFPI`, `TF_VIIa_Xa_TFPI`, `ATIII`, `Xa_ATIII`, `mIIa_ATIII`, `IXa_ATIII`, `IIa_ATIII`, `TF_VIIa_ATIII`, 51 times from 0 to 1200, seed 0, system size 1e10.
-- Sizes tested: 100, 200, 400, 3200, 12044. The last one is the EFECT sample size; the report holds 6022 replicates.
-- EFECT error 0.054961 ± 0.005243, statistic 0.070691, from 200 evaluations.
+- Sizes tested: 1000, 12144. The last one is the EFECT sample size; the report holds 6072 replicates.
+- EFECT error 0.054676 ± 0.005578, statistic 0.071409, from 300 evaluations.
 - Source: Lo et al. 2005, https://doi.org/10.1159/000089929, BioModels MODEL1805160001 (CC0); a case of Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - The [README of the example](https://github.com/matthiaskoenig/efect/tree/main/examples/lo2005) has its source, its licence and the reasons of its setup.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=lo2005).
 
 ![The first 1000 replicates of lo2005 over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of TF, TF_VII, VII, TF_VIIa, VIIa, Xa, IIa, TF_VIIa_X, X, TF_VIIa_Xa, IX, TF_VIIa_IX, IXa, II, VIII, VIIIa, IXa_VIIIa, IXa_VIIIa_X, VIIIa_1_L, VIIIa_2, V, Va, Xa_Va, Xa_Va_II, mIIa, TFPI, Xa_TFPI, TF_VIIa_Xa_TFPI, ATIII, Xa_ATIII, mIIa_ATIII, IXa_ATIII, IIa_ATIII, TF_VIIa_ATIII](images/examples/lo2005-trajectories.svg){ .figure }
-![The EFECT error of lo2005 over the sample sizes 100, 200, 400, 3200, 12044, with the threshold 0.075 and the power law of exponent -0.50](images/examples/lo2005-error.svg){ .figure }
+![The EFECT error of lo2005 over the sample sizes 1000, 12144, with the threshold 0.075 and the power law of exponent -0.50](images/examples/lo2005-error.svg){ .figure }
 
 ```bash
 efect modeler examples/lo2005/model.xml --system-size 1e10 --end 1200 --steps 50 -v TF -v TF_VII -v VII -v TF_VIIa -v VIIa -v Xa -v IIa -v TF_VIIa_X -v X -v TF_VIIa_Xa -v IX -v TF_VIIa_IX -v IXa -v II -v VIII -v VIIIa -v IXa_VIIIa -v IXa_VIIIa_X -v VIIIa_1_L -v VIIIa_2 -v V -v Va -v Xa_Va -v Xa_Va_II -v mIIa -v TFPI -v Xa_TFPI -v TF_VIIa_Xa_TFPI -v ATIII -v Xa_ATIII -v mIIa_ATIII -v IXa_ATIII -v IIa_ATIII -v TF_VIIa_ATIII
@@ -180,13 +184,13 @@ efect modeler examples/lo2005/model.xml --system-size 1e10 --end 1200 --steps 50
 **Reaction chain with a random rate constant.** The reaction chain as differential equations, its first rate constant from a normal distribution.
 
 - Method `deterministic`, variables `S1`, `S2`, `S3`, `S4`, 51 times from 0 to 50, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 9662. The last one is the EFECT sample size; the report holds 4831 replicates.
-- EFECT error 0.052176 ± 0.006479, statistic 0.071613, from 300 evaluations.
+- Sizes tested: 1000, 9148. The last one is the EFECT sample size; the report holds 4574 replicates.
+- EFECT error 0.053001 ± 0.006445, statistic 0.072336, from 600 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=chain_parameter).
 
 ![The first 1000 replicates of chain_parameter over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S1, S2, S3, S4](images/examples/chain_parameter-trajectories.svg){ .figure }
-![The EFECT error of chain_parameter over the sample sizes 100, 200, 400, 3200, 9662, with the threshold 0.075 and the power law of exponent -0.50](images/examples/chain_parameter-error.svg){ .figure }
+![The EFECT error of chain_parameter over the sample sizes 1000, 9148, with the threshold 0.075 and the power law of exponent -0.50](images/examples/chain_parameter-error.svg){ .figure }
 
 ```bash
 efect modeler examples/chain_parameter/model.xml --method deterministic --end 50 --steps 50 -v S1 -v S2 -v S3 -v S4
@@ -197,13 +201,13 @@ efect modeler examples/chain_parameter/model.xml --method deterministic --end 50
 **SIR with virus.** A viral infection of susceptible cells, the infection rate from a normal distribution.
 
 - Method `deterministic`, variables `S`, `I`, `R`, `V`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10148. The last one is the EFECT sample size; the report holds 5074 replicates.
-- EFECT error 0.052836 ± 0.006020, statistic 0.070896, from 200 evaluations.
+- Sizes tested: 1000, 9928. The last one is the EFECT sample size; the report holds 4964 replicates.
+- EFECT error 0.052684 ± 0.006204, statistic 0.071297, from 800 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=sir).
 
 ![The first 1000 replicates of sir over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of S, I, R, V](images/examples/sir-trajectories.svg){ .figure }
-![The EFECT error of sir over the sample sizes 100, 200, 400, 3200, 10148, with the threshold 0.075 and the power law of exponent -0.50](images/examples/sir-error.svg){ .figure }
+![The EFECT error of sir over the sample sizes 1000, 9928, with the threshold 0.075 and the power law of exponent -0.50](images/examples/sir-error.svg){ .figure }
 
 ```bash
 efect modeler examples/sir/model.xml --method deterministic --end 10 --steps 50 -v S -v I -v R -v V
@@ -214,13 +218,13 @@ efect modeler examples/sir/model.xml --method deterministic --end 10 --steps 50 
 **Bistable system.** A system with two stable states, its initial value from a uniform distribution over both basins.
 
 - Method `deterministic`, variables `y`, `z`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10110. The last one is the EFECT sample size; the report holds 5055 replicates.
-- EFECT error 0.053829 ± 0.005911, statistic 0.071561, from 1100 evaluations.
+- Sizes tested: 1000, 9906. The last one is the EFECT sample size; the report holds 4953 replicates.
+- EFECT error 0.054145 ± 0.005842, statistic 0.071671, from 400 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=bistable).
 
 ![The first 1000 replicates of bistable over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of y, z](images/examples/bistable-trajectories.svg){ .figure }
-![The EFECT error of bistable over the sample sizes 100, 200, 400, 3200, 10110, with the threshold 0.075 and the power law of exponent -0.50](images/examples/bistable-error.svg){ .figure }
+![The EFECT error of bistable over the sample sizes 1000, 9906, with the threshold 0.075 and the power law of exponent -0.50](images/examples/bistable-error.svg){ .figure }
 
 ```bash
 efect modeler examples/bistable/model.xml --method deterministic --end 10 --steps 50 -v y -v z
@@ -231,13 +235,13 @@ efect modeler examples/bistable/model.xml --method deterministic --end 10 --step
 **Bistable system with a random threshold.** The bistable system, its unstable state from a normal distribution.
 
 - Method `deterministic`, variables `y`, `z`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10392. The last one is the EFECT sample size; the report holds 5196 replicates.
-- EFECT error 0.054511 ± 0.004951, statistic 0.069365, from 300 evaluations.
+- Sizes tested: 1000, 9872. The last one is the EFECT sample size; the report holds 4936 replicates.
+- EFECT error 0.056487 ± 0.005362, statistic 0.072572, from 500 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=bistable_threshold).
 
 ![The first 1000 replicates of bistable_threshold over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of y, z](images/examples/bistable_threshold-trajectories.svg){ .figure }
-![The EFECT error of bistable_threshold over the sample sizes 100, 200, 400, 3200, 10392, with the threshold 0.075 and the power law of exponent -0.50](images/examples/bistable_threshold-error.svg){ .figure }
+![The EFECT error of bistable_threshold over the sample sizes 1000, 9872, with the threshold 0.075 and the power law of exponent -0.50](images/examples/bistable_threshold-error.svg){ .figure }
 
 ```bash
 efect modeler examples/bistable_threshold/model.xml --method deterministic --end 10 --steps 50 -v y -v z
@@ -248,13 +252,13 @@ efect modeler examples/bistable_threshold/model.xml --method deterministic --end
 **Oscillator with a random frequency.** A harmonic oscillator, its frequency from a normal distribution.
 
 - Method `deterministic`, variables `Y`, `Z`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10634. The last one is the EFECT sample size; the report holds 5317 replicates.
-- EFECT error 0.056682 ± 0.004836, statistic 0.071189, from 700 evaluations.
+- Sizes tested: 1000, 10160. The last one is the EFECT sample size; the report holds 5080 replicates.
+- EFECT error 0.058366 ± 0.004974, statistic 0.073289, from 500 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=oscillator).
 
 ![The first 1000 replicates of oscillator over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of Y, Z](images/examples/oscillator-trajectories.svg){ .figure }
-![The EFECT error of oscillator over the sample sizes 100, 200, 400, 3200, 10634, with the threshold 0.075 and the power law of exponent -0.50](images/examples/oscillator-error.svg){ .figure }
+![The EFECT error of oscillator over the sample sizes 1000, 10160, with the threshold 0.075 and the power law of exponent -0.50](images/examples/oscillator-error.svg){ .figure }
 
 ```bash
 efect modeler examples/oscillator/model.xml --method deterministic --end 10 --steps 50 -v Y -v Z
@@ -265,13 +269,13 @@ efect modeler examples/oscillator/model.xml --method deterministic --end 10 --st
 **Nonlinear pendulum with a random initial speed.** A nonlinear pendulum, its initial angular speed from a normal distribution.
 
 - Method `deterministic`, variables `t`, `v`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 9928. The last one is the EFECT sample size; the report holds 4964 replicates.
-- EFECT error 0.051456 ± 0.006205, statistic 0.070071, from 400 evaluations.
+- Sizes tested: 1000, 9078. The last one is the EFECT sample size; the report holds 4539 replicates.
+- EFECT error 0.053988 ± 0.006402, statistic 0.073195, from 600 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=pendulum_speed).
 
 ![The first 1000 replicates of pendulum_speed over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of t, v](images/examples/pendulum_speed-trajectories.svg){ .figure }
-![The EFECT error of pendulum_speed over the sample sizes 100, 200, 400, 3200, 9928, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_speed-error.svg){ .figure }
+![The EFECT error of pendulum_speed over the sample sizes 1000, 9078, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_speed-error.svg){ .figure }
 
 ```bash
 efect modeler examples/pendulum_speed/model.xml --method deterministic --end 10 --steps 50 -v t -v v
@@ -282,13 +286,13 @@ efect modeler examples/pendulum_speed/model.xml --method deterministic --end 10 
 **Nonlinear pendulum with a random initial angle.** A nonlinear pendulum, its initial angle from a normal distribution.
 
 - Method `deterministic`, variables `t`, `v`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10682. The last one is the EFECT sample size; the report holds 5341 replicates.
-- EFECT error 0.052851 ± 0.006140, statistic 0.071271, from 600 evaluations.
+- Sizes tested: 1000, 9850. The last one is the EFECT sample size; the report holds 4925 replicates.
+- EFECT error 0.054482 ± 0.006678, statistic 0.074514, from 300 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=pendulum_angle).
 
 ![The first 1000 replicates of pendulum_angle over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of t, v](images/examples/pendulum_angle-trajectories.svg){ .figure }
-![The EFECT error of pendulum_angle over the sample sizes 100, 200, 400, 3200, 10682, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_angle-error.svg){ .figure }
+![The EFECT error of pendulum_angle over the sample sizes 1000, 9850, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_angle-error.svg){ .figure }
 
 ```bash
 efect modeler examples/pendulum_angle/model.xml --method deterministic --end 10 --steps 50 -v t -v v
@@ -299,13 +303,13 @@ efect modeler examples/pendulum_angle/model.xml --method deterministic --end 10 
 **Nonlinear pendulum with a random parameter.** A nonlinear pendulum, its parameter from a normal distribution.
 
 - Method `deterministic`, variables `t`, `v`, 51 times from 0 to 10, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10364. The last one is the EFECT sample size; the report holds 5182 replicates.
-- EFECT error 0.053896 ± 0.005982, statistic 0.071841, from 500 evaluations.
+- Sizes tested: 1000, 10498. The last one is the EFECT sample size; the report holds 5249 replicates.
+- EFECT error 0.053410 ± 0.005977, statistic 0.071343, from 300 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=pendulum_parameter).
 
 ![The first 1000 replicates of pendulum_parameter over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of t, v](images/examples/pendulum_parameter-trajectories.svg){ .figure }
-![The EFECT error of pendulum_parameter over the sample sizes 100, 200, 400, 3200, 10364, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_parameter-error.svg){ .figure }
+![The EFECT error of pendulum_parameter over the sample sizes 1000, 10498, with the threshold 0.075 and the power law of exponent -0.50](images/examples/pendulum_parameter-error.svg){ .figure }
 
 ```bash
 efect modeler examples/pendulum_parameter/model.xml --method deterministic --end 10 --steps 50 -v t -v v
@@ -316,13 +320,13 @@ efect modeler examples/pendulum_parameter/model.xml --method deterministic --end
 **Lorenz system with random initial values.** The chaotic system of Lorenz, its three initial values from normal distributions.
 
 - Method `deterministic`, variables `x`, `y`, `z`, 51 times from 0 to 5, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 10492. The last one is the EFECT sample size; the report holds 5246 replicates.
-- EFECT error 0.057687 ± 0.004305, statistic 0.070602, from 500 evaluations.
+- Sizes tested: 1000, 9420. The last one is the EFECT sample size; the report holds 4710 replicates.
+- EFECT error 0.060510 ± 0.004660, statistic 0.074489, from 400 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024 (the system of the paper, with random initial values instead of a stochastic simulation, which has no meaning for its negative rates).
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=lorenz).
 
 ![The first 1000 replicates of lorenz over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of x, y, z](images/examples/lorenz-trajectories.svg){ .figure }
-![The EFECT error of lorenz over the sample sizes 100, 200, 400, 3200, 10492, with the threshold 0.075 and the power law of exponent -0.50](images/examples/lorenz-error.svg){ .figure }
+![The EFECT error of lorenz over the sample sizes 1000, 9420, with the threshold 0.075 and the power law of exponent -0.50](images/examples/lorenz-error.svg){ .figure }
 
 ```bash
 efect modeler examples/lorenz/model.xml --method deterministic --end 5 --steps 50 -v x -v y -v z
@@ -333,16 +337,48 @@ efect modeler examples/lorenz/model.xml --method deterministic --end 5 --steps 5
 **Coinfection of influenza and pneumococcus.** A viral infection with a bacterial coinfection which an event starts at day 7, the infection rate from a normal distribution.
 
 - Method `deterministic`, variables `T`, `I1`, `I2`, `V`, `P`, 51 times from 0 to 18, seed 0.
-- Sizes tested: 100, 200, 400, 3200, 9932. The last one is the EFECT sample size; the report holds 4966 replicates.
-- EFECT error 0.052124 ± 0.006439, statistic 0.071443, from 300 evaluations.
+- Sizes tested: 1000, 9790. The last one is the EFECT sample size; the report holds 4895 replicates.
+- EFECT error 0.052997 ± 0.006692, statistic 0.073074, from 500 evaluations.
 - Source: Sego et al. 2026, https://github.com/tjsego/ssr_project_2024.
 - [Open it in the web application](https://matthiaskoenig.github.io/efect/?example=coinfection).
 
 ![The first 1000 replicates of coinfection over the time: the median, the band from the 5 % to the 95 % quantile and three single replicates of T, I1, I2, V, P](images/examples/coinfection-trajectories.svg){ .figure }
-![The EFECT error of coinfection over the sample sizes 100, 200, 400, 3200, 9932, with the threshold 0.075 and the power law of exponent -0.50](images/examples/coinfection-error.svg){ .figure }
+![The EFECT error of coinfection over the sample sizes 1000, 9790, with the threshold 0.075 and the power law of exponent -0.50](images/examples/coinfection-error.svg){ .figure }
 
 ```bash
 efect modeler examples/coinfection/model.xml --method deterministic --end 18 --steps 50 -v T -v I1 -v I2 -v V -v P
+```
+
+## The tests of distribution functions
+
+The examples [`immigration_death`](#immigration_death), [`seir`](#seir), [`bistable`](#bistable) also have the reports of the tests
+[`ks` and `joint`](methods.md), `ks_report.json` and `joint_report.json`: of three examples
+only, to keep the repository small. The sample size follows from the tolerance 0.05, the
+level 0.05 and the number of distribution functions - of the test `ks` one per variable and
+time, of the test `joint` one per direction and per cell without variance, after 1000
+calibration replicates. A function is exact when its cell has at most 200 distinct values
+and is stored at 200 quantiles otherwise. The difference of the halves is the largest
+difference of a distribution function of the first and the second half of the sample, with
+its p-value over all functions.
+
+| example | test | sample size | functions | exact | difference of the halves | p-value | report [kB] |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `immigration_death` | `ks` | 3050 | 51 | 51 | 0.0538 | 1.000 | 26 |
+| `immigration_death` | `joint` | 3146 | 65 | 1 | 0.0470 | 1.000 | 296 |
+| `seir` | `ks` | 3694 | 255 | 183 | 0.0482 | 1.000 | 226 |
+| `seir` | `joint` | 3170 | 69 | 5 | 0.0656 | 0.150 | 302 |
+| `bistable` | `ks` | 3326 | 102 | 1 | 0.0439 | 1.000 | 261 |
+| `bistable` | `joint` | 3146 | 65 | 1 | 0.0509 | 1.000 | 300 |
+
+The figure of an example shows the functions of its report of the test `ks` at the last time.
+
+![The empirical distribution functions of X of the report of the test ks of immigration_death at the time 50](images/examples/immigration_death-edf.svg){ .figure }
+![The empirical distribution functions of S, E, I, R, V of the report of the test ks of seir at the time 100](images/examples/seir-edf.svg){ .figure }
+![The empirical distribution functions of y, z of the report of the test ks of bistable at the time 10](images/examples/bistable-edf.svg){ .figure }
+
+```bash
+efect modeler examples/seir/model.xml --end 100 --steps 50 --test ks -r ks_report.json
+efect curator ks_report.json examples/seir/model.xml
 ```
 
 ## Reproduce the reports
@@ -352,7 +388,7 @@ cargo build --release -p efect-cli
 examples/reports.sh target/release/efect
 ```
 
-writes the report of every example with `efect modeler` and tests each as a curator with
+writes the reports of every example with `efect modeler` and tests each as a curator with
 another seed and the settings of the example. `uv run examples/build.py` writes the models
 and the index from their Antimony text, and holds that the three models of BioModels are the
 files BioModels serves (`--fetch` downloads them again).
