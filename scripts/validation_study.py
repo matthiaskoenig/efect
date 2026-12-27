@@ -14,9 +14,9 @@ from this tree, and scipy. The parts, all without a name:
   example `immigration_death` changed by 0.5, 1, 2, 5 and 10 %, and replicates whose times are
   shuffled against each other, which keeps the distribution of every cell,
 - `cost`: the replicates, the time and the size of the report of every test for the
-  examples of `examples/index.json`, and of the two schedules of the test `efect`; the
-  numbers of the three examples of `docs/performance.md` also go to
-  `docs/data/performance.json`,
+  examples of `examples/index.json`, and of the two schedules of the test `efect`,
+- `seeds`: the curators of the seeds 1 to 20 for the reports of the example `dosing` with
+  the seed 0 and with the seed of the index, which is why the example has that seed,
 - `dependence`: one pair of samples of the example `immigration_death` whose times are
   shuffled against each other, with the distribution functions of a figure.
 
@@ -43,7 +43,6 @@ import efect
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLES = ROOT / "examples"
 DATA = ROOT / "docs" / "data" / "validation.json"
-PERFORMANCE = ROOT / "docs" / "data" / "performance.json"
 
 TESTS = ["efect", "ks", "joint"]
 #: The significance level of every curator.
@@ -61,7 +60,7 @@ SHIFTS = [0.15, 0.25]
 NOISE_SHIFTS = [0.1, 0.15]
 #: The number of permutations of the permutation test of the energy statistic.
 PERMUTATIONS = 199
-#: The examples whose cost is the fastest of three rounds: the ones of the performance page.
+#: The examples whose cost is the fastest of three rounds.
 BENCHMARKS = ["immigration_death", "seir", "bistable"]
 
 Source = Callable[[int, int], np.ndarray]
@@ -603,57 +602,37 @@ def cost() -> dict:
     return out
 
 
-def performance(costs: dict) -> None:
-    """Write the cost of the tests for the examples of the performance page to its data."""
-    data = json.loads(PERFORMANCE.read_text())
-    rows = {
-        "replicates of the modeler": "replicates",
-        "simulation [ms]": "simulation_seconds",
-        "analysis [ms]": "analysis_seconds",
-        "whole run [ms]": "seconds",
-        "report [kB]": "report_bytes",
-        "replicates of the curator": "curator_replicates",
-        "analysis of the curator [ms]": "curator_analysis_seconds",
+def seeds() -> dict:
+    """The curators of 20 seeds for the reports of `dosing` with two seeds of the modeler."""
+    name = "dosing"
+    curators = list(range(1, 21))
+    out: dict = {
+        "example": name,
+        "curators": [curators[0], curators[-1]],
+        "modelers": {},
     }
-
-    def value(entry: dict, key: str) -> float:
-        if key.endswith("seconds"):
-            return round(1000.0 * entry[key], 1)
-        return round(entry[key] / 1000.0, 1) if key.endswith("bytes") else entry[key]
-
-    runs = {
-        label: {
-            row: [value(costs[name][label], key) for name in data["examples"]]
-            for row, key in rows.items()
-        }
-        for label in ("efect doubling", "efect pilot", "ks", "joint")
-    }
-    source = (
-        "scripts/validation_study.py cost: the fastest of three runs of a modeler with "
-        "the Python package on all threads, and the test of a curator"
-    )
-    # the file is typed by hand, one row a line: the block is its last one and is written
-    # in the same way, the rest of the file stays as it is
-    lines = [' "tests": {', f'  "source": {json.dumps(source)},', '  "runs": {']
-    for label, table in runs.items():
-        lines.append(f"   {json.dumps(label)}: {{")
-        lines.extend(
-            f"    {json.dumps(row)}: {json.dumps(values)},"
-            for row, values in table.items()
-        )
-        lines[-1] = lines[-1].rstrip(",")
-        lines.append("   },")
-    lines[-1] = "   }"
-    lines += ["  }", " }", "}", ""]
-    text = PERFORMANCE.read_text()
-    start = text.find(',\n "tests": {')
-    head = text[:start] if start >= 0 else text.rstrip().removesuffix("}").rstrip()
-    text = head + ",\n" + "\n".join(lines)
-    if json.loads(text)["tests"]["runs"] != runs:
-        raise SystemExit(
-            "docs/data/performance.json: the block of the tests is not its last"
-        )
-    PERFORMANCE.write_text(text)
+    for seed in sorted({0, example(name)["seed"]}):
+        source = simulator(name, seed)
+        variables, times = frame(source)
+        rejected = {}
+        for test in TESTS:
+            report = run_modeler(source, test).report
+            size = curator_size(report)
+            rejected[test] = [
+                other
+                for other in curators
+                if other != seed
+                and not efect.compare(
+                    report,
+                    efect.Sample.from_array(
+                        simulator(name, other).replicates(0, size), variables, times
+                    ),
+                    alpha=ALPHA,
+                ).reproduced
+            ]
+        out["modelers"][str(seed)] = rejected
+        print(name, seed, rejected, flush=True)
+    return out
 
 
 def main() -> None:
@@ -663,7 +642,14 @@ def main() -> None:
     parser.add_argument("--runs", type=int, default=400)
     parser.add_argument("--power-runs", type=int, default=200)
     args = parser.parse_args()
-    parts = args.parts or ["agreement", "calibration", "power", "cost", "dependence"]
+    parts = args.parts or [
+        "agreement",
+        "calibration",
+        "power",
+        "cost",
+        "seeds",
+        "dependence",
+    ]
     data = json.loads(DATA.read_text()) if DATA.exists() else {}
     data["about"] = (
         "The validation of the tests efect, ks and joint: the agreement with scipy, the "
@@ -682,7 +668,8 @@ def main() -> None:
             data[part] = power(args.power_runs)
         elif part == "cost":
             data[part] = cost()
-            performance(data[part])
+        elif part == "seeds":
+            data[part] = seeds()
         elif part == "dependence":
             data[part] = dependence()
         else:

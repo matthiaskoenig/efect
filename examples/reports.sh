@@ -11,7 +11,7 @@
 set -euo pipefail
 efect="${1:-efect}"
 here="$(cd "$(dirname "$0")" && pwd)"
-distributions=" immigration_death seir bistable "
+distributions=" immigration_death seir dosing bistable "
 # the settings of the method of an example: the negative propensity, and the system size
 # where the index names one. A curator simulates with the settings of the modeler.
 python3 - "$here/index.json" <<'PY' | while IFS=$'\t' read -r id method end steps seed settings variables; do

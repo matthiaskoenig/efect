@@ -40,7 +40,7 @@ models which carry their own randomness, its three cases of BioModels as BioMode
 them (`banerjee2008`, `liu2012` and `lo2005`, CC0), and two models of our own
 (`immigration_death` and `dosing`, which shows an event in a stochastic simulation). Each
 has its model `model.xml`, the EFECT report `efect_report.json` which the command line wrote,
-and `tests.json`, the sample sizes tested on the way to it. Three of them also have the
+and `tests.json`, the sample sizes tested on the way to it. Four of them also have the
 reports of the [tests of distribution functions](#the-tests-of-distribution-functions). The
 web application offers all of them: the name of an example opens it there.
 
@@ -201,7 +201,7 @@ DISTRIBUTIONS = """\
 ## The tests of distribution functions
 
 The examples {names} also have the reports of the tests
-[`ks` and `joint`](methods.md), `ks_report.json` and `joint_report.json`: of three examples
+[`ks` and `joint`](methods.md), `ks_report.json` and `joint_report.json`: of four examples
 only, to keep the repository small. The sample size follows from the tolerance 0.05, the
 level 0.05 and the number of distribution functions - of the test `ks` one per variable and
 time, of the test `joint` one per direction and per cell without variance, after 1000
@@ -305,8 +305,13 @@ def page() -> str:
             method += f" --negative-propensity {negative}"
             setting += f", negative propensity `{negative}`"
         readme = ""
+        if "seed_note" in example:
+            note = example["seed_note"]
+            for test in ("ks", "joint"):
+                note = note.replace(f" {test} ", f" `{test}` ")
+            readme = f"- {note}\n"
         if (EXAMPLES / name / "README.md").is_file():
-            readme = (
+            readme += (
                 f"- The [README of the example]({TREE}/{name}) has its source, its "
                 f"licence and the reasons of its setup.\n"
             )
