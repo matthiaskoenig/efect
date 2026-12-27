@@ -12,11 +12,20 @@ export type Method = "gillespie" | "deterministic";
  */
 export type NegativePropensity = "error" | "reverse";
 
+/**
+ * The system size of the method of Gillespie (`system_size` of sbmlsim-core): the particles
+ * which one unit of the amounts of the model stands for, a positive number, or `null` for the
+ * model as it is written, whose amounts are the particles.
+ */
+export type SystemSize = number | null;
+
 /** What a modeler or a curator simulates. */
 export interface Setup {
   method: Method;
   /** With the method of Gillespie; the deterministic method ignores it. */
   negativePropensity: NegativePropensity;
+  /** With the method of Gillespie; the deterministic method ignores it. */
+  systemSize: SystemSize;
   /** The selections of sbmlsim-core: the id of a species, a parameter or a compartment. */
   variables: string[];
   /** The simulation times, ascending from 0. */
@@ -35,8 +44,16 @@ export function uniformTimes(end: number, steps: number): number[] {
   return Array.from({ length: steps + 1 }, (_, i) => (end * i) / steps);
 }
 
+/** Whether a system size is one: not set, or a positive and finite number. */
+export function isSystemSize(value: unknown): value is SystemSize {
+  return value === null || (typeof value === "number" && Number.isFinite(value) && value > 0);
+}
+
 /** The reason a setup cannot be simulated, or `null`. */
 export function setupProblem(setup: Setup): string | null {
+  if (setup.method === "gillespie" && !isSystemSize(setup.systemSize)) {
+    return "The system size is a positive number, or empty.";
+  }
   if (setup.variables.length === 0) {
     return "Choose at least one variable.";
   }
@@ -70,14 +87,20 @@ export function isStochastic(request: Record<string, unknown>): boolean {
   return (request.settings as { method?: string } | undefined)?.method === "gillespie";
 }
 
-/** The settings of a setup: the method and the negative propensity only where they are set. */
+/**
+ * The settings of a setup: the method, and the negative propensity and the system size only
+ * where they are set, so a request without them is the one it was before.
+ */
 function settings(setup: Setup): Record<string, unknown> {
   if (setup.method !== "gillespie") {
     return SETTINGS;
   }
-  return setup.negativePropensity === "reverse"
-    ? { ...SETTINGS, method: "gillespie", negative_propensity: "reverse" }
-    : { ...SETTINGS, method: "gillespie" };
+  return {
+    ...SETTINGS,
+    method: "gillespie",
+    ...(setup.negativePropensity === "reverse" ? { negative_propensity: "reverse" } : {}),
+    ...(setup.systemSize === null ? {} : { system_size: setup.systemSize }),
+  };
 }
 
 /** The simulation request of a setup (`SimulationRequest` of sbmlsim-core). */

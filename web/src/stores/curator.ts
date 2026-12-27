@@ -2,7 +2,12 @@ import { defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 
 import type { EfectReport, ReportSummary } from "../engine/efect";
-import type { Method, NegativePropensity } from "../engine/request";
+import {
+  isSystemSize,
+  type Method,
+  type NegativePropensity,
+  type SystemSize,
+} from "../engine/request";
 import { Cancelled } from "../engine/rpc";
 import {
   type CuratorResult,
@@ -45,6 +50,8 @@ export const useCuratorStore = defineStore("curator", () => {
   const method = ref<Method>("gillespie");
   /** The setting of the modeler: a report does not hold it. */
   const negativePropensity = ref<NegativePropensity>("error");
+  /** The setting of the modeler too. */
+  const systemSize = ref<SystemSize>(null);
   const seed = ref(CURATOR_SEED);
 
   const status = ref<Status>("idle");
@@ -62,6 +69,9 @@ export const useCuratorStore = defineStore("curator", () => {
     }
     if (model.value === null) {
       return "Load the model of the report.";
+    }
+    if (method.value === "gillespie" && !isSystemSize(systemSize.value)) {
+      return "The system size is a positive number, or empty.";
     }
     if (!Number.isSafeInteger(seed.value) || seed.value < 0) {
       return "The seed is a whole number, 0 or larger.";
@@ -112,6 +122,7 @@ export const useCuratorStore = defineStore("curator", () => {
     load: () => Promise<Model>,
     with_?: Method,
     negative: NegativePropensity = "error",
+    size: SystemSize = null,
   ): Promise<void> {
     reset();
     opening.value = true;
@@ -122,6 +133,7 @@ export const useCuratorStore = defineStore("curator", () => {
       model.value = opened;
       method.value = with_ ?? defaultMethod(opened.info);
       negativePropensity.value = negative;
+      systemSize.value = size;
       kind.value = "model";
     } catch (cause) {
       sourceError.value = cause instanceof Error ? cause.message : String(cause);
@@ -157,6 +169,7 @@ export const useCuratorStore = defineStore("curator", () => {
       async () => openModel(example.id, "example", await loadExampleModel(example)),
       example.method,
       example.negativePropensity,
+      example.systemSize,
     );
     seed.value = example.seed + 1;
   }
@@ -168,6 +181,7 @@ export const useCuratorStore = defineStore("curator", () => {
     from: Model,
     with_: Method,
     negative: NegativePropensity,
+    size: SystemSize,
     modelerSeed: number,
   ): Promise<void> {
     await setReport(downloadName(name, "report"), report);
@@ -175,6 +189,7 @@ export const useCuratorStore = defineStore("curator", () => {
     model.value = from;
     method.value = with_;
     negativePropensity.value = negative;
+    systemSize.value = size;
     kind.value = "model";
     seed.value = modelerSeed + 1;
     sourceError.value = null;
@@ -193,6 +208,7 @@ export const useCuratorStore = defineStore("curator", () => {
             model: model.value!.compiled,
             method: method.value,
             negativePropensity: negativePropensity.value,
+            systemSize: systemSize.value,
             seed: seed.value,
           };
     reset();
@@ -251,6 +267,7 @@ export const useCuratorStore = defineStore("curator", () => {
     sourceError,
     method,
     negativePropensity,
+    systemSize,
     seed,
     status,
     progress,

@@ -10,6 +10,7 @@ import { reportedEcf } from "../../src/engine/session";
 const request = buildRequest({
   method: "gillespie",
   negativePropensity: "error",
+  systemSize: null,
   variables: ["X"],
   times: [0, 1],
   seed: 0,
@@ -141,6 +142,7 @@ describe("SimPool", () => {
       buildRequest({
         method: "deterministic",
         negativePropensity: "error",
+        systemSize: null,
         variables: ["X"],
         times: [0, 1],
         seed: 0,

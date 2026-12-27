@@ -151,6 +151,7 @@ test("a model the engine refuses is refused with its reason", async ({ page }) =
   // the compiler said so: the deterministic method is chosen, and Gillespie names the reason
   await expect(page.locator("[data-method='deterministic'] input")).toBeChecked();
   await expect(page.locator("[data-negative-propensity]")).toBeHidden();
+  await expect(page.locator("[data-system-size]")).toBeHidden();
   await page.locator("[data-method='gillespie']").click();
   await expect(page.locator("[data-step='setup']")).toContainText("does not simulate this model");
   await page.locator("[data-run]").click();
@@ -237,4 +238,71 @@ test("a negative kinetic law is an error unless it fires in reverse", async ({ p
   await same.uncheck();
   await page.locator("[data-run]").click();
   await expect(page.locator("[data-run-error]")).toContainText("the propensity of the reaction J");
+});
+
+test("a model of rate equations runs with a system size", async ({ page }) => {
+  const errors = consoleErrors(page);
+  await page.goto("/");
+  // a production of the rate 1 and a loss of the rate 0.1 X, from the amount 0.5
+  const sbml = await readFile(
+    join(import.meta.dirname, "../../../crates/sim/tests/models/rate_equation.xml"),
+    "utf8",
+  );
+  await openFile(page, "rate_equation.xml", sbml);
+  const option = page.locator("[data-system-size]");
+  await expect(option).toBeVisible();
+  await expect(option).toContainText("The initial amounts must be whole numbers of particles");
+  const size = page.getByLabel("System size");
+  await expect(size).toHaveValue("");
+  // the setting belongs to the method of Gillespie
+  await page.locator("[data-method='deterministic']").click();
+  await expect(option).toBeHidden();
+  await page.locator("[data-method='gillespie']").click();
+  await page.getByLabel("Steps").fill("5");
+
+  // as it is written the model has half a particle, which a loss at the amount 0.5 takes below
+  // zero: it happens in one of the first replicates
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-run-error]")).toContainText(
+    "takes the amount of X from 0.5 to -0.5",
+  );
+
+  // what is no positive number is named and does not run
+  await size.fill("0");
+  await expect(page.locator("[data-problem]")).toContainText(
+    "The system size is a positive number, or empty.",
+  );
+  await expect(page.locator("[data-run]")).toBeDisabled();
+
+  await size.fill("10");
+  await page.locator("[data-run]").click();
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toBeVisible({ timeout: 240_000 });
+  await expect(verdict).toHaveAttribute("data-good", "true");
+  // the values stay in the units of the model: tenths, from the 0.5 of the start
+  const sample = page.waitForEvent("download");
+  await page.locator("[data-download='sample']").click();
+  const rows = (await readFile(await (await sample).path(), "utf8")).trim().split("\n").slice(1);
+  expect(rows[0]).toBe("0,0,0.5");
+  const amounts = rows.map((row) => Number(row.split(",")[2]));
+  expect(amounts.every((x) => Math.abs(x * 10 - Math.round(x * 10)) < 1e-9)).toBe(true);
+  expect(amounts.some((x) => !Number.isInteger(x))).toBe(true);
+
+  // the curator of the page gets the system size of the modeler and reproduces the report
+  await page.locator("[data-curate]").click();
+  await expect(page.locator("[data-opened]")).toContainText("rate_equation.xml");
+  const same = page.getByLabel("System size");
+  await expect(same).toHaveValue("10");
+  await expect(page.locator("[data-system-size]")).toContainText(
+    "Use the system size of the modeler",
+  );
+  await page.locator("[data-run]").click();
+  const curated = page.locator("[data-verdict]");
+  await expect(curated).toBeVisible({ timeout: 240_000 });
+  await expect(curated).toHaveAttribute("data-good", "true");
+  // without it the curator fails as the modeler did
+  await same.fill("");
+  await page.locator("[data-run]").click();
+  await expect(page.locator("[data-run-error]")).toContainText("takes the amount of X");
+  expect(errors).toEqual([]);
 });

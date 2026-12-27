@@ -1,7 +1,12 @@
 // The examples of the repository (`examples/index.json`), which the build copies into the
 // page (`scripts/copy-examples.mjs`).
 
-import type { Method, NegativePropensity } from "../engine/request";
+import {
+  isSystemSize,
+  type Method,
+  type NegativePropensity,
+  type SystemSize,
+} from "../engine/request";
 
 /** An example: a model with the setup its reproducibility was tested with. */
 export interface Example {
@@ -13,6 +18,8 @@ export interface Example {
   method: Method;
   /** `negative_propensity` of the index, the error where the index does not name it. */
   negativePropensity: NegativePropensity;
+  /** `system_size` of the index, `null` where the index does not name it. */
+  systemSize: SystemSize;
   variables: string[];
   end: number;
   steps: number;
@@ -59,6 +66,10 @@ function parseExample(value: unknown, at: number): Example {
   if (negativePropensity !== "error" && negativePropensity !== "reverse") {
     return fail("negative_propensity");
   }
+  const systemSize = entry.system_size ?? null;
+  if (!isSystemSize(systemSize)) {
+    return fail("system_size");
+  }
   const variables = entry.variables;
   if (!Array.isArray(variables) || variables.length === 0 || !variables.every(isText)) {
     return fail("variables");
@@ -74,6 +85,7 @@ function parseExample(value: unknown, at: number): Example {
     model,
     method,
     negativePropensity,
+    systemSize,
     variables,
     end,
     steps: number("steps", true, 1),

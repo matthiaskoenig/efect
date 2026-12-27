@@ -6,6 +6,7 @@ import {
   type Method,
   type NegativePropensity,
   type Setup,
+  type SystemSize,
   setupProblem,
   uniformTimes,
 } from "../engine/request";
@@ -20,6 +21,7 @@ import { type Model, openModel, readFile, workers } from "../model/source";
 export interface ModelerForm {
   method: Method;
   negativePropensity: NegativePropensity;
+  systemSize: SystemSize;
   variables: string[];
   end: number;
   steps: number;
@@ -37,6 +39,7 @@ export interface ModelerForm {
 export const DEFAULT_FORM: ModelerForm = {
   method: "gillespie",
   negativePropensity: "error",
+  systemSize: null,
   variables: [],
   end: 10,
   steps: 50,
@@ -88,6 +91,7 @@ export function formSetup(form: ModelerForm): Setup {
   return {
     method: form.method,
     negativePropensity: form.negativePropensity,
+    systemSize: form.systemSize,
     variables: [...form.variables],
     times:
       Number.isInteger(form.steps) && form.steps >= 1 && form.end > 0
@@ -159,6 +163,7 @@ export const useModelerStore = defineStore("modeler", () => {
       Object.assign(form, DEFAULT_FORM, {
         method: example?.method ?? defaultMethod(opened.info),
         negativePropensity: example?.negativePropensity ?? DEFAULT_FORM.negativePropensity,
+        systemSize: example?.systemSize ?? DEFAULT_FORM.systemSize,
         variables: example?.variables ?? defaultVariables(opened.info),
         end: example?.end ?? DEFAULT_FORM.end,
         steps: example?.steps ?? DEFAULT_FORM.steps,

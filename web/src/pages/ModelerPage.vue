@@ -10,6 +10,7 @@ import EcfPanel from "../components/EcfPanel.vue";
 import ExampleList from "../components/ExampleList.vue";
 import MethodChoice from "../components/MethodChoice.vue";
 import NegativePropensityChoice from "../components/NegativePropensityChoice.vue";
+import SystemSizeField from "../components/SystemSizeField.vue";
 import ModelCard from "../components/ModelCard.vue";
 import NumberField from "../components/NumberField.vue";
 import ResultSection from "../components/ResultSection.vue";
@@ -74,6 +75,7 @@ async function curate(): Promise<void> {
     model,
     form.method,
     form.negativePropensity,
+    form.systemSize,
     form.seed,
   );
   await router.push({ name: "curator" });
@@ -145,6 +147,10 @@ async function curate(): Promise<void> {
             <NegativePropensityChoice
               v-if="modeler.form.method === 'gillespie'"
               v-model="modeler.form.negativePropensity"
+            />
+            <SystemSizeField
+              v-if="modeler.form.method === 'gillespie'"
+              v-model="modeler.form.systemSize"
             />
             <VariablePicker v-model="modeler.form.variables" :variables="choices" />
             <div class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">

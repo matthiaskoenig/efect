@@ -5,6 +5,7 @@ import { type Setup, buildRequest, setupProblem, uniformTimes } from "../../src/
 const setup: Setup = {
   method: "gillespie",
   negativePropensity: "error",
+  systemSize: null,
   variables: ["X", "Y"],
   times: [0, 1, 2],
   seed: 7,
@@ -59,6 +60,22 @@ describe("buildRequest", () => {
     expect("negative_propensity" in (deterministic.settings as object)).toBe(false);
   });
 
+  it("names the system size only where it is set with Gillespie", () => {
+    // not set it is not written, so the request of a setup is the one it was before
+    expect("system_size" in (buildRequest(setup).settings as object)).toBe(false);
+    const scaled = buildRequest({ ...setup, systemSize: 1e10, negativePropensity: "reverse" });
+    expect(scaled.settings).toMatchObject({
+      method: "gillespie",
+      negative_propensity: "reverse",
+      system_size: 1e10,
+    });
+    // the deterministic method ignores it, whatever it is
+    for (const systemSize of [200, Number.NaN]) {
+      const deterministic = buildRequest({ ...setup, method: "deterministic", systemSize });
+      expect("system_size" in (deterministic.settings as object)).toBe(false);
+    }
+  });
+
   it("refuses a setup with a problem", () => {
     expect(() => buildRequest({ ...setup, variables: [] })).toThrow(/variable/);
   });
@@ -67,6 +84,13 @@ describe("buildRequest", () => {
 describe("setupProblem", () => {
   it("accepts a valid setup", () => {
     expect(setupProblem(setup)).toBeNull();
+    expect(setupProblem({ ...setup, systemSize: 0.5 })).toBeNull();
+  });
+
+  it("names a system size which is no positive number", () => {
+    for (const systemSize of [0, -10, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(setupProblem({ ...setup, systemSize })).toMatch(/system size/);
+    }
   });
 
   it("names what is wrong", () => {

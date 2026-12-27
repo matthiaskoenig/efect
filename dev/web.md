@@ -87,7 +87,8 @@ never loads or runs WebAssembly.
    own efect module and an empty sample of the times of its part. A `SimPool` of
    `hardwareConcurrency - 1` workers loads the model; each worker instantiates its own engine
    and prepares the same request (`selections: ["time", ...variables]`, `output: {times}`,
-   `settings.method`, `settings.negative_propensity` where it is `"reverse"`, `seed`). The
+   `settings.method`, `settings.negative_propensity` where it is `"reverse"`,
+   `settings.system_size` where one is set, `seed`). The
    first worker loads alone, so a model the engine refuses (a rate rule under Gillespie) fails
    once, with the message of the engine. Simulations and tests
    take turns, so the two kinds of worker share the cores.

@@ -41,6 +41,17 @@ An example opens with the setup its report was written with. For a model of your
   out, so the noise is smaller than the one of the two reactions and nothing fires at an
   equilibrium ([Net rates](cli.md#net-rates)). The setting is part of the setup: a curator
   needs the one of the modeler.
+- **System size.** Shown for the method of Gillespie, and empty by default: the amounts of
+  the model are then the particles. With a system size &omega;, a value x of the model stands
+  for &omega; &middot; x particles: the propensity of a reaction is &omega; times its kinetic
+  law, and a firing changes x by the stoichiometry over &omega;. This runs a model of rate
+  equations, whose amounts are on the scale of concentrations and which ends with an error
+  otherwise. The results stay in the units of the model. The initial amounts must be whole
+  numbers of particles. The simulation is the exact one of the particles for kinetic laws of
+  the order 0 and 1; a law of a higher order in one species differs from it by terms of the
+  order 1/&omega; ([System size](cli.md#system-size)). The system size sets the noise and is
+  part of the setup: a curator needs the one of the modeler. The examples `banerjee2008`,
+  `liu2012` and `lo2005` open with theirs.
 - **Variables.** The species whose distributions are tested. Fewer variables need fewer
   replicates.
 - **Simulation end and steps.** The results are compared at the times from 0 to the end in
@@ -168,7 +179,9 @@ the times of the report. Or *Sample of another simulator*: comma separated value
 header `replicate,time,<variables>` and twice the reported sample size of replicates at least.
 
 The seed of a model is not the seed of the report. With the same seed the page would repeat
-the replicates of the report, which tests nothing, so it proposes another one.
+the replicates of the report, which tests nothing, so it proposes another one. A report does
+not hold the settings of the method of Gillespie: set *Fire a negative kinetic law in reverse*
+and the *System size* as the modeler did. An example and *Test it as a curator* set them.
 
 ![The second step of the curator: the model and its seed](images/curator-sample.png)
 

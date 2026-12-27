@@ -22,7 +22,9 @@ const index = (...examples: unknown[]) => JSON.stringify({ examples });
 
 describe("parseExampleIndex", () => {
   it("reads the examples of an index", () => {
-    expect(parseExampleIndex(index(entry))).toEqual([{ ...entry, negativePropensity: "error" }]);
+    expect(parseExampleIndex(index(entry))).toEqual([
+      { ...entry, negativePropensity: "error", systemSize: null },
+    ]);
   });
 
   it("reads the negative propensity of an example, the error by default", () => {
@@ -33,6 +35,14 @@ describe("parseExampleIndex", () => {
     expect(() => parseExampleIndex(index({ ...entry, negative_propensity: "clamp" }))).toThrow(
       /negative_propensity/,
     );
+  });
+
+  it("reads the system size of an example, none by default", () => {
+    const [scaled] = parseExampleIndex(index({ ...entry, system_size: 1e10 }));
+    expect(scaled?.systemSize).toBe(1e10);
+    for (const system_size of [0, -200, "200", true]) {
+      expect(() => parseExampleIndex(index({ ...entry, system_size }))).toThrow(/system_size/);
+    }
   });
 
   it("reads the index of the repository", async () => {

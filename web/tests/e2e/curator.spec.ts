@@ -59,3 +59,25 @@ test("a file which is no report is refused with the reason", async ({ page }) =>
   await expect(page.locator("[data-report-error]")).toContainText("other.json is no EFECT report");
   await expect(page.locator("[data-run]")).toBeDisabled();
 });
+
+test("a curator of an example simulates with the settings of its modeler", async ({ page }) => {
+  await page.goto("/#/curator");
+  // a model of rate equations of BioModels: the index names its system size, which the
+  // report does not hold
+  await page.locator("[data-curator-example]").selectOption("banerjee2008");
+  await expect(page.locator("[data-opened]")).toContainText("banerjee2008");
+  await expect(page.getByLabel("System size")).toHaveValue("200");
+  await expect(page.getByLabel("Fire a negative kinetic law in reverse")).not.toBeChecked();
+  await expect(page.getByLabel("Seed")).toHaveValue("1");
+  await page.locator("[data-run]").click();
+  const verdict = page.locator("[data-verdict]");
+  await expect(verdict).toBeVisible({ timeout: 240_000 });
+  await expect(verdict).toHaveAttribute("data-good", "true");
+  await expect(verdict).toContainText("The report is reproduced");
+
+  // the net rates of the cell cycle model fire in reverse
+  await page.locator("[data-curator-example]").selectOption("liu2012");
+  await expect(page.locator("[data-opened]")).toContainText("liu2012");
+  await expect(page.getByLabel("System size")).toHaveValue("10");
+  await expect(page.getByLabel("Fire a negative kinetic law in reverse")).toBeChecked();
+});

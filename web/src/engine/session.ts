@@ -104,6 +104,7 @@ export type CuratorSource =
       model: CompiledModel;
       method: Setup["method"];
       negativePropensity: Setup["negativePropensity"];
+      systemSize: Setup["systemSize"];
       seed: number;
     }
   | { kind: "csv"; csv: string };
@@ -327,6 +328,7 @@ export class CuratorRun extends Run {
       const setup: Setup = {
         method: source.method,
         negativePropensity: source.negativePropensity,
+        systemSize: source.systemSize,
         variables: report.variableNames,
         times: report.simulationTimes,
         seed: source.seed,

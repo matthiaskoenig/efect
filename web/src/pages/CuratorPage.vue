@@ -7,6 +7,7 @@ import AlertNote from "../components/AlertNote.vue";
 import DropZone from "../components/DropZone.vue";
 import MethodChoice from "../components/MethodChoice.vue";
 import NegativePropensityChoice from "../components/NegativePropensityChoice.vue";
+import SystemSizeField from "../components/SystemSizeField.vue";
 import ModelCard from "../components/ModelCard.vue";
 import NumberField from "../components/NumberField.vue";
 import ResultSection from "../components/ResultSection.vue";
@@ -186,6 +187,11 @@ const variableErrors = computed(() => {
               <NegativePropensityChoice
                 v-if="curator.method === 'gillespie'"
                 v-model="curator.negativePropensity"
+                curator
+              />
+              <SystemSizeField
+                v-if="curator.method === 'gillespie'"
+                v-model="curator.systemSize"
                 curator
               />
               <div class="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
