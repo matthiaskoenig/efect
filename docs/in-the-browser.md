@@ -7,6 +7,11 @@ model is reproducible. The **Modeler** page tests a model and writes its report,
 **Curator** page tests whether a sample of your own reproduces a report. Both run each of the
 [three tests](methods.md).
 
+## Install
+
+Nothing is installed and no account is needed. The page runs in a current browser: Chrome
+91, Firefox 89, Safari 16.4 or newer.
+
 There is no server: the page compiles, simulates and analyses the model on the cores of your
 machine, and nothing you open leaves your browser. The same seed gives the same replicates,
 sample sizes and report as the [command line](cli.md) (an EFECT report up to the last bits of
@@ -30,7 +35,8 @@ card below the examples names the model and the number of its states. A link wit
 
 An example opens with the setup its report was written with. For a model of your own:
 
-- **Method.** *Gillespie* fires the reactions at random times. *Deterministic with
+- **Method.** *Gillespie* fires the reactions at random times ([Gillespie 1976](references.md#gillespie1976);
+  [Gillespie 1977](references.md#gillespie1977)). *Deterministic with
   distributions* integrates differential equations and is for models whose initial values or
   parameters draw from distributions (SBML distrib). The page says so here when the method of
   Gillespie cannot simulate a model.
@@ -107,7 +113,7 @@ The buttons below the verdict download the results:
 ![The downloads of a run](images/modeler-downloads.png)
 
 - **EFECT report (JSON)** is the file you publish with the model and a curator tests
-  against, in the format of libSSR ([its fields](efect.md#the-efect-report)).
+  against, in the format of [libSSR](references.md#libssr) ([its fields](efect.md#the-efect-report)).
 - **Size tests (JSON)** are the rows of the table of the tested sizes.
 - **Sample (CSV)** is the accepted sample, one row per replicate and time.
 - **Test it as a curator** hands the report and the model to the Curator page.

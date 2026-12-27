@@ -1,8 +1,35 @@
 # Command line
 
-With the command `efect` ([Install](install.md)) a modeler simulates an SBML model and writes
-a report, and a curator tests whether a model reproduces a report. The same tests run on the
+With the command `efect` a modeler simulates an SBML model
+([Hucka et al. 2003](references.md#hucka2003); [Keating et al. 2020](references.md#keating2020)) and writes a report, and a curator tests whether a model reproduces a report. The same tests run on the
 samples of any other simulator, read from files.
+
+## Install
+
+The command line is a single binary with no dependencies. The
+[releases](https://github.com/matthiaskoenig/efect/releases/latest) hold one archive per
+platform, named `efect-<version>-<platform>`, and the file `SHA256SUMS` with their
+checksums:
+
+| platform | archive |
+|---|---|
+| Linux, x86_64 and aarch64 (glibc 2.28 or newer) | `linux-x86_64.tar.gz`, `linux-aarch64.tar.gz` |
+| macOS, Apple silicon and Intel | `macos-arm64.tar.gz`, `macos-x86_64.tar.gz` |
+| Windows, x86_64 | `windows-x86_64.zip` |
+
+Download the archive of your platform and `SHA256SUMS`, check the archive, unpack it and
+put the binary `efect` on your path:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+tar xzf efect-*-linux-x86_64.tar.gz
+./efect-*-linux-x86_64/efect --help
+```
+
+On macOS the check is `shasum -a 256 --check --ignore-missing SHA256SUMS`. The archive
+also holds the license and the notices of the code the binary links.
+
+## Commands
 
 | command | does |
 |---|---|
@@ -53,7 +80,7 @@ The setup of the simulation:
 
 | option | meaning |
 |---|---|
-| `--method gillespie` (default) | the stochastic simulation algorithm of Gillespie |
+| `--method gillespie` (default) | the stochastic simulation algorithm of Gillespie, the direct method ([Gillespie 1976](references.md#gillespie1976); [Gillespie 1977](references.md#gillespie1977)) |
 | `--method deterministic` | differential equations, for a model whose initial assignments draw from distributions |
 | `-v`, `--variable ID` | a variable, repeatable: the id of a species for its amount, `[id]` for its concentration. By default every species which changes |
 | `--end END --steps STEPS` | `STEPS` equal intervals from 0 to `END` (default 10 steps) |
@@ -267,7 +294,7 @@ The method `deterministic` ignores the setting. It combines with `--negative-pro
 reverse`. `efect modeler`, `efect curator` and `efect simulate` take it, and a curator uses
 the one of the modeler. The examples
 [`banerjee2008`, `liu2012` and `lo2005`](examples.md#the-cases-of-biomodels) are models of
-BioModels which run with it, and the documentation of sbmlsim-core has the details
+BioModels which run with it, and the documentation of [sbmlsim-core](references.md#sbmlsimcore) has the details
 ([System size](https://matthiaskoenig.github.io/sbmlsim-core/stochastic/#system-size)).
 
 ## test
@@ -340,7 +367,7 @@ valid: test ks, 1 variables at 51 times, sample size 3050, tolerance 0.05
 ```
 
 A report of any test which is not complete or not consistent is refused with the reason and
-the exit code 2. `efect` reads the EFECT reports of libSSR, and libSSR reads the ones of
+the exit code 2. `efect` reads the EFECT reports of [libSSR](references.md#libssr), and libSSR reads the ones of
 `efect`.
 
 ## The tests of distribution functions
@@ -391,7 +418,7 @@ time:      compile 0.00 s, simulation 0.01 s, analysis 0.00 s
 - `tolerance` compares that difference with the tolerance of the report: *within* it, *above*
   it, or not resolved by the compressed functions of the report.
 - The `p-value` is the smallest one of the cells, adjusted for their number by the procedure
-  of Holm. The report is reproduced when no cell is rejected. The decision and the tolerance
+  of Holm ([Holm 1979](references.md#holm1979)). The report is reproduced when no cell is rejected. The decision and the tolerance
   are [two statements](ks.md#two-statements-the-decision-and-the-tolerance).
 
 The test `joint` simulates calibration replicates first, which scale the variables and are

@@ -21,23 +21,25 @@ extra_javascript = [
 
 nav = [
   { "Overview" = "index.md" },
-  { "Install" = "install.md" },
   { "Run EFECT" = [
     { "Web application" = "in-the-browser.md" },
     { "Command line" = "cli.md" },
     { "Python" = "python.md" },
-    { "External simulators" = "external.md" },
     { "JavaScript" = "javascript.md" },
+    { "External simulators" = "external.md" },
   ] },
   { "Method" = [
     { "The three tests" = "methods.md" },
     { "EFECT" = "efect.md" },
     { "Distribution functions" = "ks.md" },
     { "Whole trajectories" = "joint.md" },
-    { "Validation" = "validation.md" },
   ] },
-  { "Examples" = "examples.md" },
-  { "Performance" = "performance.md" },
+  { "Benchmark" = [
+    { "Examples" = "examples.md" },
+    { "Validation" = "validation.md" },
+    { "Performance" = "performance.md" },
+  ] },
+  { "References" = "references.md" },
 ]
 
 [project.theme]

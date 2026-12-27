@@ -34,8 +34,10 @@ npm install efect-core     # JavaScript module (WebAssembly)
 
 The command line `efect` is a single binary on the
 [releases](https://github.com/matthiaskoenig/efect/releases) page. The web application needs
-no installation. [Install](https://matthiaskoenig.github.io/efect/docs/install/) has the
-details and the build from the repository.
+no installation. Each page of
+[Run EFECT](https://matthiaskoenig.github.io/efect/docs/in-the-browser/) in the documentation
+starts with the details, and [CONTRIBUTING.md](CONTRIBUTING.md) has the build from the
+repository.
 
 ## Command line
 
@@ -72,5 +74,7 @@ MIT, see [LICENSE](https://github.com/matthiaskoenig/efect/blob/main/LICENSE). T
 ## Citation
 
 Sego TJ, König M, Fonseca LL, et al. EFECT enables reliable and reproducible stochastic
-simulations across disciplines. npj Complexity (2026).
+simulations across disciplines. npj Complexity 3, 33 (2026).
 <https://doi.org/10.1038/s44260-026-00094-y>
+
+[CITATION.cff](https://github.com/matthiaskoenig/efect/blob/main/CITATION.cff) has the citation of the software.

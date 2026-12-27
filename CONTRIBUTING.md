@@ -1,6 +1,6 @@
 # Contributing
 
-The layout of the repository, how the documentation is built, how a release of `efect` is made and what the continuous integration runs. The toolchain and the checks of a change are in [Install](docs/install.md); the documentation is at <https://matthiaskoenig.github.io/efect/docs/>.
+The layout of the repository, how to build it and check a change, how the documentation is built, how a release of `efect` is made and what the continuous integration runs. The documentation is at <https://matthiaskoenig.github.io/efect/docs/>.
 
 ## Repository
 
@@ -18,6 +18,72 @@ The layout of the repository, how the documentation is built, how a release of `
 | `release-notes/` | the notes of the releases |
 | `scripts/` | the build of the site, the studies and the generated pages, tables and figures of the documentation, the crates of `THIRD_PARTY.md`, the check of a release |
 
+## Build from the repository
+
+The build needs
+
+- the Rust toolchain ([rustup](https://rustup.rs) installs the version which
+  `rust-toolchain.toml` pins),
+- a C compiler for the solvers of the simulation engine (on Windows the `clang` of
+  [LLVM](https://releases.llvm.org/) on the path; the `cl` of MSVC cannot compile them),
+- [uv](https://docs.astral.sh/uv/) for the Python package,
+- Node 24 for the JavaScript module and the web application.
+
+```bash
+git clone https://github.com/matthiaskoenig/efect.git
+cd efect
+```
+
+### The command line
+
+```bash
+cargo build --release -p efect-cli
+target/release/efect --help
+```
+
+`cargo install --path crates/cli` puts `efect` on the path instead.
+
+### The Python package
+
+```bash
+uv sync
+uv run python -c "import efect; print(efect.__version__)"
+```
+
+`uv sync` builds the package with [maturin](https://www.maturin.rs) and installs it with
+numpy and the tools of the checks in `.venv`.
+
+### The JavaScript module
+
+```bash
+node js/build.mjs        # builds js/efect.wasm
+cd js && npm test
+```
+
+`js/` is then the npm package `efect-core`.
+
+### Web application
+
+```bash
+node js/build.mjs
+cd web && npm install && npm run dev
+```
+
+See [the notes on its development](dev/web.md).
+
+### The checks
+
+The continuous integration runs these checks on every change:
+
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+uv run ruff check && uv run ruff format --check
+uv run pytest
+node js/build.mjs && (cd js && npm test)
+```
+
 ## Documentation
 
 The documentation is built with [zensical](https://zensical.org): `uvx zensical serve` shows it while it is written, `uvx zensical build --clean --strict` builds it into `site/`. `scripts/site.sh` builds the web application and the documentation into one directory, as they are served.
@@ -29,11 +95,13 @@ Parts of the documentation are generated. Change the source and run the script; 
 | `docs/examples.md` | `python3 scripts/examples_doc.py` from `examples/` |
 | the figures of the examples, `docs/images/examples/` | `uv run scripts/examples_figures.py --efect target/release/efect`, which simulates every example |
 | the reports of the examples | `examples/reports.sh target/release/efect` |
+| the reports and `results.json` of `examples/sde` and the figures `docs/images/external/` | `uv run python examples/sde/run.py` and `uv run scripts/external_figures.py` |
 | the tables of `docs/performance.md` and its figures, `docs/images/performance/` | `uv run scripts/performance_doc.py` from the measurements in `docs/data/performance.json` (`scripts/performance_study.py`) |
 | the tables of `docs/ks.md` and `docs/validation.md` and their figures, `docs/images/methods/` | `uv run scripts/methods_doc.py` from the studies in `docs/data/scaling.json` (`scripts/scaling_study.py`) and `docs/data/validation.json` (`scripts/validation_study.py`) |
+| `docs/references.md` and the list of references of `dev/methods.md` | `python3 scripts/references_doc.py` from `docs/data/references.json`, the one source of every reference. A page cites an entry by a link to its anchor, `[Holm 1979](references.md#holm1979)` |
 | the images of `docs/in-the-browser.md` | `web/scripts/doc-screenshots.mjs` |
 
-`--check` of the three `*_doc.py` scripts, which the continuous integration runs, fails on a stale page or table and on a missing figure.
+`--check` of the four `*_doc.py` scripts, which the continuous integration runs, fails on a stale page or table, on a missing figure, and on a citation without a reference or a reference without a citation.
 
 ## Release
 
@@ -55,12 +123,13 @@ The tag starts `.github/workflows/publish.yml`. The tag is the publication: a ve
     | the requirements of `efect-core` and `efect-sim` in `[workspace.dependencies]` of `Cargo.toml`, when the minor version changes (`0.1` matches every 0.1.z) | `cargo check` |
     | the version of the entry `../js` (`efect-core`) in `web/package-lock.json`, which `npm install` in `web/` refreshes | `npm ci` of the job `web` of `ci.yml` |
     | `efect.__version__` in `python/tests/test_stubs.py` | `pytest` |
-    | the installation notes of `docs/install.md`, `docs/python.md` and `docs/javascript.md`, when they name a version | nothing |
+    | `version` and `date-released` of `CITATION.cff`, and the version of the citation of the software in `docs/index.md` | nothing |
+    | the installation notes of `docs/cli.md`, `docs/python.md` and `docs/javascript.md`, when they name a version | nothing |
     | the crates of `THIRD_PARTY.md`, when `Cargo.lock` changed: `python3 scripts/third_party.py --write` | job `rust` of `ci.yml` (`--check`) |
 
     The Python package has no version of its own: maturin takes the one of the workspace. The web application shows the version of `js/package.json`.
 
-3. Make sure everything passes locally (see [the checks](docs/install.md#the-checks)), commit and push to `main`, and wait for the run of `ci.yml` to be green.
+3. Make sure everything passes locally (see [the checks](#the-checks)), commit and push to `main`, and wait for the run of `ci.yml` to be green.
 4. Run the release without publishing (see [Dry run](#dry-run)) and wait for it to be green on every platform.
 5. Tag the commit on `main` and push the tag:
 
@@ -72,7 +141,7 @@ The tag starts `.github/workflows/publish.yml`. The tag is the publication: a ve
     ```
 
 6. Watch the run of `publish.yml`. When a job fails for a reason outside the tree (a runner, a registry), re-run the failed jobs: a version a registry carries already is skipped, so a release can be completed. When the tree is at fault, the fix is a new version.
-7. After the release, update what names the published version: the installation notes of `docs/install.md`, `docs/python.md` and `docs/javascript.md`.
+7. After the release, update what names the published version: the installation notes of `docs/cli.md`, `docs/python.md` and `docs/javascript.md`.
 
 ### What the workflow does
 
@@ -123,7 +192,7 @@ No token is stored in the repository: both registries trust the OIDC token of th
 | Job | What it runs |
 | --- | --- |
 | `rust` | `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, and the crates of `THIRD_PARTY.md` are the ones of `Cargo.lock` (`scripts/third_party.py --check`) |
-| `python` | `ruff check`, `ruff format --check` and `pytest` against the package built in place |
+| `python` | `ruff check`, `ruff format --check` and `pytest` against the package built in place, on Python 3.12, the oldest of the package, and on 3.13, where the tests of the example `examples/sde` and of the page on external simulators run with sde-core (they are skipped on 3.12, which sde-core does not support) |
 | `js` | the build of `js/efect.wasm` and the tests of `js/` |
 | `docs` | the page of the examples is the one `scripts/examples_doc.py` writes and the tables of the performance page the ones `scripts/performance_doc.py` writes, the tables of the pages on the tests the ones `scripts/methods_doc.py` writes, every figure of these pages exists, and the strict build of the documentation |
 | `web` | lint, type check, unit tests and the end-to-end tests of the web application |

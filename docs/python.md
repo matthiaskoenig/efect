@@ -2,16 +2,19 @@
 
 With the Python package `efect` you simulate the replicates of an SBML model, test them for
 reproducibility, write a report and test a sample against a report. It also analyses the
-results of any other simulator. Samples and reports are numpy arrays, and numpy is the only
-dependency.
+results of any other simulator. Samples and reports are arrays of numpy
+([Harris et al. 2020](references.md#harris2020)), which is the only dependency.
+
+## Install
 
 ```bash
 pip install efect
 ```
 
-The package is on [PyPI](https://pypi.org/project/efect/) for Python 3.12 or newer.
-[Install](install.md) describes the build from the repository. The command line is a
-separate binary ([Command line](cli.md)).
+[efect on PyPI](https://pypi.org/project/efect/) needs Python 3.12 or newer. It has a
+wheel for Linux (x86_64 and aarch64), macOS (Apple silicon and Intel) and Windows
+(x86_64), and numpy is installed with it. The command line is a separate binary
+([Command line](cli.md#install)).
 
 The examples run from the root of the repository, in their order. The test suite runs them
 (`python/tests/test_docs.py`), so the output is the one printed here.
@@ -40,8 +43,9 @@ Sample(size=500, times=3, variables=['A', 'B'])
 ## Modeler
 
 A modeler grows a sample until it is reproducible and publishes its report with the model.
-A `Simulator` simulates the replicates of an SBML model with the method `"gillespie"` (the
-default) or `"deterministic"`, for a model whose initial assignments draw from
+A `Simulator` simulates the replicates of an SBML model with [sbmlsim-core](references.md#sbmlsimcore),
+by the method `"gillespie"` (the default, [Gillespie 1976](references.md#gillespie1976);
+[Gillespie 1977](references.md#gillespie1977)) or `"deterministic"`, for a model whose initial assignments draw from
 distributions. The replicate of an index has the same values in every call.
 
 ```python
@@ -244,7 +248,8 @@ True
 
 The statistics are also functions: `ks_statistic`, `ks_p_value` (exact for two samples of
 one size, asymptotic for two sizes), `energy_distance` (the square of the value of
-`scipy.stats.energy_distance`) and `holm`. `compare_samples` tests two samples without a
+`scipy.stats.energy_distance`, [Virtanen et al. 2020](references.md#virtanen2020)) and `holm`
+([Holm 1979](references.md#holm1979)). `compare_samples` tests two samples without a
 report.
 
 ```python
@@ -264,7 +269,8 @@ The source of `modeler` can be any callable `(start, stop)` which returns the re
 `start` up to `stop` as an array of the shape `(stop - start, times, variables)`. `modeler`
 then also needs the names of the variables and the times. The replicate of an index must
 have the same values in every call. `efect.ExternalSimulator` does this seeding for a
-generator of replicates and runs the modeler on it ([External simulators](external.md)).
+function which generates replicates, and `efect.modeler` takes it as it takes a
+`Simulator` ([External simulators](external.md)).
 Here the simulator is a Wiener process in numpy:
 
 ```python
@@ -305,7 +311,7 @@ True
 
 ```
 
-The functions of libSSR are available under these names: `ecf` (the evaluations as an array
+The functions of [libSSR](references.md#libssr) are available under these names: `ecf` (the evaluations as an array
 of the shape `(count, 2)`, the real and the imaginary part), `final_value` (`eval_final`),
 `ecf_compare` and `p_value` (`pvals`).
 

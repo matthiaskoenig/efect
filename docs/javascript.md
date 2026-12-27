@@ -19,8 +19,7 @@ npm install efect-core
 
 The package is [`efect-core` on npm](https://www.npmjs.com/package/efect-core). It needs
 Node 20 or newer, or a browser with the fixed width vectors of WebAssembly: Chrome 91,
-Firefox 89, Safari 16.4 or newer. [Install](install.md) describes the build from the
-repository.
+Firefox 89, Safari 16.4 or newer.
 
 ## Load
 
